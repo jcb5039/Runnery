@@ -8,7 +8,7 @@ import WatchConnectivity
 /// 아니면 마지막 상태만 맡겨 두어(applicationContext) 워치 앱을 열 때 바로 보이게 합니다.
 /// 워치 → 폰: 일시정지·다시 시작·종료·음성 안내 버튼.
 /// 워치에서 시작한 러닝이 끝나면 워치가 기록을 맡겨 보내요(transferUserInfo). 받은 기록은 먼저
-/// 파일로 두고(앱이 꺼져 있다가 받았을 때 잃지 않게), 'runnery/watch_runs' 채널로 Flutter가 가져가 저장해요.
+/// 파일로 두고(앱이 꺼져 있다가 받았을 때 잃지 않게), 'jump/watch_runs' 채널로 Flutter가 가져가 저장해요.
 final class WatchLinkChannel: NSObject, WCSessionDelegate {
   private static let shared = WatchLinkChannel()
   private var channel: FlutterMethodChannel?
@@ -28,7 +28,7 @@ final class WatchLinkChannel: NSObject, WCSessionDelegate {
         result(FlutterMethodNotImplemented)
       }
     }
-    let runs = FlutterMethodChannel(name: "runnery/watch_runs", binaryMessenger: messenger)
+    let runs = FlutterMethodChannel(name: "jump/watch_runs", binaryMessenger: messenger)
     shared.runsChannel = runs
     runs.setMethodCallHandler { call, result in
       switch call.method {
@@ -141,7 +141,7 @@ final class WatchLinkChannel: NSObject, WCSessionDelegate {
 
   // MARK: 워치에서 기록한 러닝
 
-  private static let runsQueue = DispatchQueue(label: "runnery.watchRuns")
+  private static let runsQueue = DispatchQueue(label: "jump.watchRuns")
 
   private func runsFolder() -> URL? {
     guard

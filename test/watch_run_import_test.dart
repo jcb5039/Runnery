@@ -8,7 +8,7 @@ import 'package:jump/record/data/running_record_store.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  const channel = MethodChannel('runnery/watch_runs_test');
+  const channel = MethodChannel('jump/watch_runs_test');
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
 
@@ -62,7 +62,7 @@ void main() {
     late List<String> done;
 
     setUp(() async {
-      directory = await Directory.systemTemp.createTemp('runnery_watch_run_');
+      directory = await Directory.systemTemp.createTemp('jump_watch_run_');
       store = RunningRecordStore(directory: () async => directory);
       done = [];
       messenger.setMockMethodCallHandler(channel, (call) async {

@@ -2,7 +2,7 @@ import MapKit
 import SwiftUI
 import WatchKit
 
-/// 달리는 중: 기본 화면에서 오른쪽으로 밀면 조작, 위아래로 넘기면 기본 → 페이스 → 지도.
+/// 달리는 중: 기본 화면에서 오른쪽으로 밀면 조작, 위아래로 넘기면 기본 → 심박 → 페이스 → 지도.
 struct RunningPager: View {
   @ObservedObject var model = WatchModel.shared
   let scale: CGFloat
@@ -27,13 +27,14 @@ struct RunningPager: View {
   }
 }
 
-/// 기본 → 페이스 → 지도(위아래로 넘기기, 디지털 크라운).
+/// 기본 → 심박 → 페이스 → 지도(위아래로 넘기기, 디지털 크라운).
 struct MetricsPager: View {
   let scale: CGFloat
 
   var body: some View {
     TabView {
       BasicPage(scale: scale)
+      HeartPage(scale: scale)
       PacePage(scale: scale)
       MapPage(scale: scale)
     }
@@ -142,15 +143,130 @@ struct BasicPage: View {
               .foregroundStyle(WatchTheme.label)
             Label12(text: "심박", scale: scale)
           }
-          // 심박은 다음 단계에서 워치 센서로 붙여요.
-          NumberWithUnit(value: "--", unit: "bpm", size: 26 * scale, unitSize: 11 * scale)
+          NumberWithUnit(
+            value: model.heartRate.map(String.init) ?? "--", unit: "bpm", size: 26 * scale,
+            unitSize: 11 * scale)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+      }
+      if let zone = model.heartZone {
+        ZoneBar(zone: zone, marker: false, scale: scale).padding(.top, 6 * scale)
+        HStack {
+          Text("\(zone.number)구간 \(zone.name)").font(WatchTheme.label(11 * scale))
+          Spacer()
+          Text(zone.mood).font(WatchTheme.label(11 * scale)).foregroundStyle(WatchTheme.label)
+        }
+        .padding(.top, 3 * scale)
       }
       Spacer(minLength: 0)
     }
     .padding(.horizontal, 4)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+  }
+}
+
+// MARK: 2 · 심박
+
+/// 지금 심박, 심박 구간, 최근 심박 그래프, 평균 · 최고.
+struct HeartPage: View {
+  @ObservedObject var model = WatchModel.shared
+  let scale: CGFloat
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      Text("심박").font(WatchTheme.title(14 * scale)).foregroundStyle(WatchTheme.orange)
+      HStack(alignment: .firstTextBaseline, spacing: 4 * scale) {
+        Image(systemName: "heart.fill")
+          .font(.system(size: 20 * scale))
+          .foregroundStyle(WatchTheme.orange)
+        NumberWithUnit(
+          value: model.heartRate.map(String.init) ?? "--", unit: "bpm", size: 56 * scale,
+          unitSize: 13 * scale)
+      }
+      if let zone = model.heartZone {
+        HStack {
+          Text("\(zone.number)구간 · \(zone.name)").font(WatchTheme.title(12 * scale))
+          Spacer()
+          Text("\(zone.lower)–\(zone.upper)")
+            .font(WatchTheme.label(10 * scale))
+            .foregroundStyle(WatchTheme.label)
+        }
+        ZoneBar(zone: zone, marker: true, scale: scale).padding(.top, 4 * scale)
+        HeartGraph(values: model.heartHistory)
+          .frame(height: 30 * scale)
+          .padding(.top, 8 * scale)
+        Text(zone.message).font(WatchTheme.label(11 * scale)).padding(.top, 4 * scale)
+        if let average = model.heartAverage, let top = model.heartMax {
+          Text("평균 \(average) · 최고 \(top) bpm")
+            .font(WatchTheme.label(10 * scale))
+            .foregroundStyle(WatchTheme.label)
+        }
+      } else {
+        Text("심박을 재고 있어요")
+          .font(WatchTheme.label(12 * scale))
+          .foregroundStyle(WatchTheme.label)
+          .padding(.top, 6 * scale)
+      }
+      Spacer(minLength: 0)
+    }
+    .padding(.horizontal, 4)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+  }
+}
+
+/// 심박 5구간 막대. 지금 구간은 주황, [marker]면 아래에 지금 심박 위치를 ▲로 표시해요.
+struct ZoneBar: View {
+  let zone: HeartZone
+  let marker: Bool
+  let scale: CGFloat
+
+  var body: some View {
+    VStack(spacing: 2 * scale) {
+      HStack(spacing: 3 * scale) {
+        ForEach(1...5, id: \.self) { n in
+          Capsule()
+            .fill(n == zone.number ? WatchTheme.orange : Color(white: 0.3))
+            .frame(height: 3 * scale)
+        }
+      }
+      if marker {
+        GeometryReader { geo in
+          Image(systemName: "triangle.fill")
+            .font(.system(size: 6 * scale))
+            .foregroundStyle(.white)
+            .position(x: geo.size.width * zone.position, y: 3 * scale)
+        }
+        .frame(height: 6 * scale)
+      }
+    }
+  }
+}
+
+/// 최근 심박 선 그래프. 마지막 점은 주황.
+struct HeartGraph: View {
+  let values: [Int]
+
+  var body: some View {
+    GeometryReader { geo in
+      if values.count > 1 {
+        let low = Double(values.min()! - 5)
+        let high = Double(values.max()! + 5)
+        let point = { (i: Int) -> CGPoint in
+          CGPoint(
+            x: geo.size.width * CGFloat(i) / CGFloat(values.count - 1),
+            y: geo.size.height * (1 - CGFloat((Double(values[i]) - low) / (high - low))))
+        }
+        Path { path in
+          path.move(to: point(0))
+          for i in 1..<values.count { path.addLine(to: point(i)) }
+        }
+        .stroke(Color(white: 0.75), style: .init(lineWidth: 1.2, lineJoin: .round))
+        Circle()
+          .fill(WatchTheme.orange)
+          .frame(width: 5, height: 5)
+          .position(point(values.count - 1))
+      }
+    }
   }
 }
 
@@ -164,7 +280,12 @@ struct PacePage: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       Text("페이스").font(WatchTheme.title(14 * scale)).foregroundStyle(WatchTheme.orange)
-      Label12(text: "지금 페이스", scale: scale).padding(.top, 4 * scale)
+      HStack {
+        Label12(text: "지금 페이스", scale: scale)
+        Spacer()
+        Label12(text: "케이던스 \(model.cadence.map(String.init) ?? "--")", scale: scale)
+      }
+      .padding(.top, 4 * scale)
       NumberWithUnit(
         value: WatchFormat.pace(model.pace), unit: "/km", size: 56 * scale, unitSize: 14 * scale)
       Rectangle().fill(WatchTheme.divider).frame(height: 1).padding(.vertical, 5 * scale)
@@ -214,14 +335,18 @@ struct SplitBars: View {
           .foregroundStyle(WatchTheme.label)
       } else {
         let fastest = Double(recent.map(\.element).min() ?? 1)
+        let slowest = Double(recent.map(\.element).max() ?? 1)
         HStack(alignment: .bottom, spacing: 6 * scale) {
           ForEach(recent, id: \.offset) { item in
             let isLast = item.offset == recent.last?.offset
             VStack(spacing: 2) {
               RoundedRectangle(cornerRadius: 3 * scale)
                 .fill(isLast ? WatchTheme.orange : Color(white: 0.3))
-                // 가장 빠른 구간이 가장 높아요. 느린 구간도 바닥에 붙지 않게 40%는 남겨요.
-                .frame(height: 36 * scale * max(0.4, fastest / Double(max(item.element, 1))))
+                // 가장 빠른 구간이 가장 높고 가장 느린 구간은 40%. 차이가 잘 보이게 이 사이로 늘려요.
+                .frame(
+                  height: 36 * scale
+                    * (slowest > fastest
+                      ? 0.4 + 0.6 * (slowest - Double(item.element)) / (slowest - fastest) : 1))
               Text("\(item.offset + 1)")
                 .font(WatchTheme.label(10 * scale))
                 .foregroundStyle(WatchTheme.label)
@@ -352,17 +477,28 @@ struct PausedView: View {
   @State private var confirmEnd = false
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
+    VStack(alignment: .center, spacing: 0) {
       HStack(spacing: 4) {
         Image(systemName: "pause.fill").font(.system(size: 10 * scale))
         Text(model.autoPaused ? "자동 일시정지" : "일시정지").font(WatchTheme.title(14 * scale))
+        Spacer()
       }
       .foregroundStyle(WatchTheme.label)
       Text(WatchFormat.clock(model.elapsed(at: Date())))
         .font(WatchTheme.number(48 * scale))
         .padding(.top, 4 * scale)
-      NumberWithUnit(
-        value: WatchFormat.km(model.meters), unit: "km", size: 20 * scale, unitSize: 11 * scale)
+      HStack(spacing: 8 * scale) {
+        NumberWithUnit(
+          value: WatchFormat.km(model.meters), unit: "km", size: 20 * scale, unitSize: 11 * scale)
+        if let heart = model.heartRate {
+          HStack(spacing: 3 * scale) {
+            Image(systemName: "heart.fill")
+              .font(.system(size: 9 * scale))
+              .foregroundStyle(WatchTheme.label)
+            Text("\(heart)").font(WatchTheme.number(20 * scale))
+          }
+        }
+      }
       Spacer(minLength: 4)
       if model.locked {
         Text("길게 눌러 잠금 풀기")

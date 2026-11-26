@@ -21,7 +21,7 @@ class WatchRunImport {
     @visibleForTesting MethodChannel? channel,
     @visibleForTesting RunningRecordStore? store,
     @visibleForTesting bool? supported,
-  }) : _channel = channel ?? const MethodChannel('runnery/watch_runs'),
+  }) : _channel = channel ?? const MethodChannel('jump/watch_runs'),
        _records = store ?? RunningRecordStore.instance,
        _supported =
            supported ??

@@ -17,48 +17,194 @@ struct ContentView: View {
         }
       }
       .frame(width: geo.size.width, height: geo.size.height)
+      .overlay {
+        if model.phase == .running, let alert = model.splitAlert {
+          SplitAlertView(alert: alert, scale: scale).transition(.opacity)
+        }
+      }
     }
     .background(Color.black)
   }
 }
 
-/// 러닝 전 기본 화면. 워치에서 바로 시작하거나, 폰에서 시작하면 폰 러닝을 보여 줘요.
+/// 러닝 전 기본 화면(W01). ▶를 누르면 3·2·1 카운트다운(W02) 뒤 워치에서 러닝을 시작해요.
+/// 폰에서 시작하면 폰 러닝을 보여 줘요.
 struct IdleView: View {
   @State private var locationDenied = false
+  @State private var counting = false
 
   var body: some View {
-    VStack(spacing: 6) {
-      Text("점프")
-        .font(WatchTheme.title(18))
-      Button {
-        if WatchModel.shared.startLocal() {
-          WKInterfaceDevice.current().play(.start)
-        } else {
-          locationDenied = true
+    GeometryReader { geo in
+      let scale = min(1, geo.size.width / WatchTheme.baseWidth)
+      if counting {
+        CountdownView(scale: scale) {
+          counting = false
+          if WatchModel.shared.startLocal() {
+            WKInterfaceDevice.current().play(.start)
+          } else {
+            locationDenied = true
+          }
         }
-      } label: {
-        Image(systemName: "play.fill")
-          .font(.system(size: 26, weight: .semibold))
-          .foregroundStyle(.black)
-          .frame(width: 64, height: 64)
-          .background(Circle().fill(WatchTheme.orange))
+      } else {
+        VStack(spacing: 0) {
+          HStack(spacing: 4 * scale) {
+            Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
+              .font(.system(size: 11 * scale, weight: .semibold))
+            Text("점프").font(WatchTheme.title(14 * scale))
+            Spacer()
+          }
+          Spacer(minLength: 4 * scale)
+          Button {
+            guard WatchRecorder.shared.locationAllowed else {
+              locationDenied = true
+              return
+            }
+            WKInterfaceDevice.current().play(.click)
+            counting = true
+          } label: {
+            Image(systemName: "play.fill")
+              .font(.system(size: 30 * scale, weight: .semibold))
+              .foregroundStyle(.white)
+              .frame(width: 84 * scale, height: 84 * scale)
+              .background(Circle().fill(WatchTheme.orange))
+          }
+          .buttonStyle(.plain)
+          Text("러닝 시작")
+            .font(WatchTheme.title(16 * scale))
+            .padding(.top, 10 * scale)
+          HStack(spacing: 6 * scale) {
+            Chip(text: "자유 러닝", scale: scale)
+            Chip(
+              icon: "cellularbars",
+              text: WatchRecorder.shared.locationAllowed ? "GPS" : "GPS 꺼짐", scale: scale)
+          }
+          .padding(.top, 8 * scale)
+          Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 4)
+        .frame(width: geo.size.width, height: geo.size.height)
       }
-      .buttonStyle(.plain)
-      Text("눌러서 러닝 시작")
-        .font(WatchTheme.label(13))
-        .foregroundStyle(.white)
-      Text("폰에서 시작해도 돼요")
-        .font(WatchTheme.label(11))
-        .foregroundStyle(WatchTheme.label)
     }
-    .padding()
-    // 달리기 시작 전에 건강 권한을 미리 물어 둬요(운동 중 상태에 필요).
+    // 달리기 시작 전에 건강 권한을 미리 물어 둬요(운동 중 상태와 심박에 필요).
     .task { _ = await WorkoutManager.shared.requestAuthorization() }
     .alert("위치 권한이 필요해요", isPresented: $locationDenied) {
       Button("확인", role: .cancel) {}
     } message: {
       Text("워치의 설정 > 개인정보 보호 > 위치 서비스에서 JUMP를 허용해 주세요.")
     }
+  }
+}
+
+/// 회색 둥근 칩(예: 자유 러닝, GPS).
+struct Chip: View {
+  var icon: String?
+  let text: String
+  let scale: CGFloat
+
+  var body: some View {
+    HStack(spacing: 3 * scale) {
+      if let icon {
+        Image(systemName: icon).font(.system(size: 8 * scale, weight: .semibold))
+      }
+      Text(text).font(WatchTheme.label(10 * scale))
+    }
+    .foregroundStyle(WatchTheme.label)
+    .padding(.horizontal, 8 * scale)
+    .padding(.vertical, 4 * scale)
+    .background(Capsule().fill(WatchTheme.button))
+  }
+}
+
+/// 3·2·1 카운트다운(W02). 주황 링이 3초 동안 차요. 화면을 누르면 바로 시작해요.
+struct CountdownView: View {
+  let scale: CGFloat
+  let onDone: () -> Void
+  @State private var count = 3
+  @State private var progress: CGFloat = 0
+  @State private var done = false
+
+  var body: some View {
+    VStack(spacing: 10 * scale) {
+      ZStack {
+        Circle().stroke(Color(white: 0.2), lineWidth: 3 * scale)
+        Circle()
+          .trim(from: 0, to: progress)
+          .stroke(WatchTheme.orange, style: .init(lineWidth: 3 * scale, lineCap: .round))
+          .rotationEffect(.degrees(-90))
+        Text("\(count)")
+          .font(WatchTheme.number(84 * scale))
+          .contentTransition(.numericText(countsDown: true))
+      }
+      .frame(width: 140 * scale, height: 140 * scale)
+      Text("곧 시작해요")
+        .font(WatchTheme.label(12 * scale))
+        .foregroundStyle(WatchTheme.label)
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .contentShape(Rectangle())
+    .onTapGesture { finish() }
+    .task {
+      withAnimation(.linear(duration: 3)) { progress = 1 }
+      for next in [2, 1] {
+        try? await Task.sleep(for: .seconds(1))
+        guard !Task.isCancelled, !done else { return }
+        WKInterfaceDevice.current().play(.click)
+        withAnimation { count = next }
+      }
+      try? await Task.sleep(for: .seconds(1))
+      guard !Task.isCancelled else { return }
+      finish()
+    }
+  }
+
+  private func finish() {
+    guard !done else { return }
+    done = true
+    onDone()
+  }
+}
+
+/// 1km를 지날 때 잠깐 띄우는 구간 알림(W09). 손목을 톡톡 두드리고, 누르면 닫혀요.
+struct SplitAlertView: View {
+  @ObservedObject var model = WatchModel.shared
+  let alert: SplitAlert
+  let scale: CGFloat
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      Text("구간 알림").font(WatchTheme.title(14 * scale)).foregroundStyle(WatchTheme.orange)
+      Capsule().fill(WatchTheme.orange)
+        .frame(width: 18 * scale, height: 2 * scale)
+        .padding(.top, 8 * scale)
+      NumberWithUnit(value: "\(alert.km)", unit: "km 통과", size: 26 * scale, unitSize: 13 * scale)
+        .padding(.top, 6 * scale)
+      HStack(alignment: .firstTextBaseline, spacing: 3) {
+        Text(WatchFormat.pace(Double(alert.seconds)))
+          .font(WatchTheme.number(56 * scale))
+          .foregroundStyle(WatchTheme.orange)
+        Text("/km").font(WatchTheme.label(13 * scale)).foregroundStyle(WatchTheme.label)
+      }
+      .lineLimit(1)
+      .minimumScaleFactor(0.6)
+      Text(alert.message).font(WatchTheme.title(13 * scale))
+      Text(
+        WatchFormat.clock(alert.elapsed)
+          + (alert.heartRate.map { " · 심박 \($0)" } ?? "")
+      )
+      .font(WatchTheme.label(11 * scale))
+      .foregroundStyle(WatchTheme.label)
+      .padding(.top, 2 * scale)
+      Spacer(minLength: 0)
+      Text("톡톡 · 탭해서 닫기")
+        .font(WatchTheme.label(10 * scale))
+        .foregroundStyle(WatchTheme.label)
+        .frame(maxWidth: .infinity)
+    }
+    .padding(.horizontal, 4)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    .background(Color.black)
+    .contentShape(Rectangle())
+    .onTapGesture { withAnimation { model.splitAlert = nil } }
   }
 }
 

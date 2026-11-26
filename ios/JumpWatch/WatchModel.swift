@@ -1,6 +1,7 @@
 import CoreLocation
 import Foundation
 import WatchConnectivity
+import WatchKit
 
 /// 워치 화면에 보여 줄 러닝 상태. 폰에서 시작한 러닝은 폰이 보낸 상태를 보여 주기만 하고,
 /// 워치에서 시작한 러닝([local])은 [WatchRecorder]가 기록한 값을 보여 줘요.
@@ -26,6 +27,23 @@ final class WatchModel: NSObject, ObservableObject, WCSessionDelegate {
   @Published var locked = false
   /// 워치에서 시작한 러닝을 보여 주는 중. 이때는 폰이 보낸 상태를 무시해요.
   @Published private(set) var local = false
+
+  // 워치 센서 값(폰에서 시작한 러닝에도 보여 줘요).
+  /// 지금 심박(bpm). 아직 못 쟀으면 nil.
+  @Published private(set) var heartRate: Int?
+  /// 최근 심박(그래프용, 오래된 것부터).
+  @Published private(set) var heartHistory: [Int] = []
+  @Published private(set) var heartAverage: Int?
+  @Published private(set) var heartMax: Int?
+  /// 1분당 걸음 수.
+  @Published private(set) var cadence: Int?
+  /// 심박 구간 기준이 되는 최대 심박.
+  @Published private(set) var maxHeartRate: Double = 190
+  /// 1km를 지날 때 잠깐 띄우는 구간 알림.
+  @Published var splitAlert: SplitAlert?
+  private var heartSum = 0
+  private var heartCount = 0
+  private var splitAlertTask: Task<Void, Never>?
 
   /// 폰이 마지막으로 보낸 운동 시간과 그 시각. 달리는 중이면 워치가 이어서 흐르게 해요.
   private var elapsed: TimeInterval = 0
@@ -59,6 +77,7 @@ final class WatchModel: NSObject, ObservableObject, WCSessionDelegate {
     route = []
     splits = []
     meters = 0
+    resetSensors()
     WatchRecorder.shared.start()
     log("watchStart")
     return true
@@ -124,8 +143,11 @@ final class WatchModel: NSObject, ObservableObject, WCSessionDelegate {
       state = "idle"
     }
     endedTask?.cancel()
+    let wasRunning = phase == .running || phase == .paused
     switch state {
     case "running", "paused":
+      // 새 러닝이 시작되면 지난 러닝의 심박 기록을 비워요.
+      if !wasRunning && !local { resetSensors() }
       phase = state == "running" ? .running : .paused
       // 달리는 중에는 워치를 운동 중 상태로 둬서 시계 화면으로 돌아가지 않게 해요.
       WorkoutManager.shared.start()
@@ -135,6 +157,7 @@ final class WatchModel: NSObject, ObservableObject, WCSessionDelegate {
       if phase != .idle { phase = .ended }
       route = []
       splits = []
+      splitAlert = nil
       // 잠깐 '수고했어요'를 보여 준 뒤 기본 화면으로 돌아가요.
       endedTask = Task { @MainActor [weak self] in
         try? await Task.sleep(for: .seconds(4))
@@ -158,12 +181,76 @@ final class WatchModel: NSObject, ObservableObject, WCSessionDelegate {
     pace = (message["pace"] as? Double).flatMap { $0 > 0 ? $0 : nil }
     averagePace = (message["avgPace"] as? Double).flatMap { $0 > 0 ? $0 : nil }
     speedKmh = message["speed"] as? Double ?? 0
+    let oldSplits = splits.count
     splits = message["splits"] as? [Int] ?? []
+    // 달리는 중에 1km를 새로 지났을 때만 알려요(중간에 앱을 열어 한꺼번에 받은 구간은 빼요).
+    if wasRunning, splits.count == oldSplits + 1 { showSplitAlert() }
     voice = message["voice"] as? Bool ?? voice
     if let from = message["routeFrom"] as? Int, let flat = message["route"] as? [Double] {
       mergeRoute(from: from, flat: flat)
     }
     return route.count
+  }
+
+  // MARK: 심박 · 케이던스 · 구간 알림
+
+  func updateHeart(_ bpm: Double) {
+    guard bpm > 0 else { return }
+    let value = Int(bpm.rounded())
+    heartRate = value
+    heartHistory.append(value)
+    if heartHistory.count > Self.heartHistoryLimit {
+      heartHistory.removeFirst(heartHistory.count - Self.heartHistoryLimit)
+    }
+    heartSum += value
+    heartCount += 1
+    heartAverage = heartSum / heartCount
+    heartMax = max(heartMax ?? 0, value)
+  }
+
+  func updateCadence(_ stepsPerMinute: Double) {
+    cadence = stepsPerMinute > 0 ? Int(stepsPerMinute.rounded()) : nil
+  }
+
+  func setMaxHeartRate(_ value: Double) {
+    DispatchQueue.main.async { self.maxHeartRate = value }
+  }
+
+  /// 지금 심박의 구간(1~5). 모르면 nil.
+  var heartZone: HeartZone? {
+    heartRate.map { HeartZone(bpm: Double($0), max: maxHeartRate) }
+  }
+
+  /// 그래프에 남길 심박 수(약 5초마다 와서 10분 정도).
+  private static let heartHistoryLimit = 120
+
+  private func resetSensors() {
+    heartRate = nil
+    heartHistory = []
+    heartAverage = nil
+    heartMax = nil
+    heartSum = 0
+    heartCount = 0
+    cadence = nil
+    splitAlert = nil
+  }
+
+  private func showSplitAlert() {
+    guard let last = splits.last else { return }
+    let previous = splits.dropLast()
+    splitAlert = SplitAlert(
+      km: splits.count, seconds: last,
+      fastest: !previous.isEmpty && last < previous.min()!,
+      change: previous.last.map { last - $0 },
+      elapsed: elapsed(at: Date()), heartRate: heartRate)
+    // 손목을 톡톡 두드려 알려요.
+    WKInterfaceDevice.current().play(.notification)
+    splitAlertTask?.cancel()
+    splitAlertTask = Task { @MainActor [weak self] in
+      try? await Task.sleep(for: .seconds(8))
+      guard !Task.isCancelled else { return }
+      self?.splitAlert = nil
+    }
   }
 
   /// 폰이 [from]번째 점부터 보낸 경로를 이어 붙여요. 0부터 오면 처음부터 다시 받는 거예요.
@@ -486,5 +573,60 @@ final class WatchRecorder: NSObject, CLLocationManagerDelegate {
       "routeFrom": from,
       "route": all[from...].flatMap { [$0.lat, $0.lng] },
     ])
+  }
+}
+
+// MARK: - 심박 구간 · 구간 알림
+
+/// 최대 심박에 대한 비율로 나눈 5구간: 50·60·70·80·90%.
+struct HeartZone {
+  let number: Int
+  /// 전체 구간(최대 심박 50~100%) 안에서 지금 심박의 위치(0~1).
+  let position: Double
+  let lower: Int
+  let upper: Int
+
+  init(bpm: Double, max: Double) {
+    let ratio = bpm / max
+    number = Swift.min(5, Swift.max(1, Int(((ratio - 0.5) * 10).rounded(.down)) + 1))
+    position = Swift.min(1, Swift.max(0, (ratio - 0.5) / 0.5))
+    lower = Int((max * (0.4 + 0.1 * Double(number))).rounded())
+    upper = Int((max * (0.5 + 0.1 * Double(number))).rounded())
+  }
+
+  var name: String {
+    ["회복", "지방 연소", "유산소", "젖산 역치", "최대"][number - 1]
+  }
+
+  /// 짧은 상태(기본 화면).
+  var mood: String {
+    ["여유", "여유", "안정적", "힘듦", "최대"][number - 1]
+  }
+
+  /// 한 줄 설명(심박 화면).
+  var message: String {
+    [
+      "가볍게 달리고 있어요", "편하게 달리고 있어요", "안정적으로 달리고 있어요",
+      "조금 힘들게 달리고 있어요", "속도를 줄여 숨을 골라 보세요",
+    ][number - 1]
+  }
+}
+
+/// 1km를 지날 때 보여 주는 알림 내용.
+struct SplitAlert: Equatable {
+  let km: Int
+  /// 이번 1km에 걸린 시간(초) = 구간 페이스.
+  let seconds: Int
+  let fastest: Bool
+  /// 지난 구간보다 몇 초 느린지(빠르면 음수). 첫 구간이면 nil.
+  let change: Int?
+  let elapsed: TimeInterval
+  let heartRate: Int?
+
+  var message: String {
+    if fastest { return "가장 빠른 구간이에요" }
+    guard let change else { return "첫 1km를 달렸어요" }
+    if change == 0 { return "지난 구간과 같아요" }
+    return change < 0 ? "지난 구간보다 \(-change)초 빨라요" : "지난 구간보다 \(change)초 느려요"
   }
 }
