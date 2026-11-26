@@ -318,11 +318,16 @@ struct ControlsPage: View {
             icon: "lock.fill", title: "화면 잠금", fill: WatchTheme.button, iconColor: .white,
             scale: scale
           ) { onLock() }
-          ControlButton(
-            icon: model.voice ? "speaker.wave.2.fill" : "speaker.slash.fill",
-            title: model.voice ? "음성 안내" : "음성 꺼짐", fill: WatchTheme.button,
-            iconColor: .white, scale: scale
-          ) { model.send("voice") }
+          // 음성 안내는 폰이 해요. 워치에서 시작한 러닝에는 없어요.
+          if model.local {
+            Color.clear.frame(width: 52 * scale, height: 52 * scale)
+          } else {
+            ControlButton(
+              icon: model.voice ? "speaker.wave.2.fill" : "speaker.slash.fill",
+              title: model.voice ? "음성 안내" : "음성 꺼짐", fill: WatchTheme.button,
+              iconColor: .white, scale: scale
+            ) { model.send("voice") }
+          }
         }
       }
       .frame(maxWidth: .infinity)
@@ -333,7 +338,7 @@ struct ControlsPage: View {
       Button("끝내기", role: .destructive) { model.send("end") }
       Button("계속 달리기", role: .cancel) {}
     } message: {
-      Text("저장은 폰에서 해요")
+      Text(model.local ? "기록은 폰으로 보내 저장해요" : "저장은 폰에서 해요")
     }
   }
 }
@@ -393,7 +398,7 @@ struct PausedView: View {
       Button("끝내기", role: .destructive) { model.send("end") }
       Button("취소", role: .cancel) {}
     } message: {
-      Text("저장은 폰에서 해요")
+      Text(model.local ? "기록은 폰으로 보내 저장해요" : "저장은 폰에서 해요")
     }
   }
 }

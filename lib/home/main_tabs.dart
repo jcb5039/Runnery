@@ -16,6 +16,7 @@ import 'home_page.dart';
 import 'running/location_permission.dart';
 import '../account/account_store.dart';
 import '../login/sign_up/sign_up_done.dart';
+import 'running/watch_run_import.dart';
 
 /// 홈·기록·(친구)·내 정보 탭을 한 번만 만들어 두고 효과 없이 바로 바꿉니다.
 /// 친구 탭은 [FriendsFeature.available]이 켜져 있을 때만 있습니다(지금은 켜짐, 탭 5개).
@@ -61,6 +62,13 @@ class _MainTabsState extends State<MainTabs> {
   static const _profile = 2 + (FriendsFeature.available ? 1 : 0);
 
   late int _index = widget.initialIndex;
+
+  @override
+  void initState() {
+    super.initState();
+    // 워치에서 시작해 끝낸 러닝을 폰 기록으로 저장합니다(쌓인 것과 이후 도착하는 것).
+    WatchRunImport.instance.start();
+  }
 
   /// 처음 연 탭만 만듭니다. 한 번 만든 탭은 다른 탭으로 가도 그대로 둡니다.
   late final Set<int> _opened = {_index};
