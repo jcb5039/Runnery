@@ -1614,7 +1614,8 @@ class _ColorSheetState extends State<_ColorSheet> {
   }
 }
 
-/// 결과 화면의 크루 팀 기록 안내. 팀장은 아직 달리는 사람이 있으면 '팀 끝내기'를 누를 수 있습니다.
+/// 결과 화면 기록 카드 맨 위 줄의 크루 팀 기록 안내(지도를 가리지 않게 카드 안에 둡니다).
+/// 팀장은 아직 달리는 사람이 있으면 줄 오른쪽 끝의 '팀 끝내기'를 누를 수 있습니다.
 class CrewTeamBanner extends StatefulWidget {
   const CrewTeamBanner({super.key, required this.link, this.store});
 
@@ -1629,7 +1630,7 @@ class _CrewTeamBannerState extends State<CrewTeamBanner> {
   CrewRunLink get link => widget.link;
   CrewStore get _store => widget.store ?? CrewStore.instance;
 
-  /// 팀을 끝내지 못한 이유. '팀 끝내기' 버튼이 있는 안내 칸 안 아래쪽에 빨간 글씨로 보여 줍니다.
+  /// 팀을 끝내지 못한 이유. '팀 끝내기' 버튼 바로 아래에 빨간 글씨로 보여 줍니다.
   String? _error;
 
   Future<void> _end(BuildContext context, CrewRun run, int running) async {
@@ -1711,13 +1712,8 @@ class _CrewTeamBannerState extends State<CrewTeamBanner> {
       } else {
         text = '${_store.nameOf(run.host)} 님이 팀을 끝내면 팀 기록이 정리돼요';
       }
-      return Container(
-        padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
-        decoration: BoxDecoration(
-          color: AppColors.sheet,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.divider),
-        ),
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
