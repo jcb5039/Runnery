@@ -285,12 +285,11 @@ class _RunningHomePageState extends State<RunningHomePage> {
     }
   }
 
+  /// '현재 위치' 버튼: 내 위치로 옮겨 다시 따라갑니다. 확대 정도는 사용자가 정한 그대로 둡니다.
   void _recenter() {
     setState(() => _followUser = true);
     final p = _position;
-    if (p != null) {
-      _map.moveTo(LatLng(p.latitude, p.longitude), zoom: _initialZoom);
-    }
+    if (p != null) _map.moveTo(LatLng(p.latitude, p.longitude));
   }
 
   // ── 시작 ────────────────────────────────────────────

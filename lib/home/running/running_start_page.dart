@@ -72,9 +72,6 @@ abstract final class RunningConfig {
   /// 속도 계산 구간. 몇 m씩 흔들리는 GPS 오차가 그래프·최고 속도·칼로리를 튀게 하지 않도록 묶습니다.
   static const speedWindow = Duration(seconds: 10);
 
-  /// 러닝 중 지도를 만진 뒤 손을 떼고 이만큼 지나면 다시 내 위치를 따라갑니다.
-  static const followResumeAfter = Duration(seconds: 5);
-
   /// 자동 일시정지를 쓸지. 가만히 있어도 다시 풀리는 문제가 있어 1차 출시는 끄고 수동 일시정지만 씁니다.
   /// 끄면 설정·시작 화면의 스위치가 숨고, 저장된 설정 값과 관계없이 러닝 중 자동으로 멈추지 않습니다.
   static const autoPauseAvailable = false;
@@ -1006,11 +1003,10 @@ class _RunningStartPageState extends State<RunningStartPage>
         RunningConfig.defaultWeightKg,
   );
   final _map = RunneryMapController();
-  bool _followUser = true;
 
-  /// 지도를 만진 뒤 손을 떼면 잠시 후 내 위치로 돌아가는 타이머.
-  Timer? _followTimer;
-  int _touches = 0;
+  /// 내 위치를 따라가는지. 지도를 옮기거나 확대·축소하면 그 자리에 고정하고(저절로 돌아가지 않음),
+  /// '현재 위치' 버튼을 누를 때만 다시 따라갑니다. 확대 정도는 러닝을 끝낼 때까지 사용자가 정한 값을 씁니다.
+  bool _followUser = true;
   bool _ending = false;
   bool _goalReached = false;
 
@@ -1113,7 +1109,6 @@ class _RunningStartPageState extends State<RunningStartPage>
     _live?.dispose();
     WakelockPlus.disable();
     _lifecycle.dispose();
-    _followTimer?.cancel();
     _liveActivity.end();
     _watch.end();
     _session.dispose();
@@ -1372,19 +1367,18 @@ class _RunningStartPageState extends State<RunningStartPage>
     if (fast == _focused) return;
     _focused = fast;
     if (fast) {
+      // 지도를 옮겨 고정했으면 집중 화면이 되어도 그 자리에 둡니다.
       _focus.forward();
-      // 지도는 다시 내 위치를 따라가게 합니다.
-      if (!_followUser) _recenter();
     } else {
       _focus.reverse();
     }
   }
 
+  /// '현재 위치' 버튼: 내 위치로 옮겨 다시 따라갑니다. 확대 정도는 지금 그대로 둡니다.
   void _recenter() {
-    _followTimer?.cancel();
     setState(() => _followUser = true);
     final p = _session.lastPosition;
-    if (p != null) _map.moveTo(LatLng(p.latitude, p.longitude), zoom: _zoom);
+    if (p != null) _map.moveTo(LatLng(p.latitude, p.longitude));
   }
 
   void _pause() {
@@ -1574,54 +1568,36 @@ class _RunningStartPageState extends State<RunningStartPage>
             ),
     ];
 
-    // 지도를 만지는 동안은 기다리고, 손을 떼고 잠시 가만히 있으면 내 위치로 돌아갑니다.
-    return Listener(
-      onPointerDown: (_) {
-        _touches++;
-        _followTimer?.cancel();
+    return RunneryMap(
+      controller: _map,
+      initialCenter:
+          point ?? widget.initialCenter ?? const LatLng(37.5665, 126.9780),
+      initialZoom: _zoom,
+      routeWidth: RouteWidth.running,
+      // 집중 모드에서는 지명·도로 이름·장소(지하철역 등) 글자를 숨겨 숫자와 경로만 보이게 합니다.
+      // 친구 이름표와 내 위치 표시는 그대로 둡니다. 일시정지해 원래 화면이 되면 다시 보입니다.
+      showLabels: !_focused,
+      // 경로가 1초마다 늘어날 때마다 다시 그리면 지명·도로명이 깜빡여 5초마다 그립니다(기록은 그대로 1초마다).
+      routeUpdateInterval: const Duration(seconds: 5),
+      route: [
+        for (final segment in _session.segments)
+          [for (final p in segment) p.latLng],
+      ],
+      markers: [
+        if (firstPoint != null)
+          MapMarker(firstPoint.latLng, MapMarkerKind.start),
+        if (pausePoint != null)
+          MapMarker(pausePoint.latLng, MapMarkerKind.pause),
+      ],
+      // 일시정지 중에는 현재 위치 대신 일시정지 마커를 보여줍니다.
+      userLocation: point == null || pausePoint != null
+          ? null
+          : MapUserLocation(point, position!.accuracy.clamp(5, 60)),
+      friends: friends,
+      onUserGesture: () {
+        if (_followUser) setState(() => _followUser = false);
       },
-      onPointerUp: (_) => _touchEnded(),
-      onPointerCancel: (_) => _touchEnded(),
-      child: RunneryMap(
-        controller: _map,
-        initialCenter:
-            point ?? widget.initialCenter ?? const LatLng(37.5665, 126.9780),
-        initialZoom: _zoom,
-        routeWidth: RouteWidth.running,
-        // 집중 모드에서는 지명·도로 이름·장소(지하철역 등) 글자를 숨겨 숫자와 경로만 보이게 합니다.
-        // 친구 이름표와 내 위치 표시는 그대로 둡니다. 일시정지해 원래 화면이 되면 다시 보입니다.
-        showLabels: !_focused,
-        // 경로가 1초마다 늘어날 때마다 다시 그리면 지명·도로명이 깜빡여 5초마다 그립니다(기록은 그대로 1초마다).
-        routeUpdateInterval: const Duration(seconds: 5),
-        route: [
-          for (final segment in _session.segments)
-            [for (final p in segment) p.latLng],
-        ],
-        markers: [
-          if (firstPoint != null)
-            MapMarker(firstPoint.latLng, MapMarkerKind.start),
-          if (pausePoint != null)
-            MapMarker(pausePoint.latLng, MapMarkerKind.pause),
-        ],
-        // 일시정지 중에는 현재 위치 대신 일시정지 마커를 보여줍니다.
-        userLocation: point == null || pausePoint != null
-            ? null
-            : MapUserLocation(point, position!.accuracy.clamp(5, 60)),
-        friends: friends,
-        onUserGesture: () {
-          if (_followUser) setState(() => _followUser = false);
-        },
-      ),
     );
-  }
-
-  void _touchEnded() {
-    _touches = math.max(0, _touches - 1);
-    _followTimer?.cancel();
-    if (_followUser || _touches > 0) return;
-    _followTimer = Timer(RunningConfig.followResumeAfter, () {
-      if (mounted && !_followUser) _recenter();
-    });
   }
 
   // 카드·버튼은 지도 위에 겹쳐야 그 위의 드래그가 지도를 움직이지 않습니다.
