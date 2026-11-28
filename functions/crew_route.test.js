@@ -8,6 +8,7 @@ const {
   parseLiveRoute,
   privateRoute,
   routeDoc,
+  livePoints,
   decideCleanup,
 } = require('./crew_route');
 
@@ -50,6 +51,16 @@ test('저장할 문서는 좌표를 펼쳐 담고 고른 색을 함께 남겨요
   assert.strictEqual(doc.color, 6);
   assert.strictEqual(doc.points.length, 26);
   assert.deepStrictEqual(routeDoc(null, undefined), { points: [], color: 0 });
+});
+
+test('새 앱은 길 조각과 최근 점(tail)을 이어 저장하고, 예전 앱의 route와 겹쳐도 한 번만 써요', () => {
+  const texts = straight(21).map(([a, b], i) => `${i},${a},${b}`);
+  const live = { route: texts.slice(0, 5), tail: texts.slice(15) };
+  const chunks = [{ points: texts.slice(10, 15) }, { points: texts.slice(0, 10) }];
+  const joined = parseLiveRoute(livePoints(live, chunks));
+  assert.strictEqual(joined.length, 21);
+  assert.deepStrictEqual(routeDoc(live, 6, chunks), routeDoc({ route: texts }, 6));
+  assert.deepStrictEqual(livePoints(null, [null, {}]), []);
 });
 
 test('팀이 끝나고 1시간이 지나면 실시간 상태를 지우고, 아직 달리는 사람은 기다려요', () => {

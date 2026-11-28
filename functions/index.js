@@ -407,10 +407,13 @@ async function saveTeamRoutes(db, crewId, runRef, run) {
   try {
     const batch = db.batch();
     for (const uid of run.members || []) {
-      const live = await runRef.collection('live').doc(uid).get();
+      const liveDoc = runRef.collection('live').doc(uid);
+      const live = await liveDoc.get();
       if (!live.exists) continue;
+      // 지나간 길은 실시간 문서의 최근 점과 그 아래 조각 문서들에 나뉘어 있습니다.
+      const chunks = await liveDoc.collection('route').get();
       batch.set(runRef.collection('routes').doc(uid), {
-        ...routeDoc(live.data(), (run.colors || {})[uid]),
+        ...routeDoc(live.data(), (run.colors || {})[uid], chunks.docs.map((d) => d.data())),
         savedAt: FieldValue.serverTimestamp(),
       });
     }
@@ -519,10 +522,9 @@ async function cleanupLive(db) {
         }),
         now,
       );
-      const batch = db.batch();
-      for (const uid of result.remove) batch.delete(liveRef.doc(uid));
-      if (result.done) batch.delete(doc.ref);
-      await batch.commit();
+      // 실시간 문서 아래의 길 조각까지 함께 지웁니다.
+      for (const uid of result.remove) await db.recursiveDelete(liveRef.doc(uid));
+      if (result.done) await doc.ref.delete();
     } catch (e) {
       logger.error('실시간 상태 정리 실패', crewId, runId, e);
     }

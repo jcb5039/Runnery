@@ -4,8 +4,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 
 import 'crew_models.dart';
-import 'friend_backend.dart' show FirebaseFriendBackend, FriendException;
+import 'friend_backend.dart' show FriendException;
 import 'friend_models.dart' show LiveRun, PublicProfile, TogetherResult;
+import 'live_route.dart';
 
 /// 크루 서버와 주고받는 부분. 앱은 Firestore 구현을 쓰고, 테스트는 가짜로 바꿔 씁니다.
 ///
@@ -575,12 +576,7 @@ class FirebaseCrewBackend implements CrewBackend {
 
   @override
   Stream<List<LiveRun>> watchRunLive(String crewId, String runId) =>
-      _runLive(crewId, runId).snapshots().map(
-        (s) => [
-          for (final doc in s.docs)
-            FirebaseFriendBackend.liveFrom(doc.id, doc.data()),
-        ],
-      );
+      LiveRoute.watch(_runLive(crewId, runId));
 
   @override
   Future<void> setRunLive(
@@ -589,18 +585,14 @@ class FirebaseCrewBackend implements CrewBackend {
     LiveRun run, {
     int sentPoints = 0,
   }) => _run(
-    () => _runLive(crewId, runId)
-        .doc(run.uid)
-        .set(
-          FirebaseFriendBackend.liveData(run, sentPoints),
-          SetOptions(merge: true),
-        ),
+    () =>
+        LiveRoute.write(_runLive(crewId, runId).doc(run.uid), run, sentPoints),
     '함께 달리는 정보를 올리지 못했어요',
   );
 
   @override
   Future<void> deleteRunLive(String crewId, String runId, String uid) => _run(
-    () => _runLive(crewId, runId).doc(uid).delete(),
+    () => LiveRoute.delete(_runLive(crewId, runId).doc(uid)),
     '함께 달린 위치 정보를 지우지 못했어요',
   );
 
