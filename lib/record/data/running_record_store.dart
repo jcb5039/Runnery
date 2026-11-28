@@ -159,7 +159,7 @@ class RunningRecordStore extends ChangeNotifier implements LocalRecords {
   /// 친구에게 공유한 기록이면 친구 피드에서도 내립니다(기다리지 않고 뒤에서 합니다).
   Future<void> delete(String id) async {
     await _deleteLocal(id);
-    _sync?.recordDeleted(this, id);
+    await _sync?.recordDeleted(this, id);
     if (_sync != null) unawaited(RecordShare.instance.recordDeleted(id));
   }
 
@@ -190,7 +190,7 @@ class RunningRecordStore extends ChangeNotifier implements LocalRecords {
   /// 기록을 폰에 저장합니다. 동기화 중이면 서버에도 올립니다(인터넷이 없으면 나중에).
   Future<void> save(RunningRecord record) async {
     await _saveLocal(record);
-    _sync?.recordSaved(this, record);
+    await _sync?.recordSaved(this, record);
   }
 
   Future<void> _saveLocal(RunningRecord record) {
