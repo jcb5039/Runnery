@@ -7,7 +7,8 @@ import 'package:path_provider/path_provider.dart';
 import '../../design_system/app_colors.dart';
 import '../../design_system/inline_notice.dart';
 import '../../friends/friends_feature.dart';
-import '../../friends/share/record_visibility_page.dart';
+import '../../friends/data/record_share.dart';
+import '../../friends/share/record_share_switch.dart';
 import '../../home/running/calorie_quest.dart';
 import '../../home/running/running_start_page.dart' show RunningConfig;
 
@@ -118,8 +119,12 @@ class ProfileSettingPage extends StatelessWidget {
     this.onChangePassword,
     this.onDeleteAccount,
     this.passwordNote,
+    this.recordShare,
   });
   final ProfileSettings settings;
+
+  /// 테스트에서만 넣습니다. '친구에게 기록 공유' 스위치가 쓸 공유 담당.
+  final RecordShare? recordShare;
 
   /// 비밀번호를 바꿀 수 없는 이유(예: 소셜 계정). 있으면 '비밀번호 변경'을 눌렀을 때 그 줄 바로 아래에 보여 줍니다.
   final String? passwordNote;
@@ -251,6 +256,13 @@ class ProfileSettingPage extends StatelessWidget {
                   settings.stretch,
                   (v) => settings.update(() => settings.stretch = v),
                 ),
+                // 값은 서버(친구 공유 설정)에 있어 이 스위치만 따로 불러옵니다. 처음은 켜짐.
+                if (FriendsFeature.available)
+                  RecordShareSwitch(
+                    share: recordShare,
+                    builder: (subtitle, value, onChanged) =>
+                        _toggle('친구에게 기록 공유', subtitle, value, onChanged),
+                  ),
                 _row(
                   '카운트다운',
                   value: settings.countdown,
@@ -284,15 +296,6 @@ class ProfileSettingPage extends StatelessWidget {
                   onTap: onEditProfile ?? () => _pending(notices, '개인 정보 수정'),
                 ),
                 NoticeSlot(notices: notices, id: '개인 정보 수정'),
-                if (FriendsFeature.available)
-                  _row(
-                    '기록 공개 설정',
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const RecordVisibilityPage(),
-                      ),
-                    ),
-                  ),
                 // 시안의 '알림'은 켜고 끌 알림 설정이 생기면 넣습니다.
                 _row(
                   '비밀번호 변경',
@@ -364,7 +367,7 @@ class ProfileSettingPage extends StatelessWidget {
     String title,
     String subtitle,
     bool value,
-    ValueChanged<bool> onChanged, {
+    ValueChanged<bool>? onChanged, {
     bool divider = true,
   }) => _row(
     title,
@@ -379,7 +382,7 @@ class ProfileSettingPage extends StatelessWidget {
       inactiveThumbColor: AppColors.textSecondary,
       trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
     ),
-    onTap: () => onChanged(!value),
+    onTap: onChanged == null ? null : () => onChanged(!value),
   );
 
   Widget _row(

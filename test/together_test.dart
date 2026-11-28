@@ -7,6 +7,7 @@ import 'package:runnery_new/friends/friends_page.dart';
 import 'package:runnery_new/friends/together/together_done_page.dart';
 import 'package:runnery_new/friends/together/together_invite.dart';
 import 'package:runnery_new/friends/together/together_lobby_page.dart';
+import 'package:runnery_new/friends/together/together_new_page.dart';
 import 'package:runnery_new/record/models/running_record.dart';
 
 import 'support/fake_friend_backend.dart';
@@ -253,6 +254,29 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
   }
 
+  testWidgets('together tab has no quick run button (17-4 시안)', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final friends = FriendStore(
+      backend: server,
+      me: () => minji,
+      clock: () => now,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: FriendsPage(store: friends, together: storeFor(minji)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('함께 달리기'));
+    await tester.pumpAndSettle();
+    expect(find.text('함께 달리기 약속 잡기'), findsOneWidget);
+    expect(find.text('지금 바로 같이 뛰기'), findsNothing);
+  });
+
+  // 탭에서는 뺐지만, 바로 같이 뛰기 화면 자체는 남아 있어 따로 확인합니다.
   testWidgets('quick run picks friends and goes straight to the lobby', (
     tester,
   ) async {
@@ -267,16 +291,12 @@ void main() {
       me: () => minji,
       clock: () => now,
     );
+    await friends.refresh();
     await tester.pumpWidget(
       MaterialApp(
-        home: FriendsPage(store: friends, together: a),
+        home: TogetherNewPage(friends: friends, store: a, quick: true),
       ),
     );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('함께 달리기'));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('지금 바로 같이 뛰기'));
     await tester.pumpAndSettle();
     // 날짜·시간·목표 거리 없이 친구만 고릅니다.
     expect(find.text('날짜'), findsNothing);

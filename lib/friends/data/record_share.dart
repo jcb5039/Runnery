@@ -63,21 +63,28 @@ class RecordShare extends ChangeNotifier {
     return ids;
   }
 
-  /// 기록을 친구 피드에 올립니다. [fields]를 주면 다음 공유에도 그 항목을 쓰도록 설정에 남깁니다.
-  Future<void> share(RunningRecord record, {ShareFields? fields}) async {
+  /// 기록을 친구 피드에 올립니다. 시간·페이스·칼로리·햇반·지도까지 전부 담습니다
+  /// (지도는 출발·도착 200m를 잘라서).
+  Future<void> share(RunningRecord record) async {
     final me = _require();
-    final current = await settings();
-    final chosen = fields ?? current.fields;
-    await backend.publishPost(postFor(me.uid, record, chosen));
+    await backend.publishPost(postFor(me.uid, record, const ShareFields()));
     _shared = {..._shared, record.id};
     notifyListeners();
-    if (chosen != current.fields) {
-      try {
-        await saveSettings(current.copyWith(fields: chosen));
-      } on FriendException {
-        // 공유는 끝났습니다. 고른 항목은 다음에 다시 고르면 됩니다.
+  }
+
+  /// 설정의 '기록 공개'를 켜거나 끕니다. 켜면 앞으로 뛰는 기록이 자동으로 올라가고,
+  /// 끄면 지금까지 친구 피드에 올린 기록을 모두 내린 뒤 끕니다.
+  /// 다 내리지 못하면 공개 상태 그대로 두고 오류를 던집니다(다시 끄면 남은 것을 내립니다).
+  Future<void> setPublic(bool value) async {
+    final me = _require();
+    if (!value) {
+      final ids = await backend.sharedIds(me.uid, DateTime(2000));
+      for (final id in ids) {
+        await backend.deletePost(me.uid, id);
+        _shared = {..._shared}..remove(id);
       }
     }
+    await saveSettings(ShareSettings(autoShare: value));
   }
 
   Future<void> unshare(String recordId) async {
@@ -87,8 +94,8 @@ class RecordShare extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// 러닝을 저장한 뒤 부릅니다. 자동 공유가 켜져 있을 때만 올리고, 실패해도 조용히 넘어갑니다
-  /// (기록 공개 설정에서 다시 올릴 수 있습니다).
+  /// 러닝을 저장한 뒤 부릅니다. 기록 공개가 켜져 있을 때만 올리고, 실패해도 조용히 넘어갑니다
+  /// (러닝 결과 화면의 공유 버튼으로 다시 올릴 수 있습니다).
   Future<void> shareIfAuto(RunningRecord record) async {
     if (_me() == null) return;
     try {

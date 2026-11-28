@@ -53,7 +53,8 @@ List<String> searchKeywords(String name, String id) {
   return words.toList();
 }
 
-/// 친구 피드에 보여 줄 항목. 거리는 항상 보이고 나머지는 고를 수 있습니다.
+/// 친구 피드에 보여 줄 항목. 지금은 공유하면 항상 전부(지도 포함) 보여 줍니다(2026-11-28 사용자 결정).
+/// 항목을 끈 값은 예전에 저장된 설정과 테스트에서만 씁니다.
 @immutable
 class ShareFields {
   const ShareFields({
@@ -61,11 +62,11 @@ class ShareFields {
     this.pace = true,
     this.kcal = true,
     this.food = true,
-    this.route = false,
+    this.route = true,
   });
   final bool time, pace, kcal, food;
 
-  /// 지도 위 경로. 출발·도착 근처는 잘라서 보내고, 처음에는 꺼져 있습니다.
+  /// 지도 위 경로. 출발·도착 근처 200m는 잘라서 보냅니다.
   final bool route;
 
   ShareFields copyWith({
@@ -95,11 +96,11 @@ class ShareFields {
   int get hashCode => Object.hash(time, pace, kcal, food, route);
 }
 
-/// 기록 공유 설정. 자동 공유는 처음에 꺼져 있습니다.
+/// 기록 공유 설정. [autoShare]가 설정 화면의 '기록 공개'이며 처음에는 켜져 있습니다(공개).
 @immutable
 class ShareSettings {
   const ShareSettings({
-    this.autoShare = false,
+    this.autoShare = true,
     this.fields = const ShareFields(),
   });
   final bool autoShare;
