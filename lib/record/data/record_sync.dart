@@ -138,22 +138,27 @@ class RecordSync {
   }
 
   /// 기록을 저장했으니 서버에 올릴 일로 적어 두고 바로 올려 봅니다.
-  void recordSaved(LocalRecords local, RunningRecord record) =>
+  /// 돌려주는 Future는 올릴 일을 파일에 적어 둔 뒤에 끝납니다(올리기는 기다리지 않음).
+  Future<void> recordSaved(LocalRecords local, RunningRecord record) =>
       _mark(local, record.id, 'upsert');
 
   /// 기록을 지웠으니 서버에도 지운 표시를 남길 일로 적어 둡니다.
-  void recordDeleted(LocalRecords local, String id) =>
+  /// 돌려주는 Future는 [recordSaved]와 같습니다.
+  Future<void> recordDeleted(LocalRecords local, String id) =>
       _mark(local, id, 'delete');
 
-  void _mark(LocalRecords local, String id, String kind) {
+  /// 올릴 일을 적고, 파일에 저장한 뒤 돌려줍니다. 서버에 올리는 것은 뒤에서 합니다.
+  /// 파일 저장을 기다리지 않으면, 그 사이 앱이 꺼졌을 때 올릴 일이 사라져
+  /// 인터넷 없이 저장한 기록이 서버에 영영 올라가지 않을 수 있습니다.
+  Future<void> _mark(LocalRecords local, String id, String kind) async {
     if (_uid == null) return;
     _pending[id] = _Op(kind, ++_seq);
-    unawaited(
-      _saveState()
-          .catchError((Object _) {})
-          .then((_) => syncNow(local))
-          .catchError((Object _) {}),
-    );
+    try {
+      await _saveState();
+    } catch (_) {
+      // 파일에 못 적어도 이번 실행 동안은 메모리에 남아 있어 올리기를 시도합니다.
+    }
+    unawaited(syncNow(local).catchError((Object _) {}));
   }
 
   /// 서버의 새 변경을 가져오고, 올릴 일을 올립니다. 인터넷이 없으면 조용히 끝나고 다음에 다시 합니다.
