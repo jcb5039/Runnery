@@ -302,8 +302,10 @@ service cloud.firestore {
     // 함께 달리는 동안의 실시간 상태(거리·시간·위치·지나간 길). 그 약속의 참여자만 읽고,
     // 약속을 수락한 본인만 자기 것을 씁니다. 달리기가 끝나면 본인이 지웁니다.
     // 지나간 길(route)은 '순서,위도,경도' 글자 목록입니다.
+    // 함께 달리는 동안의 실시간 상태. 지나간 길은 최근 점(tail)만 두고 40점마다 아래 route/{번호} 조각으로
+    // 나눠 저장합니다(chunks는 조각 수). route는 길 전체를 덧붙이던 예전 앱의 칸이라 읽기 호환으로만 남깁니다.
     function validLiveRun(d) {
-      return d.keys().hasOnly(['distanceKm', 'movingSeconds', 'paused', 'lat', 'lng', 'route', 'updatedAt'])
+      return d.keys().hasOnly(['distanceKm', 'movingSeconds', 'paused', 'lat', 'lng', 'route', 'tail', 'chunks', 'updatedAt'])
         && d.keys().hasAll(['distanceKm', 'movingSeconds', 'paused', 'updatedAt'])
         && d.distanceKm is number && d.distanceKm >= 0 && d.distanceKm <= 1000
         && d.movingSeconds is int && d.movingSeconds >= 0 && d.movingSeconds <= 1000000
@@ -311,7 +313,15 @@ service cloud.firestore {
         && (!('lat' in d) || (d.lat is number && d.lat >= -90 && d.lat <= 90))
         && (!('lng' in d) || (d.lng is number && d.lng >= -180 && d.lng <= 180))
         && (!('route' in d) || (d.route is list && d.route.size() <= 5000))
+        && (!('tail' in d) || (d.tail is list && d.tail.size() <= 100))
+        && (!('chunks' in d) || (d.chunks is int && d.chunks >= 0 && d.chunks <= 2000))
         && d.updatedAt == request.time;
+    }
+
+    // 지나간 길 조각 하나(점 40개, '순서,위도,경도' 글자).
+    function validLiveChunk(d) {
+      return d.keys().hasOnly(['points'])
+        && d.points is list && d.points.size() <= 100;
     }
 
     match /together/{id}/live/{uid} {
@@ -325,6 +335,18 @@ service cloud.firestore {
         && validLiveRun(request.resource.data);
 
       allow delete: if isOwner(uid);
+
+      // 지나간 길 조각. 읽기는 실시간 상태와 같고, 쓰고 지우는 건 본인만 합니다.
+      match /route/{chunk} {
+        allow get, list: if signedIn()
+          && verified()
+          && request.auth.uid in get(/databases/$(database)/documents/together/$(id)).data.members;
+        allow create, update: if isOwner(uid)
+          && verified()
+          && get(/databases/$(database)/documents/together/$(id)).data.statuses[uid] == 'accepted'
+          && validLiveChunk(request.resource.data);
+        allow delete: if isOwner(uid);
+      }
     }
 
     // 친구 요청. 문서 이름은 '보낸 uid_받는 uid'이고, 보낸 사람과 받는 사람만 읽고 지울 수 있습니다.
@@ -502,6 +524,19 @@ service cloud.firestore {
             && get(/databases/$(database)/documents/crews/$(crewId)/runs/$(runId)).data.status in ['started', 'ended']
             && validLiveRun(request.resource.data);
           allow delete: if isOwner(uid);
+
+          // 지나간 길 조각. 읽기는 실시간 상태와 같고, 쓰고 지우는 건 본인만 합니다.
+          match /route/{chunk} {
+            allow get, list: if signedIn()
+              && verified()
+              && request.auth.uid in get(/databases/$(database)/documents/crews/$(crewId)/runs/$(runId)).data.members;
+            allow create, update: if isOwner(uid)
+              && verified()
+              && request.auth.uid in get(/databases/$(database)/documents/crews/$(crewId)/runs/$(runId)).data.members
+              && get(/databases/$(database)/documents/crews/$(crewId)/runs/$(runId)).data.status in ['started', 'ended']
+              && validLiveChunk(request.resource.data);
+            allow delete: if isOwner(uid);
+          }
         }
 
         // 팀 기록에 남긴 각자의 지나간 길(출발·도착 200m는 잘라 냄). 팀이 끝나면 서버 함수만 씁니다.

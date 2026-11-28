@@ -25,15 +25,29 @@ function meters(a, b) {
   return 2 * r * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-/** 실시간 상태의 route('순서,위도,경도' 글자 목록)를 순서대로 [[위도, 경도]]로 바꿉니다. 이상한 점은 뺍니다. */
+/**
+ * '순서,위도,경도' 글자 목록을 순서대로 [[위도, 경도]]로 바꿉니다. 이상한 점은 빼고, 같은 순서는 하나만 씁니다
+ * (예전 앱의 route와 새 앱의 조각·tail이 겹칠 수 있어서).
+ */
 function parseLiveRoute(route) {
-  const points = [];
+  const points = new Map();
   for (const p of Array.isArray(route) ? route : []) {
     const [i, a, b] = String(p).split(',').map(Number);
-    if (Number.isInteger(i) && Number.isFinite(a) && Number.isFinite(b)) points.push([i, a, b]);
+    if (Number.isInteger(i) && Number.isFinite(a) && Number.isFinite(b)) points.set(i, [a, b]);
   }
-  points.sort((x, y) => x[0] - y[0]);
-  return points.map(([, a, b]) => [a, b]);
+  return [...points.keys()].sort((x, y) => x - y).map((i) => points.get(i));
+}
+
+/**
+ * 한 사람의 지나간 길 전체('순서,위도,경도' 글자 목록). 앱은 실시간 문서에 최근 점(tail)만 두고, 40점마다
+ * 조각 문서(live/{uid}/route/{번호})에 나눠 저장합니다. 예전 앱은 실시간 문서의 route에 전체를 덧붙였습니다.
+ */
+function livePoints(live, chunks) {
+  return [
+    ...((live && Array.isArray(live.route) && live.route) || []),
+    ...(chunks || []).flatMap((c) => (c && Array.isArray(c.points) ? c.points : [])),
+    ...((live && Array.isArray(live.tail) && live.tail) || []),
+  ];
 }
 
 /**
@@ -60,9 +74,9 @@ function privateRoute(route, trim = TRIM_METERS, maxPoints = MAX_POINTS) {
   return out;
 }
 
-/** 팀 기록에 저장할 한 사람의 길 문서. 좌표는 [위도, 경도, 위도, 경도, …]로 펼쳐 담습니다. */
-function routeDoc(live, color) {
-  const route = privateRoute(parseLiveRoute(live && live.route));
+/** 팀 기록에 저장할 한 사람의 길 문서. 좌표는 [위도, 경도, 위도, 경도, …]로 펼쳐 담습니다. [chunks]는 길 조각 문서들. */
+function routeDoc(live, color, chunks = []) {
+  const route = privateRoute(parseLiveRoute(livePoints(live, chunks)));
   return {
     points: route.flat(),
     color: Number.isInteger(color) ? color : 0,
@@ -93,5 +107,6 @@ module.exports = {
   parseLiveRoute,
   privateRoute,
   routeDoc,
+  livePoints,
   decideCleanup,
 };

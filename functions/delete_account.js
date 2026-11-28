@@ -76,7 +76,8 @@ async function deleteUserData(db, uid, FieldValue) {
         members: FieldValue.arrayRemove(uid),
         [`statuses.${uid}`]: FieldValue.delete(),
       });
-      await t.ref.collection('live').doc(uid).delete();
+      // 실시간 문서 아래의 길 조각까지 지웁니다.
+      await db.recursiveDelete(t.ref.collection('live').doc(uid));
     }
   }
 
@@ -91,9 +92,10 @@ async function deleteUserData(db, uid, FieldValue) {
     }
     // 함께 달린 모집에 남은 내 위치·지나간 길(실시간 상태, 팀 기록의 길)도 지웁니다. 팀 기록의 거리·시간은 남깁니다.
     const runs = await crew.ref.collection('runs').select().get();
+    for (const r of runs.docs) await db.recursiveDelete(r.ref.collection('live').doc(uid));
     await deleteRefs(
       db,
-      runs.docs.flatMap((r) => [r.ref.collection('live').doc(uid), r.ref.collection('routes').doc(uid)]),
+      runs.docs.map((r) => r.ref.collection('routes').doc(uid)),
     );
     const update = { members: FieldValue.arrayRemove(uid) };
     if (crew.get('owner') === uid) {

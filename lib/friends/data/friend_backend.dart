@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import 'friend_models.dart';
+import 'live_route.dart';
 
 /// 친구 작업이 서버에서 실패했을 때. [message]는 화면에 그대로 보여 줍니다.
 class FriendException implements Exception {
@@ -20,8 +21,8 @@ class FriendException implements Exception {
 /// - `users/{uid}/friends/{친구 uid}`: 친구 목록. 수락할 때 양쪽에 함께 적고, 삭제할 때 함께 지웁니다.
 /// - `users/{uid}/blocks/{차단한 uid}`: 내가 차단한 사람. 나만 봅니다. 차단한 사람과는 친구 요청을 주고받지 못합니다.
 /// - `reports/{번호}`: 신고. 올리기만 하고 앱에서는 아무도 읽지 못합니다(Firebase 관리 화면에서 확인).
-/// - `together/{번호}/live/{uid}`: 함께 달리는 동안의 거리·시간·위치·지나간 길. 그 약속의 참여자만 보고,
-///   달리기가 끝나면 본인이 지웁니다.
+/// - `together/{번호}/live/{uid}`: 함께 달리는 동안의 거리·시간·위치와 최근 길, 그 아래 `route/{번호}`에
+///   지나간 길 조각([LiveRoute]). 그 약속의 참여자만 보고, 달리기가 끝나면 본인이 지웁니다.
 abstract class FriendBackend {
   /// 내 공개 정보를 올립니다(이름·아이디가 바뀌면 덮어씁니다).
   Future<void> publishProfile(PublicProfile me);
@@ -668,81 +669,18 @@ class FirebaseFriendBackend implements FriendBackend {
   Future<void> deleteTogether(String id) =>
       _run(() => _togethers.doc(id).delete(), '약속을 취소하지 못했어요');
 
-  /// 위도·경도는 소수 다섯째 자리(약 1m)까지만 올립니다.
-  static double _round5(double v) => (v * 100000).round() / 100000;
-
   @override
   Future<void> setTogetherLive(String id, LiveRun run, {int sentPoints = 0}) =>
       _run(
-        () =>
-            _live(id)
-                .doc(run.uid)
-                .set(liveData(run, sentPoints), SetOptions(merge: true)),
+        () => LiveRoute.write(_live(id).doc(run.uid), run, sentPoints),
         '함께 달리는 정보를 올리지 못했어요',
       );
 
-  /// 실시간 상태를 서버에 올릴 모양으로 바꿉니다(크루 모집도 같은 모양을 씁니다).
-  /// 지나간 길은 '순서,위도,경도' 글자로 덧붙여(arrayUnion) 매번 전체를 다시 보내지 않습니다.
-  static Map<String, Object> liveData(LiveRun run, int sentPoints) {
-    final position = run.position;
-    final points = [
-      for (final (i, (lat, lng)) in run.route.indexed.skip(sentPoints))
-        '$i,${_round5(lat)},${_round5(lng)}',
-    ];
-    return {
-      'distanceKm': (run.distanceKm * 100).round() / 100,
-      'movingSeconds': run.movingSeconds,
-      'paused': run.paused,
-      if (position != null) ...{
-        'lat': _round5(position.$1),
-        'lng': _round5(position.$2),
-      },
-      if (points.isNotEmpty) 'route': FieldValue.arrayUnion(points),
-      'updatedAt': FieldValue.serverTimestamp(),
-    };
-  }
-
-  /// 서버의 실시간 상태를 읽습니다(크루 모집도 같은 모양을 씁니다).
-  static LiveRun liveFrom(String uid, Map<String, dynamic> d) =>
-      _toLive(uid, d);
-
-  static LiveRun _toLive(String uid, Map<String, dynamic> d) {
-    final lat = d['lat'], lng = d['lng'];
-    final points = <(int, double, double)>[
-      for (final p in d['route'] as List? ?? const [])
-        if ('$p'.split(',') case [final i, final a, final b])
-          if ((int.tryParse(i), double.tryParse(a), double.tryParse(b)) case (
-            final i?,
-            final a?,
-            final b?,
-          ))
-            (i, a, b),
-    ]..sort((x, y) => x.$1.compareTo(y.$1));
-    return LiveRun(
-      uid: uid,
-      distanceKm: (d['distanceKm'] as num?)?.toDouble() ?? 0,
-      movingSeconds: (d['movingSeconds'] as num?)?.toInt() ?? 0,
-      paused: d['paused'] == true,
-      position: lat is num && lng is num
-          ? (lat.toDouble(), lng.toDouble())
-          : null,
-      route: [for (final (_, a, b) in points) (a, b)],
-      updatedAt: d['updatedAt'] is Timestamp
-          ? (d['updatedAt'] as Timestamp).toDate()
-          : null,
-    );
-  }
-
   @override
-  Stream<List<LiveRun>> watchTogetherLive(String id) => _live(id)
-      .snapshots()
-      .map(
-        (snapshot) => [
-          for (final doc in snapshot.docs) _toLive(doc.id, doc.data()),
-        ],
-      );
+  Stream<List<LiveRun>> watchTogetherLive(String id) =>
+      LiveRoute.watch(_live(id));
 
   @override
   Future<void> deleteTogetherLive(String id, String uid) =>
-      _run(() => _live(id).doc(uid).delete(), '함께 달린 위치 정보를 지우지 못했어요');
+      _run(() => LiveRoute.delete(_live(id).doc(uid)), '함께 달린 위치 정보를 지우지 못했어요');
 }
