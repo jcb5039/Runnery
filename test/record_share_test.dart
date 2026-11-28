@@ -62,7 +62,7 @@ void main() {
     );
   });
 
-  test('post carries the map route only when chosen', () {
+  test('post carries the map route unless turned off', () {
     final line = RunningRecord(
       id: 'r1',
       startedAt: DateTime(2026, 11, 7, 7),
@@ -74,11 +74,11 @@ void main() {
           RecordCoordinate(37.5 + i * 0.0001, 127.0),
       ],
     );
-    expect(postFor(minji.uid, line, const ShareFields()).route, isEmpty);
     expect(
-      postFor(minji.uid, line, const ShareFields(route: true)).route,
-      isNotEmpty,
+      postFor(minji.uid, line, const ShareFields(route: false)).route,
+      isEmpty,
     );
+    expect(postFor(minji.uid, line, const ShareFields()).route, isNotEmpty);
   });
 
   test('post leaves out unchosen fields and unknown places', () {
@@ -141,25 +141,47 @@ void main() {
     expect(friend.feed.single.mine, isEmpty);
   });
 
-  test('auto share is off at first and follows the setting', () async {
-    final share = RecordShare(backend: server, me: () => minji);
-    await share.shareIfAuto(run('r1', DateTime(2026, 10, 29, 7)));
-    expect(server.postsByOwner[minji.uid], isNull);
+  test(
+    'record sharing is public at first and private takes everything down',
+    () async {
+      final share = RecordShare(backend: server, me: () => minji);
+      await share.shareIfAuto(run('r1', DateTime(2026, 10, 29, 7)));
+      await share.shareIfAuto(run('r0', DateTime(2026, 9, 1, 7)));
+      expect(
+        server.postsByOwner[minji.uid]!.keys,
+        unorderedEquals(['r1', 'r0']),
+      );
 
-    await share.saveSettings(const ShareSettings(autoShare: true));
-    await share.shareIfAuto(run('r2', DateTime(2026, 10, 29, 8)));
-    expect(server.postsByOwner[minji.uid]!.keys, ['r2']);
+      // 비공개로 바꾸면 예전 기록까지 모두 내리고, 다음 러닝도 올리지 않습니다.
+      await share.setPublic(false);
+      expect(server.postsByOwner[minji.uid], isEmpty);
+      expect(server.shareSettings[minji.uid]!.autoShare, isFalse);
+      await share.shareIfAuto(run('r2', DateTime(2026, 10, 29, 8)));
+      expect(server.postsByOwner[minji.uid], isEmpty);
+
+      await share.setPublic(true);
+      await share.shareIfAuto(run('r3', DateTime(2026, 10, 29, 9)));
+      expect(server.postsByOwner[minji.uid]!.keys, ['r3']);
+    },
+  );
+
+  test('if taking posts down fails, sharing stays public', () async {
+    final share = RecordShare(backend: server, me: () => minji);
+    await share.share(run('r1', DateTime(2026, 10, 29, 7)));
+    server.offline = true;
+    await expectLater(share.setPublic(false), throwsA(isA<FriendException>()));
+    server.offline = false;
+    expect((await share.settings()).autoShare, isTrue);
   });
 
-  test('chosen fields are remembered for the next share', () async {
+  test('a shared post always carries every item', () async {
     final share = RecordShare(backend: server, me: () => minji);
-    await share.share(
-      run('r1', DateTime(2026, 10, 29, 7)),
-      fields: const ShareFields(kcal: false),
-    );
-    expect(server.shareSettings[minji.uid]!.fields.kcal, isFalse);
-    await share.share(run('r2', DateTime(2026, 10, 29, 8)));
-    expect(server.postsByOwner[minji.uid]!['r2']!.kcal, isNull);
+    await share.share(run('r1', DateTime(2026, 10, 29, 7)));
+    final post = server.postsByOwner[minji.uid]!['r1']!;
+    expect(post.movingSeconds, isNotNull);
+    expect(post.paceSeconds, isNotNull);
+    expect(post.kcal, isNotNull);
+    expect(post.hetbahn, isNotNull);
   });
 
   test('deleting a record while logged out does nothing', () async {

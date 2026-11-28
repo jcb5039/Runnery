@@ -191,7 +191,9 @@ class _RunningHomePageState extends State<RunningHomePage> {
   bool _autoPause = true;
   bool _countingDown = false;
 
-  /// 설정 화면에서 정한 음성 안내·자동 일시정지·카운트다운. 시작 시트에서 바꾸면 이번 러닝에만 적용됩니다.
+  /// 설정 화면에서 정한 음성 안내·자동 일시정지·카운트다운.
+  /// 음성 안내는 시작 시트에서 바꾸면 설정에도 저장되고, 설정에서 바꾸면 시트에도 바로 보입니다.
+  /// 자동 일시정지는 시작 시트에서 바꾸면 이번 러닝에만 적용됩니다.
   final _settings = ProfileSettings.instance;
   bool _optionsTouched = false;
 
@@ -209,10 +211,19 @@ class _RunningHomePageState extends State<RunningHomePage> {
         _autoPause = _settings.autoPause;
       });
     });
+    _settings.addListener(_syncVoice);
+  }
+
+  /// 설정 화면에서 음성 안내를 바꾸면 시작 시트의 칩도 맞춥니다.
+  void _syncVoice() {
+    if (mounted && _voiceGuide != _settings.voice) {
+      setState(() => _voiceGuide = _settings.voice);
+    }
   }
 
   @override
   void dispose() {
+    _settings.removeListener(_syncVoice);
     _positionSub?.cancel();
     _map.dispose();
     super.dispose();
@@ -519,10 +530,12 @@ class _RunningHomePageState extends State<RunningHomePage> {
                       !(_locationState == RunningLocationState.ready &&
                           position == null),
                   onModeChanged: (mode) => setState(() => _mode = mode),
-                  onVoiceGuideToggled: () => setState(() {
-                    _optionsTouched = true;
-                    _voiceGuide = !_voiceGuide;
-                  }),
+                  // 음성 안내는 설정 화면의 '음성 안내'와 같은 값이라 설정에도 저장합니다.
+                  onVoiceGuideToggled: () {
+                    final on = !_voiceGuide;
+                    setState(() => _voiceGuide = on);
+                    _settings.update(() => _settings.voice = on);
+                  },
                   onAutoPauseToggled: () => setState(() {
                     _optionsTouched = true;
                     _autoPause = !_autoPause;

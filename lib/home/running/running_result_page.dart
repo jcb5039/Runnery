@@ -116,7 +116,8 @@ class _RunningResultPageState extends State<RunningResultPage> {
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
     // 지도는 화면 전체에 깔리고, 경로는 아래 시트에 가리지 않는 위쪽에 맞춥니다.
-    final sheetHeight = 430 + media.padding.bottom;
+    // 크루로 달렸으면 기록 카드 맨 위에 팀 안내 줄이 하나 더 있습니다.
+    final sheetHeight = 430 + (crewRun == null ? 0 : 36) + media.padding.bottom;
 
     return PopScope(
       canPop: false,
@@ -195,10 +196,6 @@ class _RunningResultPageState extends State<RunningResultPage> {
                                         color: AppColors.textSecondary,
                                       ),
                                     ),
-                                    if (crewRun case final crew?) ...[
-                                      const SizedBox(height: 12),
-                                      CrewTeamBanner(link: crew),
-                                    ],
                                   ],
                                 ),
                               ),
@@ -264,6 +261,7 @@ class _RunningResultPageState extends State<RunningResultPage> {
                               _ResultSheet(
                                 key: _sheetKey,
                                 record: record,
+                                crewRun: crewRun,
                                 collapsed: _sheetCollapsed,
                                 onToggle: _toggleSheet,
                                 onDetail: () => Navigator.of(context).push(
@@ -298,9 +296,13 @@ class _ResultSheet extends StatelessWidget {
     required this.onDone,
     required this.onToggle,
     this.collapsed = false,
+    this.crewRun,
   });
 
   final RunningRecord record;
+
+  /// 크루로 달렸으면 카드 맨 위에 팀 안내 줄(팀장이면 오른쪽 끝에 '팀 끝내기')을 둡니다.
+  final CrewRunLink? crewRun;
   final VoidCallback onDetail;
   final VoidCallback onDone;
 
@@ -342,6 +344,7 @@ class _ResultSheet extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppSpacing.space2),
+          if (crewRun case final crew?) CrewTeamBanner(link: crew),
           Text('총 거리', style: _labelStyle),
           const SizedBox(height: 6),
           Row(

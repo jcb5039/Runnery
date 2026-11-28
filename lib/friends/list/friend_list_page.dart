@@ -6,13 +6,14 @@ import '../../design_system/app_colors.dart';
 import '../../design_system/app_spacing.dart';
 import '../../design_system/inline_notice.dart';
 import '../add/friend_add_page.dart';
+import '../calendar/friend_calendar_page.dart';
 import '../data/friend_store.dart';
 import '../together/together_new_page.dart';
 import '../widgets/friend_widgets.dart';
 
 enum _MenuAction { together, delete }
 
-/// 18-1 내 친구: 친구 목록. 줄 오른쪽 버튼으로 친구를 삭제합니다(18-2).
+/// 18-1 내 친구: 친구 목록. 친구를 누르면 친구 달력이 열리고, 줄 오른쪽 버튼으로 친구를 삭제합니다(18-2).
 /// 아래쪽에 차단한 사람이 있으면 보여 주고, 차단을 풀 수 있습니다.
 class FriendListPage extends StatefulWidget {
   const FriendListPage({super.key, this.store});
@@ -127,6 +128,15 @@ class _FriendListPageState extends State<FriendListPage> {
                     FriendRow(
                       person: person,
                       divider: i > 0,
+                      tapLabel: '${person.name} 님 러닝 달력 보기',
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => FriendCalendarPage(
+                            friend: person,
+                            store: widget.store,
+                          ),
+                        ),
+                      ),
                       trailing: IconButton(
                         tooltip: '${person.name} 님 관리',
                         icon: const Icon(Icons.more_horiz),

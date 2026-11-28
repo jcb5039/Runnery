@@ -15,14 +15,13 @@ import 'feed/feed_card.dart';
 import 'feed/feed_menu.dart';
 import 'list/friend_list_page.dart';
 import 'notifications/friend_notifications_page.dart';
-import '../record/record_stats_page.dart' show PillTabs;
 import 'data/together_store.dart';
 import 'together/together_tab.dart';
 import 'widgets/friend_widgets.dart';
 
 /// 17 친구 탭(추가 수정). 위쪽에서 내 친구·친구 추가로 가고, 친구 · 함께 달리기 · 크루를 위쪽 메뉴로 바꿔 봅니다.
-/// 친구에서는 받은 친구 요청을 알려 주고, '친구' 탭에 친구들이 공유한 러닝과 응원 버튼을,
-/// '내 피드' 탭에 내가 공유한 러닝과 받은 응원(누가 응원했는지)을 보여 줍니다.
+/// 친구에서는 친구들이 공유한 러닝을 최신순으로 보여 줍니다(17 시안: 응원 버튼과 '내 피드' 없음).
+/// 받은 친구 요청은 위쪽 친구 추가 버튼의 빨간 점으로 알립니다.
 /// 친구 카드의 이름을 누르면 친구 달력이, '더보기'를 누르면 신고·차단이 열립니다.
 /// 함께 달리기에서는 약속을 잡고, 대기실에서 친구와 함께 시작합니다. 크루에서는 크루 채팅방에 모입니다.
 class FriendsPage extends StatefulWidget {
@@ -56,10 +55,7 @@ class _FriendsPageState extends State<FriendsPage> {
 
   _Tab _tab = _Tab.feed;
 
-  /// 피드 안에서 내가 공유한 기록(내 피드)을 볼지, 친구들의 기록을 볼지.
-  bool _myFeed = false;
-
-  /// 피드 카드의 응원·차단이 안 되면 그 카드 아래에 빨간 글씨로 알립니다.
+  /// 피드 카드의 차단이 안 되면 그 카드 아래에 빨간 글씨로 알립니다.
   final _notices = Notices();
 
   @override
@@ -86,14 +82,6 @@ class _FriendsPageState extends State<FriendsPage> {
     unawaited(_together.refresh());
   }
 
-  Future<void> _cheer(FeedItem item, CheerType type) async {
-    try {
-      await _store.toggleCheer(item, type);
-    } on FriendException catch (e) {
-      if (mounted) _notices.show('feed:${item.key}', e.message);
-    }
-  }
-
   void _openAdd() => _open(FriendAddPage(store: widget.store));
   void _openList() => _open(FriendListPage(store: widget.store));
 
@@ -109,18 +97,17 @@ class _FriendsPageState extends State<FriendsPage> {
       _open(FriendCalendarPage(friend: item.friend, store: widget.store));
 
   /// 17-16 더보기 → 신고하기(17-17) 또는 차단하기(17-18).
+  /// 신고를 마친 화면(17-17-1)에서 '차단하기'를 누르면 차단 확인 창으로 이어집니다.
   Future<void> _more(FeedItem item) async {
     final person = item.friend;
-    final action = await showModalBottomSheet<FeedMenuAction>(
-      context: context,
-      backgroundColor: AppColors.sheet,
-      showDragHandle: true,
-      builder: (context) => FeedMenuSheet(person: person),
+    final action = await showFriendSheet<FeedMenuAction>(
+      context,
+      (context) => FeedMenuSheet(person: person),
     );
     if (!mounted || action == null) return;
     switch (action) {
       case FeedMenuAction.report:
-        await Navigator.of(context).push(
+        final thenBlock = await Navigator.of(context).push(
           MaterialPageRoute<bool>(
             builder: (_) => ReportPage(
               person: person,
@@ -133,16 +120,18 @@ class _FriendsPageState extends State<FriendsPage> {
             ),
           ),
         );
+        if (thenBlock == true && mounted) await _confirmBlock(item);
       case FeedMenuAction.block:
-        final confirmed = await showModalBottomSheet<bool>(
-          context: context,
-          backgroundColor: AppColors.sheet,
-          showDragHandle: true,
-          isScrollControlled: true,
-          builder: (context) => BlockConfirmSheet(person: person),
-        );
-        if (confirmed == true && mounted) unawaited(_block(item));
+        await _confirmBlock(item);
     }
+  }
+
+  Future<void> _confirmBlock(FeedItem item) async {
+    final confirmed = await showFriendSheet<bool>(
+      context,
+      (context) => BlockConfirmSheet(person: item.friend),
+    );
+    if (confirmed == true && mounted) unawaited(_block(item));
   }
 
   /// 차단 확인 창(17-18)에서 차단을 누르면 카드를 바로 감추고 차단합니다.
@@ -188,13 +177,9 @@ class _FriendsPageState extends State<FriendsPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (_tab == _Tab.feed && _store.incoming.isNotEmpty) ...[
-                      const SizedBox(height: 18),
-                      _requestBanner(_store.incoming.length),
-                    ],
-                    SizedBox(height: _tab == _Tab.feed ? 28 : 18),
+                    SizedBox(height: _tab == _Tab.feed ? 24 : 18),
                     switch (_tab) {
-                      _Tab.feed => _body(),
+                      _Tab.feed => _friendFeed(),
                       _Tab.together => TogetherTab(
                         friends: _store,
                         store: widget.together,
@@ -220,14 +205,20 @@ class _FriendsPageState extends State<FriendsPage> {
           const Expanded(
             child: Text(
               '친구',
-              style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700),
+              style: TextStyle(
+                fontSize: 26,
+                fontWeight: FontWeight.w700,
+                height: 1.25,
+                letterSpacing: -0.65,
+              ),
             ),
           ),
-          IconButton(
+          FriendIconButton(
             tooltip: '내 친구 목록',
-            icon: const Icon(Icons.people_outline),
+            icon: FriendIconKind.people,
             onPressed: _openList,
           ),
+          const SizedBox(width: 2),
           FriendNotificationBell(
             count:
                 _store.incoming.length +
@@ -235,10 +226,37 @@ class _FriendsPageState extends State<FriendsPage> {
                 _crew.invites.length,
             onPressed: _openNotifications,
           ),
-          IconButton(
-            tooltip: '친구 추가',
-            icon: const Icon(Icons.person_add_alt_outlined),
-            onPressed: _openAdd,
+          const SizedBox(width: 2),
+          // 받은 친구 요청이 있으면 빨간 점을 붙입니다(17 시안).
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              FriendIconButton(
+                tooltip: '친구 추가',
+                icon: FriendIconKind.personAdd,
+                onPressed: _openAdd,
+              ),
+              if (_store.incoming.isNotEmpty)
+                Positioned(
+                  key: const ValueKey('friend-add-dot'),
+                  top: 8,
+                  right: 7,
+                  child: IgnorePointer(
+                    child: Container(
+                      width: 9,
+                      height: 9,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: AppColors.error,
+                        border: Border.all(
+                          color: AppColors.background,
+                          width: 2,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
         ],
       ),
@@ -292,78 +310,30 @@ class _FriendsPageState extends State<FriendsPage> {
     ),
   );
 
-  Widget _requestBanner(int count) => Material(
-    color: AppColors.surface,
-    shape: RoundedRectangleBorder(
-      borderRadius: AppRadius.thumbnailBorder,
-      side: BorderSide(color: AppColors.divider),
-    ),
-    clipBehavior: Clip.antiAlias,
-    child: InkWell(
-      onTap: _openAdd,
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 52),
-        padding: const EdgeInsets.fromLTRB(16, 0, 12, 0),
-        child: Row(
-          children: [
-            const Icon(Icons.person_add_alt_outlined, size: 20),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text.rich(
-                TextSpan(
-                  text: '새 친구 요청 ',
-                  children: [
-                    TextSpan(
-                      text: '$count개',
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                  ],
-                ),
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
-            Text(
-              '확인하기',
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-                color: AppColors.textSecondary,
-              ),
-            ),
-            Icon(Icons.chevron_right, size: 18, color: AppColors.textSecondary),
-          ],
-        ),
-      ),
-    ),
-  );
-
-  /// 피드: '내 피드'(내가 공유한 기록과 받은 응원)와 '친구'(친구들이 공유한 기록) 탭.
-  Widget _body() => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
+  /// 17 '친구들의 최근 러닝 ──── 최신순' 제목 줄.
+  Widget _feedTitle() => Row(
     children: [
-      Align(
-        alignment: Alignment.centerLeft,
-        child: SizedBox(
-          width: 160,
-          child: PillTabs(
-            labels: const ['내 피드', '친구'],
-            selected: _myFeed ? 0 : 1,
-            onTap: (i) => setState(() => _myFeed = i == 0),
-          ),
+      const Text(
+        '친구들의 최근 러닝',
+        style: TextStyle(
+          fontSize: 15,
+          fontWeight: FontWeight.w700,
+          height: 1,
+          letterSpacing: -0.225,
         ),
       ),
-      const SizedBox(height: 4),
-      if (_myFeed)
-        FeedSection(
-          items: _store.myFeed,
-          error: _store.feedError,
-          onCheer: null,
-        )
-      else
-        _friendFeed(),
+      const SizedBox(width: 12),
+      Expanded(child: Container(height: 1, color: AppColors.borderDefault)),
+      const SizedBox(width: 12),
+      Text(
+        '최신순',
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w500,
+          height: 1,
+          color: AppColors.textTertiary,
+        ),
+      ),
     ],
   );
 
@@ -391,13 +361,19 @@ class _FriendsPageState extends State<FriendsPage> {
         ),
       );
     }
-    return FeedSection(
-      items: _store.feed,
-      error: _store.feedError,
-      onCheer: _cheer,
-      onOpenFriend: _openCalendar,
-      onMore: _more,
-      notices: _notices,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _feedTitle(),
+        const SizedBox(height: 4),
+        FeedSection(
+          items: _store.feed,
+          error: _store.feedError,
+          onOpenFriend: _openCalendar,
+          onMore: _more,
+          notices: _notices,
+        ),
+      ],
     );
   }
 }

@@ -14,7 +14,7 @@ import 'together_done_page.dart';
 import 'together_lobby_page.dart';
 import 'together_new_page.dart';
 
-/// 17-4 함께 달리기: 약속 잡기, 받은 요청, 진행 중인 약속(누르면 대기실), 지난 약속.
+/// 17-4 함께 달리기(시안): 약속 잡기, 받은 요청, 진행 중인 약속(누르면 대기실), 지난 약속.
 class TogetherTab extends StatefulWidget {
   const TogetherTab({super.key, required this.friends, this.store});
 
@@ -58,11 +58,6 @@ class _TogetherTabState extends State<TogetherTab> {
   void _openNew() =>
       _open(TogetherNewPage(friends: widget.friends, store: widget.store));
 
-  /// 약속 없이 친구만 골라 바로 대기실로 갑니다.
-  void _openQuick() => _open(
-    TogetherNewPage(friends: widget.friends, store: widget.store, quick: true),
-  );
-
   Future<void> _answer(Together t, TogetherStatus status) async {
     if (_busy.contains(t.id)) return;
     setState(() => _busy.add(t.id));
@@ -94,8 +89,6 @@ class _TogetherTabState extends State<TogetherTab> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _newButton(),
-          const SizedBox(height: 12),
-          FriendSheetButton(label: '지금 바로 같이 뛰기', onPressed: _openQuick),
           if (requests.isNotEmpty || answered.isNotEmpty) ...[
             const SizedBox(height: 28),
             FriendSectionHeader(
@@ -192,9 +185,12 @@ class _TogetherTabState extends State<TogetherTab> {
     final done = t.isQuick ? '달렸어요' : '완주';
     if (t.results.isEmpty) return const FriendChip(label: '기록 없음', muted: true);
     if (finished == accepted && accepted > 0) {
-      return FriendChip(label: accepted == 2 ? '둘 다 $done' : '모두 $done');
+      return FriendChip(
+        label: accepted == 2 ? '둘 다 $done' : '모두 $done',
+        icon: Icons.check,
+      );
     }
-    return FriendChip(label: '$finished명 $done');
+    return FriendChip(label: '$finished명 $done', icon: Icons.check);
   }
 
   Widget _newButton() => Material(
@@ -219,6 +215,8 @@ class _TogetherTabState extends State<TogetherTab> {
                       style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w800,
+                        height: 1,
+                        letterSpacing: -0.66,
                         color: const Color(0xFF0B0B0B),
                       ),
                     ),
@@ -241,7 +239,13 @@ class _TogetherTabState extends State<TogetherTab> {
                   shape: BoxShape.circle,
                   color: const Color(0xFF0B0B0B),
                 ),
-                child: Icon(Icons.arrow_forward, color: Colors.white),
+                alignment: Alignment.center,
+                child: FriendIcon(
+                  FriendIconKind.plus,
+                  size: 24,
+                  color: AppColors.primary,
+                  strokeWidth: 2,
+                ),
               ),
             ],
           ),
@@ -283,6 +287,7 @@ class _TogetherRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = together;
     final others = t.others(store.me?.uid ?? '');
+    final shown = others.take(3).toList();
     return InkWell(
       onTap: onTap,
       child: Container(
@@ -298,8 +303,7 @@ class _TogetherRow extends StatelessWidget {
           children: [
             Container(
               width: 52,
-              constraints: const BoxConstraints(minHeight: 64),
-              padding: const EdgeInsets.symmetric(vertical: 6),
+              height: 64,
               decoration: BoxDecoration(
                 borderRadius: AppRadius.thumbnailBorder,
                 border: Border.all(
@@ -310,18 +314,19 @@ class _TogetherRow extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Text('${t.startsAt.month}월', style: _small),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 6),
                   Text(
                     '${t.startsAt.day}',
+                    // 시안처럼 줄 높이를 좁혀 64 상자 안에 맞춥니다.
                     style: runningNumberStyle(
                       24,
                       weight: FontWeight.w600,
                       color: past
                           ? AppColors.textTertiary
                           : AppColors.textPrimary,
-                    ),
+                    ).copyWith(height: 0.8),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 6),
                   Text(weekdayLetter(t.startsAt), style: _small),
                 ],
               ),
@@ -357,21 +362,17 @@ class _TogetherRow extends StatelessWidget {
                   const SizedBox(height: 9),
                   Row(
                     children: [
-                      for (final (i, m) in others.take(3).indexed)
-                        Transform.translate(
-                          offset: Offset(-6.0 * i, 0),
-                          child: Container(
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: AppColors.background,
-                            ),
-                            child: FriendAvatar(
-                              initial: store.person(m)?.initial ?? '친',
-                              size: 24,
-                            ),
+                      // 얼굴은 6씩 겹치고, 이름과는 8 띄웁니다(시안).
+                      for (final (i, m) in shown.indexed)
+                        Align(
+                          widthFactor: i == shown.length - 1 ? 1 : 18 / 24,
+                          alignment: Alignment.centerLeft,
+                          child: FriendAvatar(
+                            initial: store.person(m)?.initial ?? '친',
+                            size: 24,
                           ),
                         ),
-                      const SizedBox(width: 4),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           store.names(t),
@@ -389,6 +390,15 @@ class _TogetherRow extends StatelessWidget {
                 ],
               ),
             ),
+            // 지난 약속은 누르면 기록 화면이 열린다는 '>'를 붙입니다(시안).
+            if (past) ...[
+              const SizedBox(width: 8),
+              FriendIcon(
+                FriendIconKind.chevronRight,
+                size: 18,
+                color: AppColors.textTertiary,
+              ),
+            ],
           ],
         ),
       ),
@@ -398,6 +408,7 @@ class _TogetherRow extends StatelessWidget {
   static TextStyle get _small => TextStyle(
     fontSize: 11,
     fontWeight: FontWeight.w600,
+    height: 1,
     color: AppColors.textSecondary,
   );
 }
@@ -470,16 +481,16 @@ class TogetherRequestCard extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           TogetherRequestCard._infoLine(
-            Icons.calendar_today_outlined,
+            FriendIconKind.calendar,
             '${t.startsAt.month}월 ${t.startsAt.day}일 (${weekdayLetter(t.startsAt)}) '
             '${clockText(t.startsAt)}',
           ),
           const SizedBox(height: 10),
-          TogetherRequestCard._infoLine(Icons.flag_outlined, t.goalLabel),
+          TogetherRequestCard._infoLine(FriendIconKind.flag, t.goalLabel),
           if (others.isNotEmpty) ...[
             const SizedBox(height: 10),
             TogetherRequestCard._infoLine(
-              Icons.people_outline,
+              FriendIconKind.people,
               '함께: ${others.join(', ')}',
             ),
           ],
@@ -490,6 +501,7 @@ class TogetherRequestCard extends StatelessWidget {
                 child: FriendSheetButton(
                   label: '거절',
                   height: 44,
+                  fontSize: 15,
                   onPressed: busy
                       ? null
                       : () => onAnswer(TogetherStatus.declined),
@@ -501,6 +513,7 @@ class TogetherRequestCard extends StatelessWidget {
                   label: '수락',
                   filled: true,
                   height: 44,
+                  fontSize: 15,
                   onPressed: busy
                       ? null
                       : () => onAnswer(TogetherStatus.accepted),
@@ -513,14 +526,18 @@ class TogetherRequestCard extends StatelessWidget {
     );
   }
 
-  static Widget _infoLine(IconData icon, String text) => Row(
+  static Widget _infoLine(FriendIconKind icon, String text) => Row(
     children: [
-      Icon(icon, size: 16, color: AppColors.textSecondary),
+      FriendIcon(icon, size: 16, color: AppColors.textSecondary),
       const SizedBox(width: 8),
       Expanded(
         child: Text(
           text,
-          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w500),
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
+            letterSpacing: -0.14,
+          ),
         ),
       ),
     ],
@@ -564,7 +581,12 @@ class TogetherAnsweredCard extends StatelessWidget {
                 shape: BoxShape.circle,
                 color: AppColors.textPrimary,
               ),
-              child: Icon(Icons.check, size: 16, color: AppColors.background),
+              alignment: Alignment.center,
+              child: FriendIcon(
+                FriendIconKind.check,
+                size: 16,
+                color: AppColors.background,
+              ),
             ),
             const SizedBox(width: 12),
           ],

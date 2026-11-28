@@ -417,10 +417,12 @@ class FriendNotificationBell extends StatelessWidget {
   Widget build(BuildContext context) => IconButton(
     tooltip: count > 0 ? '알림 · 새 알림 $count개' : '알림',
     onPressed: onPressed,
+    constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+    padding: EdgeInsets.zero,
     icon: Stack(
       clipBehavior: Clip.none,
       children: [
-        const Icon(Icons.notifications_none),
+        const FriendIcon(FriendIconKind.notifications),
         if (count > 0)
           Positioned(
             top: 1,

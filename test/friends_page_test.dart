@@ -30,12 +30,15 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('received request can be accepted from the banner', (
+  testWidgets('received request shows a red dot and can be accepted', (
     tester,
   ) async {
     await open(tester);
     expect(find.text('친구를 추가하고 함께 달려요'), findsOneWidget);
-    await tester.tap(find.text('확인하기'));
+    // 시안처럼 피드 위 안내 칸 없이, 친구 추가 버튼에 빨간 점만 붙습니다.
+    expect(find.text('확인하기'), findsNothing);
+    expect(find.byKey(const ValueKey('friend-add-dot')), findsOneWidget);
+    await tester.tap(find.byTooltip('친구 추가').first);
     await tester.pumpAndSettle();
 
     expect(find.text('받은 친구 요청'), findsOneWidget);
@@ -49,7 +52,7 @@ void main() {
     await tester.tap(find.byTooltip('뒤로'));
     await tester.pumpAndSettle();
     expect(find.text('아직 친구들이 공유한 러닝이 없어요'), findsOneWidget);
-    expect(find.text('확인하기'), findsNothing);
+    expect(find.byKey(const ValueKey('friend-add-dot')), findsNothing);
   });
 
   testWidgets('친구 요청을 못 보내면 그 사람 줄 바로 아래에 빨간 글씨로 보여요', (tester) async {

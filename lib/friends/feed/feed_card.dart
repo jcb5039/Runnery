@@ -12,14 +12,12 @@ import '../../record/models/running_record.dart' show durationWords, paceText;
 import '../data/friend_models.dart';
 import '../widgets/friend_widgets.dart';
 
-/// 17 친구 피드 카드: 친구, 달린 시각·장소, 경로 모양, 거리와 고른 항목, 응원 버튼.
-/// 내가 공유한 기록은 [onCheer] 없이 받은 응원 수와 응원한 친구만 보여 줍니다(내 기록에는 응원할 수 없음).
+/// 17 친구 피드 카드: 친구, 달린 시각·장소, 경로 모양, 거리와 고른 항목(시안대로 응원 버튼 없음).
 /// 친구 기록은 이름을 누르면 친구 달력([onOpenFriend])이, '더보기'를 누르면 신고·차단([onMore])이 열립니다.
 class FeedCard extends StatelessWidget {
   const FeedCard({
     super.key,
     required this.item,
-    required this.onCheer,
     this.onOpenFriend,
     this.onMore,
     this.divider = true,
@@ -27,7 +25,6 @@ class FeedCard extends StatelessWidget {
   });
 
   final FeedItem item;
-  final ValueChanged<CheerType>? onCheer;
   final VoidCallback? onOpenFriend, onMore;
   final bool divider;
 
@@ -81,6 +78,7 @@ class FeedCard extends StatelessWidget {
                                   style: const TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w700,
+                                    letterSpacing: -0.225,
                                   ),
                                 ),
                                 const SizedBox(height: 6),
@@ -91,6 +89,7 @@ class FeedCard extends StatelessWidget {
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w500,
+                                    letterSpacing: -0.12,
                                     color: AppColors.textTertiary,
                                   ),
                                 ),
@@ -102,15 +101,19 @@ class FeedCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (onMore case final more?)
-                  IconButton(
-                    tooltip: '${item.friend.name} 님 더보기 · 신고 · 차단',
-                    icon: Icon(
-                      Icons.more_horiz,
+                // 시안처럼 버튼이 오른쪽 끝까지 붙도록 12만큼 밀어 둡니다.
+                if (onMore case final more?) ...[
+                  const SizedBox(width: 4),
+                  Transform.translate(
+                    offset: const Offset(12, 0),
+                    child: FriendIconButton(
+                      tooltip: '${item.friend.name} 님 더보기 · 신고 · 차단',
+                      icon: FriendIconKind.more,
                       color: AppColors.textSecondary,
+                      onPressed: more,
                     ),
-                    onPressed: more,
                   ),
+                ],
               ],
             ),
             const SizedBox(height: 14),
@@ -121,50 +124,6 @@ class FeedCard extends StatelessWidget {
                 Expanded(child: PostStats(post: post)),
               ],
             ),
-            // 내 피드에서만, 지도가 왜 안 나오는지 알려 줍니다.
-            if (onCheer == null && post.route.isEmpty) ...[
-              const SizedBox(height: 8),
-              Text(
-                '지도는 \'경로 지도 공개\'를 켜고 공유한 기록 중 출발·도착 200m를 빼고 남는 길이 있을 때만 나와요.',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.textTertiary,
-                ),
-              ),
-            ],
-            const SizedBox(height: 14),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final type in CheerType.values)
-                  _CheerButton(
-                    type: type,
-                    count: item.count(type),
-                    on: item.mine.contains(type),
-                    label: onCheer == null
-                        ? '받은 ${type.word} 응원 ${item.count(type)}개'
-                        : '${item.friend.name} 님에게 ${type.word} 응원 ${item.count(type)}개'
-                              '${item.mine.contains(type) ? ' · 내가 보냄' : ''}',
-                    onPressed: switch (onCheer) {
-                      final cheer? => () => cheer(type),
-                      null => null,
-                    },
-                  ),
-              ],
-            ),
-            if (onCheer == null && item.cheeredBy.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              Text(
-                '${item.cheeredBy.join(', ')} 님이 응원했어요',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.textTertiary,
-                ),
-              ),
-            ],
           ],
         ),
       ),
@@ -212,6 +171,8 @@ class PostStats extends StatelessWidget {
           const SizedBox(height: 10),
           Text(
             details.join(' · '),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w500,
@@ -221,17 +182,34 @@ class PostStats extends StatelessWidget {
         ],
         if (post.hetbahn case final count?) ...[
           const SizedBox(height: 10),
-          Text.rich(
-            TextSpan(
-              text: '햇반 약 ',
-              children: [
-                TextSpan(
-                  text: '${count.toStringAsFixed(1)}개',
-                  style: TextStyle(color: AppColors.primaryText),
+          Row(
+            children: [
+              FriendIcon(
+                FriendIconKind.rice,
+                size: 16,
+                color: AppColors.textSecondary,
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text.rich(
+                  TextSpan(
+                    text: '햇반 약 ',
+                    children: [
+                      TextSpan(
+                        text: '${count.toStringAsFixed(1)}개',
+                        style: TextStyle(color: AppColors.primaryText),
+                      ),
+                    ],
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-              ],
-            ),
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+              ),
+            ],
           ),
         ],
       ],
@@ -286,14 +264,21 @@ class _FeedRouteThumbnailState extends State<FeedRouteThumbnail> {
         }
         return Semantics(
           label: '경로 지도',
-          child: ClipRRect(
-            borderRadius: AppRadius.thumbnailBorder,
-            child: Image.file(
-              file,
-              width: RouteThumbnails.size,
-              height: RouteThumbnails.size,
-              fit: BoxFit.cover,
-              gaplessPlayback: true,
+          // 시안처럼 지도 사진 둘레에 얇은 구분선을 겹칩니다.
+          child: Container(
+            foregroundDecoration: BoxDecoration(
+              borderRadius: AppRadius.thumbnailBorder,
+              border: Border.all(color: AppColors.divider),
+            ),
+            child: ClipRRect(
+              borderRadius: AppRadius.thumbnailBorder,
+              child: Image.file(
+                file,
+                width: RouteThumbnails.size,
+                height: RouteThumbnails.size,
+                fit: BoxFit.cover,
+                gaplessPlayback: true,
+              ),
             ),
           ),
         );
@@ -386,70 +371,11 @@ class _ShapePainter extends CustomPainter {
   bool shouldRepaint(_ShapePainter oldDelegate) => oldDelegate.shape != shape;
 }
 
-class _CheerButton extends StatelessWidget {
-  const _CheerButton({
-    required this.type,
-    required this.count,
-    required this.on,
-    required this.label,
-    required this.onPressed,
-  });
-
-  final CheerType type;
-  final int count;
-  final bool on;
-  final String label;
-
-  /// null이면 누를 수 없고 수만 보여 줍니다(내 피드).
-  final VoidCallback? onPressed;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    button: onPressed != null,
-    toggled: on,
-    label: label,
-    excludeSemantics: true,
-    child: Material(
-      color: on ? AppColors.textPrimary : Colors.transparent,
-      shape: StadiumBorder(
-        side: BorderSide(
-          color: on ? AppColors.textPrimary : AppColors.borderDefault,
-        ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onPressed,
-        child: Container(
-          height: 44,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(type.emoji, style: const TextStyle(fontSize: 17)),
-              const SizedBox(width: 6),
-              Text(
-                '$count',
-                style: runningNumberStyle(
-                  17,
-                  weight: FontWeight.w600,
-                  color: on ? AppColors.background : AppColors.textSecondary,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
-/// 피드 카드 묶음(최신순). 비어 있을 때와 불러오지 못했을 때 안내를 보여 줍니다.
-/// [onCheer]가 없으면 내가 공유한 기록(내 피드)입니다.
+/// 친구 피드 카드 묶음(최신순). 비어 있을 때와 불러오지 못했을 때 안내를 보여 줍니다.
 class FeedSection extends StatelessWidget {
   const FeedSection({
     super.key,
     required this.items,
-    required this.onCheer,
     this.onOpenFriend,
     this.onMore,
     this.error,
@@ -458,11 +384,10 @@ class FeedSection extends StatelessWidget {
 
   final List<FeedItem> items;
 
-  /// 응원·차단이 안 되면 그 카드 바로 아래에 빨간 글씨로 알립니다(자리 이름 'feed:카드 key').
+  /// 차단이 안 되면 그 카드 바로 아래에 빨간 글씨로 알립니다(자리 이름 'feed:카드 key').
   final Notices? notices;
-  final void Function(FeedItem, CheerType)? onCheer;
 
-  /// 친구 이름을 눌렀을 때(친구 달력)와 '더보기'를 눌렀을 때(신고·차단). 내 피드에는 없습니다.
+  /// 친구 이름을 눌렀을 때(친구 달력)와 '더보기'를 눌렀을 때(신고·차단).
   final ValueChanged<FeedItem>? onOpenFriend, onMore;
   final String? error;
 
@@ -474,10 +399,7 @@ class FeedSection extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 32),
           child: Text(
-            error ??
-                (onCheer == null
-                    ? '아직 공유한 러닝이 없어요\n러닝 결과 화면에서 친구에게 공유할 수 있어요'
-                    : '아직 친구들이 공유한 러닝이 없어요'),
+            error ?? '아직 친구들이 공유한 러닝이 없어요',
             textAlign: TextAlign.center,
             style: TextStyle(color: AppColors.textSecondary),
           ),
@@ -488,10 +410,6 @@ class FeedSection extends StatelessWidget {
             key: ValueKey(item.key),
             item: item,
             divider: i > 0,
-            onCheer: switch (onCheer) {
-              final cheer? => (type) => cheer(item, type),
-              null => null,
-            },
             onOpenFriend: switch (onOpenFriend) {
               final open? => () => open(item),
               null => null,

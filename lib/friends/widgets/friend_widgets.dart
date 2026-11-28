@@ -56,10 +56,18 @@ class FriendRow extends StatelessWidget {
     required this.person,
     this.trailing,
     this.divider = true,
+    this.onTap,
+    this.tapLabel,
   });
 
   final PublicProfile person;
   final Widget? trailing;
+
+  /// 얼굴·이름·아이디 부분을 눌렀을 때(내 친구 목록에서는 친구 달력). 없으면 누를 수 없습니다.
+  final VoidCallback? onTap;
+
+  /// [onTap]이 있을 때 화면 읽기 프로그램이 읽어 주는 이름.
+  final String? tapLabel;
 
   /// 위에 구분선을 그을지. 목록의 첫 줄은 긋지 않습니다.
   final bool divider;
@@ -76,6 +84,18 @@ class FriendRow extends StatelessWidget {
       ),
     ),
     child: Row(
+      children: [
+        Expanded(child: _person()),
+        if (trailing case final trailing?) ...[
+          const SizedBox(width: 12),
+          trailing,
+        ],
+      ],
+    ),
+  );
+
+  Widget _person() {
+    final content = Row(
       children: [
         FriendAvatar(initial: person.initial),
         const SizedBox(width: 12),
@@ -106,13 +126,20 @@ class FriendRow extends StatelessWidget {
             ],
           ),
         ),
-        if (trailing case final trailing?) ...[
-          const SizedBox(width: 12),
-          trailing,
-        ],
       ],
-    ),
-  );
+    );
+    final tap = onTap;
+    if (tap == null) return content;
+    return Semantics(
+      button: true,
+      label: tapLabel,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: tap,
+        child: content,
+      ),
+    );
+  }
 }
 
 /// 이름 옆 작은 표시('나', '달성'). [filled]면 흰 바탕, [muted]면 흐린 회색입니다.
@@ -216,7 +243,11 @@ class FriendSectionHeader extends StatelessWidget {
     children: [
       Text(
         title,
-        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+        style: const TextStyle(
+          fontSize: 15,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.225,
+        ),
       ),
       const SizedBox(width: 12),
       Expanded(
@@ -298,6 +329,7 @@ class FriendSheetButton extends StatelessWidget {
     required this.onPressed,
     this.filled = false,
     this.height = AppComponentMetrics.whiteButtonMediumHeight,
+    this.fontSize = 16,
   });
 
   final String label;
@@ -305,11 +337,17 @@ class FriendSheetButton extends StatelessWidget {
   final bool filled;
   final double height;
 
+  /// 글자 크기. 받은 요청 카드의 작은 버튼은 시안대로 15입니다.
+  final double fontSize;
+
   @override
   Widget build(BuildContext context) {
     final size = Size.fromHeight(height);
     const shape = RoundedRectangleBorder(borderRadius: AppRadius.pillBorder);
-    const textStyle = TextStyle(fontSize: 16, fontWeight: FontWeight.w700);
+    final textStyle = TextStyle(
+      fontSize: fontSize,
+      fontWeight: FontWeight.w700,
+    );
     return filled
         ? FilledButton(
             onPressed: onPressed,
