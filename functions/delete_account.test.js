@@ -8,7 +8,6 @@ const base = {
   now,
   data: {},
   verifyKakao: async () => assert.fail('카카오 확인을 부르면 안 돼요'),
-  takeNaverLogin: async () => assert.fail('네이버 결과를 꺼내면 안 돼요'),
 };
 
 test('이메일 계정은 방금 다시 로그인했으면 통과해요', async () => {
@@ -37,18 +36,6 @@ test('카카오 계정은 로그인 시각만으로는 통과하지 않아요', 
   await assert.rejects(
     checkProof({ ...base, uid: 'kakao:1001', authTime: now / 1000, verifyKakao }),
     /토큰 없음/,
-  );
-});
-
-test('네이버 계정은 방금 마친 네이버 로그인의 계정이 같아야 해요', async () => {
-  await checkProof({ ...base, uid: 'naver:7', takeNaverLogin: async () => 'naver:7' });
-  await assert.rejects(
-    checkProof({ ...base, uid: 'naver:7', takeNaverLogin: async () => 'naver:8' }),
-    /가입한 네이버 계정/,
-  );
-  await assert.rejects(
-    checkProof({ ...base, uid: 'naver:7', takeNaverLogin: async () => null }),
-    /만료/,
   );
 });
 

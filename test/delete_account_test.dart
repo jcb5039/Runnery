@@ -225,7 +225,7 @@ void main() {
         records: RunningRecordStore(directory: () async => dir),
         backend: FakeAccountBackend(),
       );
-      await account.loginWithNaver();
+      await account.loginWithKakao();
       await account.completeSocialProfile(_minji);
     });
     await tester.pumpWidget(
@@ -235,6 +235,6 @@ void main() {
       ),
     );
     expect(find.byType(TextFormField), findsNothing);
-    expect(find.textContaining('네이버 로그인 화면이 한 번 더 열려요'), findsOneWidget);
+    expect(find.textContaining('카카오 로그인 화면이 한 번 더 열려요'), findsOneWidget);
   });
 }

@@ -36,7 +36,6 @@ class _DeleteAccountPageState extends State<DeleteAccountPage> {
 
   String get _socialName => switch (_method) {
     LoginMethod.kakao => '카카오',
-    LoginMethod.naver => '네이버',
     LoginMethod.google => '구글',
     LoginMethod.email => '',
   };
