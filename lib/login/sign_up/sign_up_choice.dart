@@ -11,15 +11,14 @@ import 'basic_info.dart';
 /// 브랜드 색(각 회사 로그인 버튼 가이드). 화면 모드와 상관없이 같습니다.
 const _kakaoYellow = Color(0xFFFEE500);
 const _kakaoText = Color(0xFF191919);
-const _naverGreen = Color(0xFF03C75A);
 
 /// 소셜 로그인으로 가입·로그인을 마쳤다는 표시. 회원가입 화면이 앞 화면(로그인)에 돌려줍니다.
 class SocialSignedIn {
   const SocialSignedIn();
 }
 
-/// 회원가입 첫 화면: 가입 방법(Apple·카카오·네이버·Google·이메일)을 고릅니다.
-/// 이메일 가입을 마치면 받은 가입 정보([RegistrationData])를, 카카오·구글·네이버로 가입·로그인을 마치면
+/// 회원가입 첫 화면: 가입 방법(Apple·카카오·Google·이메일)을 고릅니다.
+/// 이메일 가입을 마치면 받은 가입 정보([RegistrationData])를, 카카오·구글로 가입·로그인을 마치면
 /// [SocialSignedIn]을 앞 화면(로그인)에 돌려줍니다.
 class SignUpChoicePage extends StatefulWidget {
   const SignUpChoicePage({super.key, this.store});
@@ -114,7 +113,7 @@ class _SignUpChoicePageState extends State<SignUpChoicePage> {
   );
 }
 
-/// Apple·카카오·네이버·Google 버튼 4개. 로그인 화면('~로 로그인')과 회원가입 화면('~로 시작하기')이 함께 씁니다.
+/// Apple·카카오·Google 버튼 3개. 로그인 화면('~로 로그인')과 회원가입 화면('~로 시작하기')이 함께 씁니다.
 /// 이미 가입한 계정이면 바로 로그인하고, 처음이면 이름·아이디·신체 정보를 받아 가입한 뒤 [onSignedIn]을 부릅니다.
 class SocialLoginButtons extends StatefulWidget {
   const SocialLoginButtons({
@@ -141,7 +140,7 @@ class _SocialLoginButtonsState extends State<SocialLoginButtons> {
   late final AccountStore _store = widget.store ?? AccountStore.instance;
   bool _busy = false;
 
-  /// 안 되면 누른 버튼 바로 아래에 빨간 글씨로 알립니다(자리 이름은 'Apple', '카카오', '네이버', '구글').
+  /// 안 되면 누른 버튼 바로 아래에 빨간 글씨로 알립니다(자리 이름은 'Apple', '카카오', '구글').
   final _notices = Notices();
 
   @override
@@ -228,22 +227,6 @@ class _SocialLoginButtonsState extends State<SocialLoginButtons> {
         onPressed: () => _social('카카오', _store.loginWithKakao),
       ),
       NoticeSlot(notices: _notices, id: '카카오', textAlign: TextAlign.center),
-      const SizedBox(height: 12),
-      _SocialButton(
-        label: '네이버로 ${widget.verb}',
-        icon: const Text(
-          'N',
-          style: TextStyle(
-            fontFamily: 'Archivo',
-            fontSize: 18,
-            height: 1,
-            fontWeight: FontWeight.w900,
-            color: _naverGreen,
-          ),
-        ),
-        onPressed: () => _social('네이버', _store.loginWithNaver),
-      ),
-      NoticeSlot(notices: _notices, id: '네이버', textAlign: TextAlign.center),
       const SizedBox(height: 12),
       _SocialButton(
         label: 'Google로 ${widget.verb}',

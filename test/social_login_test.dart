@@ -169,7 +169,7 @@ void main() {
     expect(await open().loginWithNaver(), SocialLoginResult.cancelled);
   });
 
-  testWidgets('로그인 첫 화면: 소셜 버튼 4개, 카카오는 처음이면 가입 단계로, Apple은 준비 중', (
+  testWidgets('로그인 첫 화면: 소셜 버튼 3개(네이버 없음), 카카오는 처음이면 가입 단계로, Apple은 준비 중', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(390, 844);
@@ -179,9 +179,10 @@ void main() {
     final store = await tester.runAsync(() async => open());
     await tester.pumpWidget(MaterialApp(home: LoginPageV2(store: store)));
 
-    for (final label in ['Apple로 로그인', '카카오로 로그인', '네이버로 로그인', 'Google로 로그인']) {
+    for (final label in ['Apple로 로그인', '카카오로 로그인', 'Google로 로그인']) {
       expect(find.text(label), findsOneWidget);
     }
+    expect(find.textContaining('네이버'), findsNothing);
     expect(find.text('이메일로 로그인하기'), findsOneWidget);
     expect(find.text('회원가입'), findsOneWidget);
     // 이메일·비밀번호 칸은 이메일 로그인 화면으로 옮겼어요.

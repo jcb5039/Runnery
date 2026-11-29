@@ -10,7 +10,7 @@ import 'sign_up/verify_email.dart';
 
 final _emailPattern = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
 
-/// 로그인 첫 화면: 소셜 계정(Apple·카카오·네이버·Google)으로 로그인하고, 이메일 로그인과 회원가입으로 갑니다.
+/// 로그인 첫 화면: 소셜 계정(Apple·카카오·Google)으로 로그인하고, 이메일 로그인과 회원가입으로 갑니다.
 /// 성공하면 홈(이메일 인증 전이면 인증 안내)으로 이동합니다.
 class LoginPageV2 extends StatefulWidget {
   const LoginPageV2({super.key, this.store, this.onForgotPassword});
