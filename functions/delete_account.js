@@ -1,5 +1,5 @@
 // 회원 탈퇴: 본인 확인과 서버 데이터 지우기.
-// 본인 확인은 진짜 서버를 부르지 않고 시험할 수 있게 필요한 함수(카카오 확인, 네이버 결과 꺼내기)를 받아서 씁니다.
+// 본인 확인은 진짜 서버를 부르지 않고 시험할 수 있게 필요한 함수(카카오 확인)를 받아서 씁니다.
 
 /** 이메일·구글 계정은 로그인(본인 확인)한 지 이 시간 안이어야 탈퇴할 수 있습니다. */
 const RECENT_LOGIN_MS = 5 * 60 * 1000;
@@ -10,19 +10,12 @@ class ProofError extends Error {}
 /**
  * 탈퇴를 요청한 사람이 계정 주인인지 확인합니다.
  * - 카카오 계정(`kakao:번호`): 방금 받은 카카오 토큰의 회원번호가 같아야 합니다.
- * - 네이버 계정(`naver:번호`): 방금 마친 네이버 로그인 결과의 계정이 같아야 합니다.
  * - 그 밖(이메일·구글): 앱이 방금 다시 로그인(비밀번호·구글)해서 로그인 시각이 5분 안이어야 합니다.
  */
-async function checkProof({ uid, authTime, data, now, verifyKakao, takeNaverLogin }) {
+async function checkProof({ uid, authTime, data, now, verifyKakao }) {
   if (uid.startsWith('kakao:')) {
     const kakaoId = await verifyKakao(data && data.kakaoAccessToken);
     if (`kakao:${kakaoId}` !== uid) throw new ProofError('가입한 카카오 계정으로 로그인해주세요');
-    return;
-  }
-  if (uid.startsWith('naver:')) {
-    const found = await takeNaverLogin(data && data.naverVerifier);
-    if (!found) throw new ProofError('네이버 로그인이 만료됐어요. 다시 시도해주세요');
-    if (found !== uid) throw new ProofError('가입한 네이버 계정으로 로그인해주세요');
     return;
   }
   if (typeof authTime !== 'number' || now - authTime * 1000 > RECENT_LOGIN_MS) {
