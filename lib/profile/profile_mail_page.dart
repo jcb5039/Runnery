@@ -390,6 +390,31 @@ class _ProfileMailPageState extends State<ProfileMailPage> {
                           ],
                         ),
                       ),
+                      // 작은 지도는 손가락으로 움직이지 않으므로, 누르면 크게 보는 화면을 엽니다.
+                      if (_routeSegments(_records).isNotEmpty) ...[
+                        Positioned.fill(
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: _openRoutesMap,
+                          ),
+                        ),
+                        Positioned(
+                          top: 10,
+                          right: 10,
+                          child: IconButton(
+                            tooltip: '지도 크게 보기',
+                            onPressed: _openRoutesMap,
+                            style: IconButton.styleFrom(
+                              backgroundColor: AppColors.background.withAlpha(
+                                0xCC,
+                              ),
+                              foregroundColor: AppColors.textPrimary,
+                              minimumSize: const Size(36, 36),
+                            ),
+                            icon: const Icon(Icons.open_in_full, size: 16),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -537,6 +562,16 @@ class _ProfileMailPageState extends State<ProfileMailPage> {
 
   int get _routeCount => _records.where((r) => r.route.length >= 2).length;
 
+  void _openRoutesMap() {
+    final segments = _routeSegments(_records);
+    if (segments.isEmpty) return;
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => _RunningRoutesMapPage(segments: segments),
+      ),
+    );
+  }
+
   /// 가장 자주 달린 장소. 장소 정보가 없으면 캡션을 숨깁니다.
   String? get _mainPlace {
     final counts = <String, int>{};
@@ -656,6 +691,36 @@ class _RunningRoutesMap extends StatefulWidget {
   State<_RunningRoutesMap> createState() => _RunningRoutesMapState();
 }
 
+/// 모든 기록의 경로. 일시정지로 끊긴 구간은 따로 나눕니다.
+List<List<LatLng>> _routeSegments(List<RunningRecord> records) {
+  final segments = <List<LatLng>>[];
+  for (final r in records) {
+    if (r.route.length < 2) continue;
+    for (var i = 0; i < r.route.length; i++) {
+      if (i == 0 || r.route[i].startsSegment) segments.add([]);
+      segments.last.add(LatLng(r.route[i].latitude, r.route[i].longitude));
+    }
+  }
+  return segments.where((s) => s.length >= 2).toList();
+}
+
+/// 가장 최근 러닝 근처(15km 이내)의 경로만 화면에 맞춥니다.
+/// 멀리 떨어진 곳에서 한 번 달린 기록 때문에 지도가 너무 작아지지 않게 합니다.
+List<LatLng> _fitPoints(List<List<LatLng>> segments) {
+  final anchor = segments.first.first;
+  final cosLat = math.cos(anchor.latitude * math.pi / 180);
+  bool near(LatLng p) {
+    final dy = (p.latitude - anchor.latitude) * 111.0;
+    final dx = (p.longitude - anchor.longitude) * 111.0 * cosLat;
+    return dx * dx + dy * dy < 15 * 15;
+  }
+
+  return [
+    for (final s in segments)
+      if (near(s.first)) ...s,
+  ];
+}
+
 class _RunningRoutesMapState extends State<_RunningRoutesMap> {
   final _controller = RunneryMapController();
 
@@ -665,39 +730,9 @@ class _RunningRoutesMapState extends State<_RunningRoutesMap> {
     super.dispose();
   }
 
-  /// 일시정지로 끊긴 구간은 따로 나눕니다.
-  List<List<LatLng>> get _segments {
-    final segments = <List<LatLng>>[];
-    for (final r in widget.records) {
-      if (r.route.length < 2) continue;
-      for (var i = 0; i < r.route.length; i++) {
-        if (i == 0 || r.route[i].startsSegment) segments.add([]);
-        segments.last.add(LatLng(r.route[i].latitude, r.route[i].longitude));
-      }
-    }
-    return segments.where((s) => s.length >= 2).toList();
-  }
-
-  /// 가장 최근 러닝 근처(15km 이내)의 경로만 화면에 맞춥니다.
-  /// 멀리 떨어진 곳에서 한 번 달린 기록 때문에 지도가 너무 작아지지 않게 합니다.
-  List<LatLng> _fitPoints(List<List<LatLng>> segments) {
-    final anchor = segments.first.first;
-    final cosLat = math.cos(anchor.latitude * math.pi / 180);
-    bool near(LatLng p) {
-      final dy = (p.latitude - anchor.latitude) * 111.0;
-      final dx = (p.longitude - anchor.longitude) * 111.0 * cosLat;
-      return dx * dx + dy * dy < 15 * 15;
-    }
-
-    return [
-      for (final s in segments)
-        if (near(s.first)) ...s,
-    ];
-  }
-
   @override
   Widget build(BuildContext context) {
-    final segments = _segments;
+    final segments = _routeSegments(widget.records);
     if (segments.isEmpty) {
       return ColoredBox(
         color: AppColors.mapLand,
@@ -730,6 +765,58 @@ class _RunningRoutesMapState extends State<_RunningRoutesMap> {
       fitPoints: fit,
       // 아래쪽 글자 영역만큼 여백을 더 둡니다.
       fitPadding: const EdgeInsets.fromLTRB(28, 24, 28, 64),
+    );
+  }
+}
+
+/// 내 정보의 러닝 지도를 화면 가득 보여 줍니다. 손가락으로 옮기고 확대·축소해서
+/// 다른 도시에서 달린 길도 볼 수 있습니다. 처음에는 작은 지도처럼 최근 러닝 주변에서 시작합니다.
+class _RunningRoutesMapPage extends StatefulWidget {
+  const _RunningRoutesMapPage({required this.segments});
+  final List<List<LatLng>> segments;
+
+  @override
+  State<_RunningRoutesMapPage> createState() => _RunningRoutesMapPageState();
+}
+
+class _RunningRoutesMapPageState extends State<_RunningRoutesMapPage> {
+  final _controller = RunneryMapController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final segments = widget.segments;
+    final fit = _fitPoints(segments);
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        title: const Text('나의 러닝 지도'),
+        backgroundColor: AppColors.background,
+      ),
+      body: RecordRouteMap.basemapEnabled
+          ? RunneryMap(
+              controller: _controller,
+              initialCenter: fit.first,
+              initialZoom: MapZoom.basic,
+              routeWidth: RouteWidth.preview,
+              routeOpacity: 0.45,
+              route: segments,
+              fitPoints: fit,
+              fitPadding: const EdgeInsets.all(32),
+            )
+          // 지도 엔진이 없는 위젯 테스트에서는 그림을 손가락으로 키웁니다.
+          : InteractiveViewer(
+              minScale: 1,
+              maxScale: 5,
+              child: SizedBox.expand(
+                child: CustomPaint(painter: _RoutesPainter(segments, fit)),
+              ),
+            ),
     );
   }
 }

@@ -12,6 +12,7 @@ import 'package:runnery_new/record/models/running_record.dart';
 
 import 'support/fake_account_backend.dart';
 import 'support/fake_record_backend.dart';
+
 import 'package:runnery_new/record/data/record_sync.dart';
 
 void main() {
@@ -96,6 +97,16 @@ void main() {
     expect(find.textContaining('31', findRichText: true), findsOneWidget);
     expect(find.text('여성'), findsOneWidget);
     expect(find.textContaining('1', findRichText: true), findsWidgets);
+
+    // 나의 러닝 지도를 누르면 손가락으로 확대·축소하는 큰 지도가 열립니다.
+    await tester.tap(find.byTooltip('지도 크게 보기'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(AppBar, '나의 러닝 지도'), findsOneWidget);
+    expect(find.byType(InteractiveViewer), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byType(InteractiveViewer), findsNothing);
+    expect(tester.takeException(), null);
   });
 
   testWidgets('logout asks first; cancel keeps the login', (tester) async {
