@@ -341,7 +341,12 @@ class _CrewInfoDrawerState extends State<CrewInfoDrawer> {
                               ),
                               const SizedBox(height: 7),
                               Text(
-                                '멤버 ${_crew.members.length}명',
+                                [
+                                  '멤버 ${_crew.members.length}명',
+                                  if (_crew.info.schedule case final s
+                                      when s.isNotEmpty)
+                                    s,
+                                ].join(' · '),
                                 style: TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w500,

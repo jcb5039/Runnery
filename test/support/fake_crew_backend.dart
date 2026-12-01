@@ -82,6 +82,7 @@ class FakeCrewBackend implements CrewBackend {
     notice: clearNotice ? null : (notice ?? c.notice),
     lastMessage: lastMessage ?? c.lastMessage,
     code: code ?? c.code,
+    info: c.info,
   );
 
   void _message(
@@ -126,7 +127,11 @@ class FakeCrewBackend implements CrewBackend {
   Stream<Crew?> watchCrew(String id) => _watch(() => crewById[id]);
 
   @override
-  Future<String> createCrew(String owner, String name) async {
+  Future<String> createCrew(
+    String owner,
+    String name, {
+    CrewInfo info = const CrewInfo(),
+  }) async {
     final id = 'c${++_seq}';
     membersById[id] = {
       owner: CrewMember(uid: owner, joinedAt: clock(), lastReadAt: clock()),
@@ -138,6 +143,7 @@ class FakeCrewBackend implements CrewBackend {
         owner: owner,
         members: [owner],
         createdAt: clock(),
+        info: info,
       ),
     );
     return id;

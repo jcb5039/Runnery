@@ -160,7 +160,12 @@ class _CrewRecordsPageState extends State<CrewRecordsPage> {
                     ),
                     const SizedBox(height: 7),
                     Text(
-                      '멤버 ${widget.crew.members.length}명',
+                      [
+                        '멤버 ${widget.crew.members.length}명',
+                        if (widget.crew.info.schedule case final s
+                            when s.isNotEmpty)
+                          s,
+                      ].join(' · '),
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w500,

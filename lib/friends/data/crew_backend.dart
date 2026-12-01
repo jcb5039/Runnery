@@ -30,7 +30,11 @@ abstract class CrewBackend {
   Stream<Crew?> watchCrew(String id);
 
   /// 크루를 만들고 번호를 돌려줍니다. 만든 사람이 방장이자 첫 멤버입니다.
-  Future<String> createCrew(String owner, String name);
+  Future<String> createCrew(
+    String owner,
+    String name, {
+    CrewInfo info = const CrewInfo(),
+  });
 
   /// 최근 메시지 [limit]개를 계속 지켜봅니다. 오래된 것부터입니다.
   /// [since]가 있으면 그 시각(내가 들어온 시각) 뒤의 메시지만 옵니다.
@@ -188,6 +192,7 @@ class FirebaseCrewBackend implements CrewBackend {
             )
           : null,
       code: d['code'] is String ? d['code'] as String : null,
+      info: CrewInfo.fromJson(d['info']),
       lastMessage: last is Map && last['text'] is String
           ? CrewLastMessage(
               uid: '${last['uid']}',
@@ -277,7 +282,11 @@ class FirebaseCrewBackend implements CrewBackend {
       );
 
   @override
-  Future<String> createCrew(String owner, String name) => _run(() async {
+  Future<String> createCrew(
+    String owner,
+    String name, {
+    CrewInfo info = const CrewInfo(),
+  }) => _run(() async {
     final crew = _crews.doc();
     final batch = _db.batch()
       ..set(crew, {
@@ -285,6 +294,7 @@ class FirebaseCrewBackend implements CrewBackend {
         'owner': owner,
         'members': [owner],
         'createdAt': FieldValue.serverTimestamp(),
+        'info': info.toJson(),
       })
       ..set(_members(crew.id).doc(owner), {
         'joinedAt': FieldValue.serverTimestamp(),

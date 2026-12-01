@@ -220,15 +220,39 @@ class CrewStore extends ChangeNotifier {
   Future<void> loadPeople(Iterable<String> uids) => _loadPeople(uids.toSet());
 
   /// 크루를 만들고 초대 코드를 붙인 뒤, 고른 친구들에게 초대를 보냅니다. 만든 크루 번호를 돌려줍니다.
-  Future<String> create(String name, List<PublicProfile> invitees) async {
+  Future<String> create(
+    String name,
+    List<PublicProfile> invitees, {
+    CrewInfo info = const CrewInfo(),
+  }) async {
     final me = _require();
     final text = name.trim();
     if (text.isEmpty) throw const FriendException('크루 이름을 정해 주세요');
     if (text.length > Crew.maxName) {
       throw const FriendException('크루 이름은 20자까지예요');
     }
-    final id = await backend.createCrew(me.uid, text);
-    final crew = Crew(id: id, name: text, owner: me.uid, members: [me.uid]);
+    final clean = CrewInfo(
+      intro: info.intro.trim(),
+      place: info.place.trim(),
+      days: info.days,
+      minutes: info.minutes,
+      isPublic: info.isPublic,
+      approval: info.approval,
+    );
+    if (clean.intro.length > CrewInfo.maxIntro) {
+      throw const FriendException('소개는 60자까지예요');
+    }
+    if (clean.place.length > CrewInfo.maxPlace) {
+      throw const FriendException('달리는 곳은 20자까지예요');
+    }
+    final id = await backend.createCrew(me.uid, text, info: clean);
+    final crew = Crew(
+      id: id,
+      name: text,
+      owner: me.uid,
+      members: [me.uid],
+      info: clean,
+    );
     if (byId(id) == null) {
       _crews = [crew, ..._crews];
       notifyListeners();
