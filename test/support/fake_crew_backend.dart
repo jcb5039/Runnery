@@ -689,4 +689,14 @@ class FakeCrewBackend implements CrewBackend {
     for (final r in runs.values)
       if (r.crewId == crewId && r.isEnded) r,
   ]..sort((a, b) => b.endedAt!.compareTo(a.endedAt!));
+
+  @override
+  Future<List<CrewRun>> endedRunsBetween(
+    String crewId,
+    DateTime from,
+    DateTime to,
+  ) async => [
+    for (final r in await endedRuns(crewId))
+      if (!r.endedAt!.isBefore(from) && r.endedAt!.isBefore(to)) r,
+  ];
 }

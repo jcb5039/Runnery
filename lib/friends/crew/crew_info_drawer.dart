@@ -13,6 +13,7 @@ import '../data/crew_store.dart';
 import '../data/friend_store.dart';
 import '../widgets/friend_widgets.dart';
 import 'crew_new_page.dart' show CrewInvitePage;
+import 'crew_records_page.dart';
 import 'crew_tab.dart' show CrewTile;
 import 'crew_team_result_page.dart';
 
@@ -369,9 +370,64 @@ class _CrewInfoDrawerState extends State<CrewInfoDrawer> {
                     _codeCard(owner),
                     NoticeSlot(notices: _notices, id: 'code'),
                     const SizedBox(height: 22),
-                    FriendSectionHeader(
-                      title: '함께 달린 기록',
-                      meta: '${_store.now.month}월',
+                    // 17-11: '10월 · 전체 보기'를 누르면 17-11-1 크루 함께 달린 기록.
+                    Semantics(
+                      button: true,
+                      label: '함께 달린 기록 전체 보기',
+                      excludeSemantics: true,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => CrewRecordsPage(
+                              crew: widget.crew,
+                              store: widget.store,
+                            ),
+                          ),
+                        ),
+                        // 서랍이 좁아 오른쪽 글자가 넘치면 그만큼만 줄입니다.
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 6),
+                          child: Row(
+                            children: [
+                              const Text(
+                                '함께 달린 기록',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -0.225,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Divider(
+                                  height: 1,
+                                  thickness: 1,
+                                  color: AppColors.borderDefault,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 110,
+                                ),
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    '${_store.now.month}월 · 전체 보기',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w500,
+                                      color: AppColors.textTertiary,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
                     _CrewRecords(
                       runs: _runs,

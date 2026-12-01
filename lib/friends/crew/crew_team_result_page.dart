@@ -119,6 +119,9 @@ class _CrewTeamResultPageState extends State<CrewTeamResultPage> {
   bool _loaded = false;
   Map<String, CrewRunRoute> _routes = const {};
 
+  /// 길을 다 불러왔는지(실패해도 true). 불러왔는데 길이 없으면 지도에 안내를 씁니다.
+  bool _routesLoaded = false;
+
   /// 지도에서 진하게 볼 사람. null이면 전체.
   String? _focus;
   TeamSort _sort = TeamSort.pace;
@@ -147,6 +150,8 @@ class _CrewTeamResultPageState extends State<CrewTeamResultPage> {
       if (mounted) setState(() => _routes = routes);
     } on FriendException {
       // 길을 못 불러와도 기록은 보여 줍니다(지도만 비어 있음).
+    } finally {
+      if (mounted) setState(() => _routesLoaded = true);
     }
   }
 
@@ -539,10 +544,10 @@ class _CrewTeamResultPageState extends State<CrewTeamResultPage> {
         child: !RecordRouteMap.basemapEnabled || points.isEmpty
             ? ColoredBox(
                 color: AppColors.mapLand,
-                child: points.isEmpty && _routes.isNotEmpty
+                child: points.isEmpty && _routesLoaded
                     ? Center(
                         child: Text(
-                          '남은 경로가 없어요',
+                          '경로가 남아 있지 않아요',
                           style: TextStyle(
                             fontSize: 13,
                             color: AppColors.textTertiary,

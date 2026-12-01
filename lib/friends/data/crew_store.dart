@@ -508,6 +508,24 @@ class CrewStore extends ChangeNotifier {
   /// 서랍의 '함께 달린 기록'.
   Future<List<CrewRun>> endedRuns(String crewId) => backend.endedRuns(crewId);
 
+  /// 17-11-1: [month]가 있는 달에 함께 달린 기록. 출발한 날 기준으로 그 달에 든 것만 남깁니다
+  /// (자정 무렵 끝난 기록을 놓치지 않도록 앞뒤로 하루씩 넓게 불러옵니다).
+  Future<List<CrewRun>> runsInMonth(String crewId, DateTime month) async {
+    final from = DateTime(month.year, month.month);
+    final to = DateTime(month.year, month.month + 1);
+    final runs = await backend.endedRunsBetween(
+      crewId,
+      from.subtract(const Duration(days: 1)),
+      to.add(const Duration(days: 1)),
+    );
+    return [
+      for (final r in runs)
+        if (crewRunDay(r) case final at
+            when !at.isBefore(from) && at.isBefore(to))
+          r,
+    ];
+  }
+
   /// 팀 기록에 남은 각자의 지나간 길('기록 보기'에서 씁니다).
   Future<Map<String, CrewRunRoute>> runRoutes(String crewId, String runId) =>
       backend.runRoutes(crewId, runId);
@@ -572,3 +590,7 @@ class _CrewRunChannel implements LiveChannel {
   @override
   bool get keepAfterFinish => true;
 }
+
+/// 함께 달리기를 한 때(출발 시각, 없으면 끝난 시각).
+DateTime crewRunDay(CrewRun r) =>
+    r.startedAt ?? r.endedAt ?? DateTime.fromMillisecondsSinceEpoch(0);

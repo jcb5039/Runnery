@@ -118,6 +118,13 @@ abstract class CrewBackend {
   /// 팀 기록이 끝난 모집들(최근 것부터). 서랍의 '함께 달린 기록'.
   Future<List<CrewRun>> endedRuns(String crewId, {int limit = 30});
 
+  /// [from] 이후, [to] 전에 팀 기록이 끝난 모집들(최근 것부터). 17-11-1 크루 함께 달린 기록의 한 달.
+  Future<List<CrewRun>> endedRunsBetween(
+    String crewId,
+    DateTime from,
+    DateTime to,
+  );
+
   /// 팀 기록에 남은 각자의 지나간 길(uid → 길). 팀이 끝나기 전이면 비어 있습니다.
   Future<Map<String, CrewRunRoute>> runRoutes(String crewId, String runId);
 }
@@ -641,6 +648,27 @@ class FirebaseCrewBackend implements CrewBackend {
               run,
         ];
       }, '함께 달린 기록을 불러오지 못했어요');
+
+  @override
+  Future<List<CrewRun>> endedRunsBetween(
+    String crewId,
+    DateTime from,
+    DateTime to,
+  ) => _run(() async {
+    // 한 필드(endedAt)로만 거르고 정렬해서 따로 만든 색인이 필요 없습니다.
+    final s = await _crews
+        .doc(crewId)
+        .collection('runs')
+        .where('endedAt', isGreaterThanOrEqualTo: Timestamp.fromDate(from))
+        .where('endedAt', isLessThan: Timestamp.fromDate(to))
+        .orderBy('endedAt', descending: true)
+        .get();
+    return [
+      for (final doc in s.docs)
+        if (_toRun(crewId, doc.id, doc.data()) case final run? when run.isEnded)
+          run,
+    ];
+  }, '함께 달린 기록을 불러오지 못했어요');
 
   @override
   Stream<CrewRun?> watchRun(String crewId, String runId) => _crews
