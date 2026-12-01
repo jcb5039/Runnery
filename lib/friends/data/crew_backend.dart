@@ -129,6 +129,9 @@ abstract class CrewBackend {
     DateTime to,
   );
 
+  /// 지금 모으는 중인 함께 달리기(17-19 알림 '참여하러 가기').
+  Future<List<CrewRun>> openRuns(String crewId);
+
   /// 팀 기록에 남은 각자의 지나간 길(uid → 길). 팀이 끝나기 전이면 비어 있습니다.
   Future<Map<String, CrewRunRoute>> runRoutes(String crewId, String runId);
 }
@@ -658,6 +661,21 @@ class FirebaseCrewBackend implements CrewBackend {
               run,
         ];
       }, '함께 달린 기록을 불러오지 못했어요');
+
+  @override
+  Future<List<CrewRun>> openRuns(String crewId) => _run(() async {
+    // 한 필드(status)로만 거르므로 따로 만든 색인이 필요 없습니다.
+    final s = await _crews
+        .doc(crewId)
+        .collection('runs')
+        .where('status', isEqualTo: 'open')
+        .get();
+    return [
+      for (final doc in s.docs)
+        if (_toRun(crewId, doc.id, doc.data()) case final run? when run.isOpen)
+          run,
+    ];
+  }, '함께 달리기를 불러오지 못했어요');
 
   @override
   Future<List<CrewRun>> endedRunsBetween(

@@ -361,6 +361,13 @@ class FriendStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 17-19 알림에 붙일 시각(받은 요청 보낸 시각, 친구가 된 시각).
+  Future<({Map<String, DateTime> requests, Map<String, DateTime> friends})>
+  noticeTimes() {
+    final me = _require();
+    return backend.noticeTimes(me.uid);
+  }
+
   /// 18-1 내 친구: 친구마다 이번 주(월요일 0시부터) 공유한 기록의 거리 합(uid → km).
   /// 공유를 끈 친구나 이번 주에 안 달린 친구는 0입니다. 한 사람을 못 읽어도 나머지는 보여 줍니다.
   Future<Map<String, double>> weekKm() async {

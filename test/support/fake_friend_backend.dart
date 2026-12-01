@@ -76,6 +76,25 @@ class FakeFriendBackend implements FriendBackend {
     return [...?friends[uid]];
   }
 
+  /// 알림 시각(테스트에서 넣음): 보낸 uid → 요청 시각, '내 uid/친구 uid' → 친구가 된 시각.
+  final Map<String, DateTime> requestAt = {};
+  final Map<String, DateTime> friendSince = {};
+
+  @override
+  Future<({Map<String, DateTime> requests, Map<String, DateTime> friends})>
+  noticeTimes(String uid) async {
+    _check();
+    return (
+      requests: {
+        for (final (from, to) in requests)
+          if (to == uid && requestAt[from] != null) from: requestAt[from]!,
+      },
+      friends: {
+        for (final f in [...?friends[uid]]) f: ?friendSince['$uid/$f'],
+      },
+    );
+  }
+
   @override
   Future<List<String>> incoming(String uid) async {
     _check();

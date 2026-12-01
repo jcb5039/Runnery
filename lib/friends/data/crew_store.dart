@@ -529,6 +529,35 @@ class CrewStore extends ChangeNotifier {
     await backend.runAction(crewId, 'vote', runId: runId, voteEnd: end);
   }
 
+  /// 17-19 알림: 내 크루들에서 모으는 중인 함께 달리기와 [since] 이후 끝난 함께 달리기.
+  /// 한 크루를 못 읽어도 나머지는 보여 줍니다.
+  Future<({List<CrewRun> open, List<CrewRun> ended})> runsForNotices(
+    DateTime since,
+  ) async {
+    _require();
+    final open = <CrewRun>[], ended = <CrewRun>[];
+    await Future.wait([
+      for (final c in _crews)
+        () async {
+          try {
+            final (o, e) = await (
+              backend.openRuns(c.id),
+              backend.endedRunsBetween(
+                c.id,
+                since,
+                now.add(const Duration(days: 1)),
+              ),
+            ).wait;
+            open.addAll(o);
+            ended.addAll(e);
+          } on Object {
+            // 이 크루는 건너뜁니다.
+          }
+        }(),
+    ]);
+    return (open: open, ended: ended);
+  }
+
   /// 서랍의 '함께 달린 기록'.
   Future<List<CrewRun>> endedRuns(String crewId) => backend.endedRuns(crewId);
 

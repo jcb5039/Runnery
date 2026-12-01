@@ -39,6 +39,9 @@ class ProfileSettings extends ChangeNotifier {
   /// 화면 모드. 처음에는 라이트이고, '시스템 설정'이면 아이폰 설정을 따릅니다.
   String themeMode = '라이트';
 
+  /// 17-19 알림에서 '모두 읽음'을 누른 때. 이 뒤에 생긴 알림에 빨간 점을 붙입니다.
+  DateTime? noticesReadAt;
+
   /// 지금 써야 할 색. [platform]은 아이폰의 다크 모드 여부입니다.
   AppPalette paletteFor(Brightness platform) => switch (themeMode) {
     '다크' => AppColors.dark,
@@ -75,6 +78,9 @@ class ProfileSettings extends ChangeNotifier {
       if (countdownOptions.contains(saved)) countdown = saved!;
       final mode = json['themeMode'] as String?;
       if (themeModeOptions.contains(mode)) themeMode = mode!;
+      if (json['noticesReadAt'] case final int ms) {
+        noticesReadAt = DateTime.fromMillisecondsSinceEpoch(ms);
+      }
       notifyListeners();
     } catch (_) {
       // 읽지 못하면 기본값으로 둡니다.
@@ -100,6 +106,7 @@ class ProfileSettings extends ChangeNotifier {
           'calorieQuestPeriod': calorieQuestPeriod.label,
           'countdown': countdown,
           'themeMode': themeMode,
+          'noticesReadAt': ?noticesReadAt?.millisecondsSinceEpoch,
         }),
         flush: true,
       );
