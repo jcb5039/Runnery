@@ -173,8 +173,8 @@ class _CrewTeamResultPageState extends State<CrewTeamResultPage> {
     try {
       await _store.send(
         widget.crewId,
-        "'${run.title}' 함께 달린 기록: ${run.team.length}명이$minutes 함께 "
-        '${run.teamKm.toStringAsFixed(2)} km 달렸어요',
+        // 팀 거리 합계·평균 같은 팀 통계는 넣지 않습니다(함께한 시간만).
+        "'${run.title}' 함께 달린 기록: ${run.team.length}명이$minutes 함께 달렸어요",
       );
       if (mounted) setState(() => _shared = true);
     } on FriendException catch (e) {
