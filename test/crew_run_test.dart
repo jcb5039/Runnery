@@ -420,8 +420,9 @@ void main() {
       expect(find.widgetWithText(FilledButton, '대기실로 가기'), findsNothing);
       await tester.tap(find.widgetWithText(OutlinedButton, '기록 보기'));
       await tester.pumpAndSettle();
-      // 팀 기록 화면을 만들기 전까지는 채팅방 메뉴의 '함께 달린 기록'이 열려요.
+      // 17-6 함께 달린 기록 화면이 열려요.
       expect(find.text('함께 달린 기록'), findsOneWidget);
+      expect(find.text('팀원별 기록'), findsOneWidget);
     });
 
     testWidgets('팀장이 나가면 팀원에게 모집이 닫혔다고 알려 줘요', (tester) async {

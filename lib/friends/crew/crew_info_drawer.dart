@@ -14,6 +14,7 @@ import '../data/friend_store.dart';
 import '../widgets/friend_widgets.dart';
 import 'crew_new_page.dart' show CrewInvitePage;
 import 'crew_tab.dart' show CrewTile;
+import 'crew_team_result_page.dart';
 
 /// 17-11 크루 채팅방 서랍: 크루 이름·인원, 공지(크루장만 씀), 함께 달린 기록, 멤버(크루장은 내보내기),
 /// 초대 코드(복사, 크루장은 바꾸기), 멤버 초대, 나가기, 알림 켜고 끄기(종 아이콘).
@@ -372,7 +373,22 @@ class _CrewInfoDrawerState extends State<CrewInfoDrawer> {
                       title: '함께 달린 기록',
                       meta: '${_store.now.month}월',
                     ),
-                    _CrewRecords(runs: _runs, me: me, now: _store.now),
+                    _CrewRecords(
+                      runs: _runs,
+                      me: me,
+                      now: _store.now,
+                      onOpen: (run) => Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder: (_) => CrewTeamResultPage(
+                            crewId: widget.crew.id,
+                            runId: run.id,
+                            crewName: widget.crew.name,
+                            store: widget.store,
+                          ),
+                        ),
+                      ),
+                    ),
                     const SizedBox(height: 22),
                     FriendSectionHeader(
                       title: '멤버',
@@ -815,9 +831,17 @@ class _NoticeSheetState extends State<_NoticeSheet> {
 /// 서랍의 '함께 달린 기록': 이번 달 크루 함께 달리기 횟수, 내가 함께 뛴 거리, 최근 기록.
 /// 팀 기록(팀장이 끝낸 때)을 보여 주고, 이 기록은 크루방 안에서만 봅니다.
 class _CrewRecords extends StatelessWidget {
-  const _CrewRecords({required this.runs, required this.me, required this.now});
+  const _CrewRecords({
+    required this.runs,
+    required this.me,
+    required this.now,
+    required this.onOpen,
+  });
 
   final List<CrewRun>? runs;
+
+  /// 기록 한 줄을 누르면 17-6 함께 달린 기록을 엽니다.
+  final ValueChanged<CrewRun> onOpen;
   final String me;
   final DateTime now;
 
@@ -868,55 +892,59 @@ class _CrewRecords extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         for (final (i, r) in recent.indexed)
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            decoration: BoxDecoration(
-              border: Border(
-                top: BorderSide(
-                  color: i == 0 ? Colors.transparent : AppColors.divider,
-                ),
-              ),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${at(r).month}월 ${at(r).day}일 (${weekdays[at(r).weekday - 1]})',
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          height: 1,
-                          letterSpacing: -0.13,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        '${r.members.length}명 · ${clockText(at(r))}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w500,
-                          height: 1,
-                          color: AppColors.textTertiary,
-                        ),
-                      ),
-                    ],
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => onOpen(r),
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              decoration: BoxDecoration(
+                border: Border(
+                  top: BorderSide(
+                    color: i == 0 ? Colors.transparent : AppColors.divider,
                   ),
                 ),
-                const SizedBox(width: 10),
-                _number(
-                  r.team[me] == null
-                      ? '–'
-                      : r.team[me]!.distanceKm.toStringAsFixed(2),
-                  'km',
-                  size: 18,
-                  unitSize: 11,
-                ),
-              ],
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${at(r).month}월 ${at(r).day}일 (${weekdays[at(r).weekday - 1]})',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            height: 1,
+                            letterSpacing: -0.13,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          '${r.members.length}명 · ${clockText(at(r))}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            height: 1,
+                            color: AppColors.textTertiary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  _number(
+                    r.team[me] == null
+                        ? '–'
+                        : r.team[me]!.distanceKm.toStringAsFixed(2),
+                    'km',
+                    size: 18,
+                    unitSize: 11,
+                  ),
+                ],
+              ),
             ),
           ),
       ],

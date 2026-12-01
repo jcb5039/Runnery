@@ -10,6 +10,7 @@ import '../data/friend_store.dart';
 import '../widgets/friend_widgets.dart';
 import 'crew_info_drawer.dart';
 import 'crew_run_pages.dart';
+import 'crew_team_result_page.dart';
 
 /// 17-8 크루 채팅방: 최근 메시지(위로 올리면 더 보기), 글자 보내기. 오른쪽 위 메뉴로 서랍(17-11)을 엽니다.
 /// 차단한 사람의 메시지는 가려서 보여 줍니다. 방장이 나를 내보내면 '강제퇴장' 안내를 띄우고, 확인을 누르면 크루 목록으로 돌아갑니다.
@@ -363,8 +364,18 @@ class _CrewRoomPageState extends State<CrewRoomPage> {
                   store: _store,
                   onJoin: _join,
                   onOpen: (run) => _openLobby(run.id),
-                  // 팀 기록 화면을 만들기 전까지는 채팅방 메뉴(서랍)의 '함께 달린 기록'을 엽니다.
-                  onRecord: (_) => _scaffold.currentState?.openEndDrawer(),
+                  // 17-6 함께 달린 기록(팀원별 경로·기록).
+                  onRecord: (run) => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => CrewTeamResultPage(
+                        crewId: widget.id,
+                        runId: run.id,
+                        crewName: _name,
+                        store: widget.store,
+                      ),
+                    ),
+                  ),
                   mine: m.uid == me,
                 ),
               ),

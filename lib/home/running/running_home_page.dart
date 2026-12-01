@@ -1787,13 +1787,30 @@ class MapUserLocation {
 /// 함께 달리는 친구: 흰 점과 이름 칩, 지나간 길(흰 선)로 그립니다. 주황은 내 경로에만 씁니다.
 /// 크루 팀원은 대기실에서 고른 색([color])으로 점과 지나간 길을 그립니다.
 class MapFriend {
-  const MapFriend(this.point, this.name, {this.route = const [], this.color});
+  const MapFriend(
+    this.point,
+    this.name, {
+    this.route = const [],
+    this.color,
+    this.dim = false,
+    this.hollow = false,
+    this.showName = true,
+  });
   final LatLng point;
   final String name;
   final List<LatLng> route;
 
   /// 점·지나간 길 색. 없으면 흰색입니다.
   final Color? color;
+
+  /// 다른 사람을 강조할 때 흐리게 그립니다(팀 기록에서 한 사람만 진하게 볼 때).
+  final bool dim;
+
+  /// 점을 속이 빈 원으로 그립니다(팀 기록이 끝난 때 아직 달리던 사람의 위치).
+  final bool hollow;
+
+  /// 이름 칩을 붙일지. 여러 사람이 한곳에 모여 칩이 겹칠 때 끕니다.
+  final bool showName;
 }
 
 /// 지도 스타일에 넣는 색 글자(#RRGGBB).
@@ -1990,7 +2007,7 @@ class _RunneryMapState extends State<RunneryMap> {
     ].join('/');
     final friendSignature = [
       for (final f in widget.friends)
-        '${f.name}${f.point}${f.route.length}${f.color?.toARGB32()}',
+        '${f.name}${f.point}${f.route.length}${f.color?.toARGB32()}${f.dim}${f.hollow}${f.showName}',
     ].join('/');
     final sentAt = _routeSentAt;
     final waiting =
@@ -2091,26 +2108,43 @@ class _RunneryMapState extends State<RunneryMap> {
     for (final f in widget.friends) {
       final label = MapLabel(f.point, MapLabelKind.friend, f.name);
       final id = 'chip-friend-${f.name.hashCode}';
-      if (_images.add(id)) await map.addImage(id, await _chipImage(label, dpr));
+      if (f.showName && _images.add(id)) {
+        await map.addImage(id, await _chipImage(label, dpr));
+      }
       // 팀원이 고른 색이 있으면 그 색 점을 만듭니다(검정 테두리는 같음).
       var dot = 'marker-friend';
       if (f.color case final color?) {
-        dot = 'marker-friend-${_hexColor(color)}';
+        dot = 'marker-friend-${_hexColor(color)}${f.hollow ? '-ring' : ''}';
         if (_images.add(dot)) {
           await map.addImage(
             dot,
             await _drawPng(const Size.square(26), dpr, (c) {
               const o = Offset(13, 13);
-              c
-                ..drawCircle(o, 9, Paint()..color = Colors.black)
-                ..drawCircle(o, 7, Paint()..color = color);
+              c.drawCircle(o, 9, Paint()..color = Colors.black);
+              if (f.hollow) {
+                // 속이 빈 원: 고른 색 테두리 안쪽을 검정으로 둡니다.
+                c.drawCircle(
+                  o,
+                  6,
+                  Paint()
+                    ..color = color
+                    ..style = PaintingStyle.stroke
+                    ..strokeWidth = 2.5,
+                );
+              } else {
+                c.drawCircle(o, 7, Paint()..color = color);
+              }
             }),
           );
         }
       }
-      features
-        ..add(_feature(_point(f.point), {'icon': dot}))
-        ..add(_feature(_point(f.point), {'icon': id, 'chip': true}));
+      final dim = {'dim': ?(f.dim ? true : null)};
+      features.add(_feature(_point(f.point), {'icon': dot, ...dim}));
+      if (f.showName) {
+        features.add(
+          _feature(_point(f.point), {'icon': id, 'chip': true, ...dim}),
+        );
+      }
     }
     await map.setGeoJsonSource(_friendSource, _features(features));
     await map.setGeoJsonSource(
@@ -2128,6 +2162,7 @@ class _RunneryMapState extends State<RunneryMap> {
                   final c? => _hexColor(c),
                   null => null,
                 },
+                'dim': ?(f.dim ? true : null),
               },
             ),
       ]),
@@ -2696,7 +2731,12 @@ String _runneryMapStyle(double routeWidth, [double routeOpacity = 1]) {
         'layout': {'line-cap': 'round', 'line-join': 'round'},
         'paint': {
           'line-color': '#000000',
-          'line-opacity': 0.6,
+          'line-opacity': [
+            'case',
+            ['has', 'dim'],
+            0.1,
+            0.6,
+          ],
           'line-width': routeWidth + 2,
         },
       },
@@ -2714,6 +2754,8 @@ String _runneryMapStyle(double routeWidth, [double routeOpacity = 1]) {
           ],
           'line-opacity': [
             'case',
+            ['has', 'dim'],
+            0.16,
             ['has', 'color'],
             0.9,
             0.6,
@@ -2757,6 +2799,14 @@ String _runneryMapStyle(double routeWidth, [double routeOpacity = 1]) {
           'icon-allow-overlap': true,
           'icon-ignore-placement': true,
         },
+        'paint': {
+          'icon-opacity': [
+            'case',
+            ['has', 'dim'],
+            0.3,
+            1,
+          ],
+        },
       },
       {
         'id': 'friend-chips',
@@ -2769,6 +2819,14 @@ String _runneryMapStyle(double routeWidth, [double routeOpacity = 1]) {
           'icon-offset': [0, -14],
           'icon-allow-overlap': true,
           'icon-ignore-placement': true,
+        },
+        'paint': {
+          'icon-opacity': [
+            'case',
+            ['has', 'dim'],
+            0.3,
+            1,
+          ],
         },
       },
       {
