@@ -109,7 +109,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('친구 삭제'));
     await tester.pumpAndSettle();
-    expect(find.text('이서준 님을\n친구에서 삭제할까요?'), findsOneWidget);
+    expect(find.text('이서준 님을 친구에서 삭제할까요?'), findsOneWidget);
 
     // 취소하면 그대로 둡니다.
     await tester.tap(find.text('취소'));
@@ -125,5 +125,59 @@ void main() {
     expect(server.friends[minji.uid], isEmpty);
     expect(server.friends[seojun.uid], isEmpty);
     expect(find.text('친구 0명'), findsOneWidget);
+  });
+
+  testWidgets('내 친구: 이번 주 거리순, 이름 검색, 더보기에서 차단', (tester) async {
+    // 2026-11-20(금) 기준 이번 주는 11-16(월)부터.
+    final now = DateTime(2026, 11, 20, 12);
+    store = FriendStore(backend: server, me: () => minji, clock: () => now);
+    server.friends[minji.uid] = {haeun.uid, seojun.uid};
+    server.friends[haeun.uid] = {minji.uid};
+    server.friends[seojun.uid] = {minji.uid};
+    FeedPost post(String owner, String id, DateTime at, double km) =>
+        FeedPost(ownerUid: owner, recordId: id, startedAt: at, distanceKm: km);
+    server
+      ..postsByOwner[seojun.uid] = {
+        'a': post(seojun.uid, 'a', DateTime(2026, 11, 17, 7), 5.0),
+        'b': post(seojun.uid, 'b', DateTime(2026, 11, 19, 7), 9.11),
+      }
+      ..postsByOwner[haeun.uid] = {
+        // 지난주 기록은 세지 않습니다.
+        'c': post(haeun.uid, 'c', DateTime(2026, 11, 15, 7), 20.0),
+        'd': post(haeun.uid, 'd', DateTime(2026, 11, 18, 7), 3.2),
+      };
+    await open(tester);
+    await tester.tap(find.byTooltip('내 친구 목록'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('이번 주 거리순'), findsOneWidget);
+    expect(find.text('14.11'), findsOneWidget);
+    expect(find.text('3.20'), findsOneWidget);
+    expect(find.text('이번 주 거리는 11월 16일 월요일부터 세요'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('이서준')).dy,
+      lessThan(tester.getTopLeft(find.text('박하은')).dy),
+    );
+
+    await tester.enterText(find.byType(TextField), '하은');
+    await tester.pumpAndSettle();
+    expect(find.text('이서준'), findsNothing);
+    expect(find.text('박하은'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '없는사람');
+    await tester.pumpAndSettle();
+    expect(find.text("'없는사람'에 맞는 친구가 없어요"), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '');
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('박하은 님 관리'));
+    await tester.pumpAndSettle();
+    expect(find.text('@haeun_run'), findsNWidgets(2)); // 목록과 더보기 창
+    await tester.tap(find.text('차단하기'));
+    await tester.pumpAndSettle();
+    expect(find.text('박하은 님을 차단할까요?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, '차단하기'));
+    await tester.pumpAndSettle();
+    expect(find.text('친구 1명'), findsOneWidget);
+    expect(find.text('차단한 사람 1명'), findsOneWidget);
   });
 }

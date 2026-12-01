@@ -361,6 +361,28 @@ class FriendStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 18-1 내 친구: 친구마다 이번 주(월요일 0시부터) 공유한 기록의 거리 합(uid → km).
+  /// 공유를 끈 친구나 이번 주에 안 달린 친구는 0입니다. 한 사람을 못 읽어도 나머지는 보여 줍니다.
+  Future<Map<String, double>> weekKm() async {
+    _require();
+    final from = friendWeekStart(now);
+    final to = from.add(const Duration(days: 7));
+    final entries = await Future.wait(
+      _friends.map((f) async {
+        try {
+          final posts = await backend.postsBetween(f.uid, from, to);
+          return MapEntry(
+            f.uid,
+            posts.fold<double>(0, (sum, p) => sum + p.distanceKm),
+          );
+        } on FriendException {
+          return MapEntry(f.uid, 0.0);
+        }
+      }),
+    );
+    return Map.fromEntries(entries);
+  }
+
   /// 친구 달력: [uid]가 [month]에 공유한 기록. 최근에 달린 순서입니다.
   Future<List<FeedPost>> monthPosts(String uid, DateTime month) {
     _require();
@@ -424,3 +446,7 @@ class FriendStore extends ChangeNotifier {
     );
   }
 }
+
+/// [now]가 있는 주의 월요일 0시.
+DateTime friendWeekStart(DateTime now) =>
+    DateTime(now.year, now.month, now.day - (now.weekday - 1));

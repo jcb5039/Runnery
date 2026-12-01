@@ -69,6 +69,12 @@ enum FriendIconKind {
 
   /// 시계(팀 기록이 끝난 때의 기록).
   clock,
+
+  /// 찾기(돋보기).
+  search,
+
+  /// 친구 삭제(사람 하나와 -).
+  personRemove,
 }
 
 class FriendIcon extends StatelessWidget {
@@ -95,6 +101,8 @@ class FriendIcon extends StatelessWidget {
     FriendIconKind.menu ||
     FriendIconKind.notifications ||
     FriendIconKind.personAdd ||
+    FriendIconKind.personRemove ||
+    FriendIconKind.search ||
     FriendIconKind.more ||
     FriendIconKind.report ||
     FriendIconKind.block ||
@@ -306,6 +314,21 @@ class _FriendIconPainter extends CustomPainter {
           ..addOval(Rect.fromCircle(center: const Offset(12, 12), radius: 8.25))
           ..moveTo(6.2, 6.2)
           ..lineTo(17.8, 17.8);
+      case FriendIconKind.search:
+        p
+          ..addOval(
+            Rect.fromCircle(center: const Offset(10.5, 10.5), radius: 6),
+          )
+          ..moveTo(15, 15)
+          ..lineTo(20, 20);
+      case FriendIconKind.personRemove:
+        p
+          ..addOval(Rect.fromCircle(center: const Offset(10, 8.5), radius: 3.5))
+          ..moveTo(3.5, 19.5)
+          ..cubicTo(4.3, 16.2, 6.8, 14.25, 10, 14.25)
+          ..cubicTo(13.2, 14.25, 15.7, 16.2, 16.5, 19.5)
+          ..moveTo(16, 10)
+          ..lineTo(21, 10);
       case FriendIconKind.clock:
         p
           ..addOval(Rect.fromCircle(center: const Offset(12, 12), radius: 8.25))
