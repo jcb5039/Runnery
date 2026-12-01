@@ -1,20 +1,28 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
 import '../../design_system/app_colors.dart';
 import '../../design_system/app_radius.dart';
 import '../../design_system/app_spacing.dart';
 import '../../design_system/inline_notice.dart';
+
+import '../data/crew_store.dart';
 import '../data/friend_store.dart';
+import '../list/friend_list_page.dart';
 import '../widgets/friend_widgets.dart';
 
-/// 18 친구 추가: 아이디로 찾아(앞부분만 쳐도 최대 5명) 친구 요청을 보내고, 받은 요청을 수락·거절합니다.
+/// 18 친구 추가(수정본): 아이디 앞부분으로 찾아(최대 5명, 이름 검색은 하지 않기로 함 — MEMORY.md) 친구 요청을 보내고, 받은 요청을 수락·거절합니다.
+/// 내 친구 바로가기, 같은 크루인데 아직 친구가 아닌 '알 수도 있는 사람', 내 아이디 복사도 있습니다.
 class FriendAddPage extends StatefulWidget {
-  const FriendAddPage({super.key, this.store});
+  const FriendAddPage({super.key, this.store, this.crew});
 
   /// 테스트에서만 넣습니다. 없으면 앱 전체 저장소를 씁니다.
   final FriendStore? store;
+
+  /// '알 수도 있는 사람'을 찾을 크루 저장소. 없으면 앱 전체 저장소를 씁니다.
+  final CrewStore? crew;
 
   @override
   State<FriendAddPage> createState() => _FriendAddPageState();
@@ -22,6 +30,10 @@ class FriendAddPage extends StatefulWidget {
 
 class _FriendAddPageState extends State<FriendAddPage> {
   FriendStore get _store => widget.store ?? FriendStore.instance;
+  CrewStore get _crew => widget.crew ?? CrewStore.instance;
+
+  /// 아이디를 복사했는지('복사했어요' 표시).
+  bool _copied = false;
 
   final _query = TextEditingController();
   Timer? _debounce;
@@ -46,7 +58,56 @@ class _FriendAddPageState extends State<FriendAddPage> {
     _store.addListener(_syncRequests);
     _syncRequests();
     unawaited(_store.refresh());
+    // 크루원 이름·아이디를 알아야 '알 수도 있는 사람'에 보여 줄 수 있습니다.
+    final members = {for (final c in _crew.crews) ...c.members};
+    if (members.isNotEmpty) unawaited(_loadCrewPeople(members));
   }
+
+  Future<void> _loadCrewPeople(Set<String> members) async {
+    try {
+      await _crew.loadPeople(members);
+      if (mounted) setState(() {});
+    } on Exception {
+      // 못 불러오면 알 수도 있는 사람만 비어 있습니다.
+    }
+  }
+
+  /// 같은 크루인데 아직 친구가 아니고 요청도 주고받지 않은 사람(최대 5명). 크루 이름과 함께.
+  List<(PublicProfile, String)> _suggestions() {
+    final out = <(PublicProfile, String)>[];
+    final seen = <String>{};
+    final blocked = {for (final p in _store.blocked) p.uid};
+    for (final crew in _crew.crews) {
+      for (final uid in crew.members) {
+        if (seen.contains(uid) || blocked.contains(uid)) continue;
+        final rel = _store.relation(uid);
+        if (rel != FriendRelation.none && rel != FriendRelation.requested) {
+          continue;
+        }
+        final person = _crew.person(uid);
+        if (person == null) continue;
+        seen.add(uid);
+        out.add((person, crew.name));
+        if (out.length >= 5) return out;
+      }
+    }
+    return out;
+  }
+
+  Future<void> _copyId() async {
+    final id = _store.me?.id;
+    if (id == null) return;
+    await Clipboard.setData(
+      ClipboardData(text: '러너리에서 나를 친구로 추가해 주세요. 내 아이디: @$id'),
+    );
+    if (mounted) setState(() => _copied = true);
+  }
+
+  void _openFriends() => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => FriendListPage(store: widget.store),
+    ),
+  );
 
   @override
   void dispose() {
@@ -153,7 +214,7 @@ class _FriendAddPageState extends State<FriendAddPage> {
           ),
           children: [
             Text(
-              '이름이나 아이디로 찾기',
+              '아이디로 찾기',
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
@@ -163,13 +224,22 @@ class _FriendAddPageState extends State<FriendAddPage> {
             const SizedBox(height: 10),
             _searchField(),
             if (_query.text.trim().isNotEmpty) ..._searchSection(),
-            const SizedBox(height: 32),
+            const SizedBox(height: 20),
+            _myFriends(),
+            const SizedBox(height: 30),
             ..._requestSection(),
-            const SizedBox(height: 32),
+            ..._suggestionSection(),
+            const SizedBox(height: 28),
+            _inviteCard(),
+            const SizedBox(height: 14),
             Text(
-              '친구가 되면 서로의 러닝 기록과 응원을 볼 수 있어요',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, color: AppColors.textTertiary),
+              '친구가 되면 서로의 러닝 기록을 볼 수 있어요',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                height: 1.45,
+                color: AppColors.textTertiary,
+              ),
             ),
           ],
         ),
@@ -243,7 +313,7 @@ class _FriendAddPageState extends State<FriendAddPage> {
     ];
   }
 
-  Widget _searchAction(PublicProfile person) {
+  Widget _searchAction(PublicProfile person, {String at = 'search'}) {
     final busy = _busy.contains(person.uid);
     return switch (_store.relation(person.uid)) {
       FriendRelation.me => Text(
@@ -278,24 +348,20 @@ class _FriendAddPageState extends State<FriendAddPage> {
             : () => _act(
                 person.uid,
                 () => _store.cancelRequest(person.uid),
-                at: 'search',
+                at: at,
               ),
       ),
       FriendRelation.incoming => FriendPillButton(
         label: '수락',
         semanticLabel: '${person.name} 님 요청 수락',
-        onPressed: busy ? null : () => _accept(person, at: 'search'),
+        onPressed: busy ? null : () => _accept(person, at: at),
       ),
       FriendRelation.none => FriendPillButton(
         label: '친구 요청',
         semanticLabel: '${person.name} 님에게 친구 요청',
         onPressed: busy
             ? null
-            : () => _act(
-                person.uid,
-                () => _store.sendRequest(person),
-                at: 'search',
-              ),
+            : () => _act(person.uid, () => _store.sendRequest(person), at: at),
       ),
     };
   }
@@ -380,6 +446,143 @@ class _FriendAddPageState extends State<FriendAddPage> {
           onPressed: busy ? null : () => _accept(person, at: 'request'),
         ),
       ],
+    );
+  }
+
+  /// '내 친구 5명 >' 바로가기(테두리 카드, 모서리 16).
+  Widget _myFriends() => Semantics(
+    button: true,
+    label: '내 친구 ${_store.friends.length}명 보기',
+    excludeSemantics: true,
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: _openFriends,
+      child: Container(
+        height: 56,
+        padding: const EdgeInsets.only(left: 16, right: 12),
+        decoration: BoxDecoration(
+          border: Border.all(color: AppColors.divider),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          children: [
+            const Text(
+              '내 친구',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                height: 1,
+                letterSpacing: -0.22,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Text(
+              '${_store.friends.length}명',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w500,
+                height: 1,
+                color: AppColors.textTertiary,
+              ),
+            ),
+            const Spacer(),
+            FriendIcon(
+              FriendIconKind.chevronRight,
+              size: 18,
+              color: AppColors.textTertiary,
+              strokeWidth: 1.5,
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  /// 알 수도 있는 사람: 같은 크루원 중 아직 친구가 아닌 사람. 없으면 칸을 그리지 않습니다.
+  List<Widget> _suggestionSection() {
+    final people = _suggestions();
+    if (people.isEmpty) return const [];
+    return [
+      const SizedBox(height: 30),
+      const FriendSectionHeader(title: '알 수도 있는 사람', meta: '크루'),
+      const SizedBox(height: 6),
+      for (final (i, (person, crewName)) in people.indexed) ...[
+        FriendRow(
+          person: person,
+          divider: i > 0,
+          subtitle: '@${person.id} · $crewName 크루원',
+          trailing: _searchAction(person, at: 'suggest'),
+        ),
+        NoticeSlot(notices: _notices, id: 'suggest:${person.uid}'),
+      ],
+    ];
+  }
+
+  /// 아이디로 초대하기: 내 아이디를 알려 줄 글을 복사합니다.
+  Widget _inviteCard() {
+    final id = _store.me?.id ?? '';
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  '아이디로 초대하기',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    height: 1.2,
+                    letterSpacing: -0.22,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  '내 아이디 @$id 를 알려 주세요',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    height: 1.4,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          if (_copied)
+            Container(
+              height: 24,
+              padding: const EdgeInsets.symmetric(horizontal: 9),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: AppColors.textPrimary,
+                borderRadius: AppRadius.pillBorder,
+              ),
+              child: Text(
+                '복사했어요',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  height: 1,
+                  color: AppColors.background,
+                ),
+              ),
+            )
+          else
+            FriendPillButton(
+              label: '아이디 복사',
+              filled: false,
+              onPressed: id.isEmpty ? null : _copyId,
+            ),
+        ],
+      ),
     );
   }
 

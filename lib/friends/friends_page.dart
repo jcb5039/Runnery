@@ -82,7 +82,8 @@ class _FriendsPageState extends State<FriendsPage> {
     unawaited(_together.refresh());
   }
 
-  void _openAdd() => _open(FriendAddPage(store: widget.store));
+  void _openAdd() =>
+      _open(FriendAddPage(store: widget.store, crew: widget.crew));
   void _openList() => _open(FriendListPage(store: widget.store));
 
   void _openNotifications() => _open(
