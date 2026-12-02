@@ -14,8 +14,12 @@ class Crew {
     this.notice,
     this.lastMessage,
     this.code,
+    this.info = const CrewInfo(),
   });
   final String id, name;
+
+  /// 17-7-1 크루 만들기에서 정한 소개·활동·공개 설정. 예전 크루는 비어 있습니다.
+  final CrewInfo info;
 
   /// 방장(크루장) uid. 멤버 내보내기·공지 쓰기를 할 수 있습니다.
   final String owner;
@@ -56,6 +60,90 @@ class Crew {
   /// 목록 정렬 기준: 마지막 메시지 시각, 없으면 만든 시각.
   DateTime get activeAt =>
       lastMessage?.at ?? createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+}
+
+/// 17-7-1 크루 정보: 소개, 주로 달리는 곳, 정기 모임(요일·시각), 공개 설정, 가입 승인.
+/// 공개 크루 찾기·가입 신청은 아직 없어서 [isPublic]·[approval]은 저장만 합니다(2026-12-02 사용자 결정).
+@immutable
+class CrewInfo {
+  const CrewInfo({
+    this.intro = '',
+    this.place = '',
+    this.days = const {},
+    this.minutes,
+    this.isPublic = false,
+    this.approval = true,
+  });
+
+  /// 소개(60자까지).
+  final String intro;
+
+  /// 주로 달리는 곳(20자까지).
+  final String place;
+
+  /// 정기 모임 요일. 0 일요일 ~ 6 토요일.
+  final Set<int> days;
+
+  /// 정기 모임 시각(자정부터 분). 없으면 null.
+  final int? minutes;
+
+  /// 공개 크루인지(누구나 찾아보고 가입 신청). 아니면 초대받은 사람만.
+  final bool isPublic;
+
+  /// 크루장이 승인해야 들어올 수 있는지(공개 크루일 때).
+  final bool approval;
+
+  static const maxIntro = 60;
+  static const maxPlace = 20;
+  static const dayNames = ['일', '월', '화', '수', '목', '금', '토'];
+
+  bool get isEmpty =>
+      intro.isEmpty && place.isEmpty && days.isEmpty && minutes == null;
+
+  /// '매주 화·목 오후 8시'. 요일이 없으면 시각만('오후 8시'), 둘 다 없으면 빈 글자.
+  String get schedule {
+    final parts = <String>[];
+    if (days.isNotEmpty) {
+      final sorted = days.toList()..sort();
+      parts.add('매주 ${sorted.map((d) => dayNames[d]).join('·')}');
+    }
+    if (minutes case final m?) parts.add(clockWords(m));
+    return parts.join(' ');
+  }
+
+  /// 자정부터 [m]분을 '오전 7:00'·'오후 8시' 처럼(정각이면 분을 뺌).
+  static String clockWords(int m, {bool dropZero = true}) {
+    final h = m ~/ 60 % 24, min = m % 60;
+    final half = h < 12 ? '오전' : '오후';
+    final h12 = h % 12 == 0 ? 12 : h % 12;
+    if (dropZero && min == 0) return '$half $h12시';
+    return '$half $h12:${min.toString().padLeft(2, '0')}';
+  }
+
+  Map<String, Object?> toJson() => {
+    'intro': intro,
+    'place': place,
+    'days': (days.toList()..sort()),
+    'minutes': ?minutes,
+    'public': isPublic,
+    'approval': approval,
+  };
+
+  static CrewInfo fromJson(Object? d) {
+    if (d is! Map) return const CrewInfo();
+    final m = d['minutes'];
+    return CrewInfo(
+      intro: d['intro'] is String ? d['intro'] as String : '',
+      place: d['place'] is String ? d['place'] as String : '',
+      days: {
+        for (final v in d['days'] as List? ?? const [])
+          if (v is int && v >= 0 && v <= 6) v,
+      },
+      minutes: m is int && m >= 0 && m < 24 * 60 ? m : null,
+      isPublic: d['public'] == true,
+      approval: d['approval'] != false,
+    );
+  }
 }
 
 /// 크루 공지(방장만 씁니다).

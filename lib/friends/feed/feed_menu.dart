@@ -97,13 +97,13 @@ class FeedMenuSheet extends StatelessWidget {
         ],
       ),
       const SizedBox(height: 14),
-      _MenuItem(
+      FriendMenuItem(
         icon: FriendIconKind.report,
         title: '신고하기',
         subtitle: '부적절한 기록이나 행동을 알려 주세요',
         onTap: () => Navigator.pop(context, FeedMenuAction.report),
       ),
-      _MenuItem(
+      FriendMenuItem(
         icon: FriendIconKind.block,
         title: '차단하기',
         subtitle: '서로의 러닝 기록이 보이지 않게 해요',
@@ -120,8 +120,9 @@ class FeedMenuSheet extends StatelessWidget {
 }
 
 /// 더보기 창의 한 줄(높이 68, 위 구분선, 아이콘 · 제목과 설명 · '>').
-class _MenuItem extends StatelessWidget {
-  const _MenuItem({
+class FriendMenuItem extends StatelessWidget {
+  const FriendMenuItem({
+    super.key,
     required this.icon,
     required this.title,
     required this.subtitle,

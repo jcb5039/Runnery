@@ -220,15 +220,39 @@ class CrewStore extends ChangeNotifier {
   Future<void> loadPeople(Iterable<String> uids) => _loadPeople(uids.toSet());
 
   /// 크루를 만들고 초대 코드를 붙인 뒤, 고른 친구들에게 초대를 보냅니다. 만든 크루 번호를 돌려줍니다.
-  Future<String> create(String name, List<PublicProfile> invitees) async {
+  Future<String> create(
+    String name,
+    List<PublicProfile> invitees, {
+    CrewInfo info = const CrewInfo(),
+  }) async {
     final me = _require();
     final text = name.trim();
     if (text.isEmpty) throw const FriendException('크루 이름을 정해 주세요');
     if (text.length > Crew.maxName) {
       throw const FriendException('크루 이름은 20자까지예요');
     }
-    final id = await backend.createCrew(me.uid, text);
-    final crew = Crew(id: id, name: text, owner: me.uid, members: [me.uid]);
+    final clean = CrewInfo(
+      intro: info.intro.trim(),
+      place: info.place.trim(),
+      days: info.days,
+      minutes: info.minutes,
+      isPublic: info.isPublic,
+      approval: info.approval,
+    );
+    if (clean.intro.length > CrewInfo.maxIntro) {
+      throw const FriendException('소개는 60자까지예요');
+    }
+    if (clean.place.length > CrewInfo.maxPlace) {
+      throw const FriendException('달리는 곳은 20자까지예요');
+    }
+    final id = await backend.createCrew(me.uid, text, info: clean);
+    final crew = Crew(
+      id: id,
+      name: text,
+      owner: me.uid,
+      members: [me.uid],
+      info: clean,
+    );
     if (byId(id) == null) {
       _crews = [crew, ..._crews];
       notifyListeners();
@@ -505,8 +529,55 @@ class CrewStore extends ChangeNotifier {
     await backend.runAction(crewId, 'vote', runId: runId, voteEnd: end);
   }
 
+  /// 17-19 알림: 내 크루들에서 모으는 중인 함께 달리기와 [since] 이후 끝난 함께 달리기.
+  /// 한 크루를 못 읽어도 나머지는 보여 줍니다.
+  Future<({List<CrewRun> open, List<CrewRun> ended})> runsForNotices(
+    DateTime since,
+  ) async {
+    _require();
+    final open = <CrewRun>[], ended = <CrewRun>[];
+    await Future.wait([
+      for (final c in _crews)
+        () async {
+          try {
+            final (o, e) = await (
+              backend.openRuns(c.id),
+              backend.endedRunsBetween(
+                c.id,
+                since,
+                now.add(const Duration(days: 1)),
+              ),
+            ).wait;
+            open.addAll(o);
+            ended.addAll(e);
+          } on Object {
+            // 이 크루는 건너뜁니다.
+          }
+        }(),
+    ]);
+    return (open: open, ended: ended);
+  }
+
   /// 서랍의 '함께 달린 기록'.
   Future<List<CrewRun>> endedRuns(String crewId) => backend.endedRuns(crewId);
+
+  /// 17-11-1: [month]가 있는 달에 함께 달린 기록. 출발한 날 기준으로 그 달에 든 것만 남깁니다
+  /// (자정 무렵 끝난 기록을 놓치지 않도록 앞뒤로 하루씩 넓게 불러옵니다).
+  Future<List<CrewRun>> runsInMonth(String crewId, DateTime month) async {
+    final from = DateTime(month.year, month.month);
+    final to = DateTime(month.year, month.month + 1);
+    final runs = await backend.endedRunsBetween(
+      crewId,
+      from.subtract(const Duration(days: 1)),
+      to.add(const Duration(days: 1)),
+    );
+    return [
+      for (final r in runs)
+        if (crewRunDay(r) case final at
+            when !at.isBefore(from) && at.isBefore(to))
+          r,
+    ];
+  }
 
   /// 팀 기록에 남은 각자의 지나간 길('기록 보기'에서 씁니다).
   Future<Map<String, CrewRunRoute>> runRoutes(String crewId, String runId) =>
@@ -572,3 +643,7 @@ class _CrewRunChannel implements LiveChannel {
   @override
   bool get keepAfterFinish => true;
 }
+
+/// 함께 달리기를 한 때(출발 시각, 없으면 끝난 시각).
+DateTime crewRunDay(CrewRun r) =>
+    r.startedAt ?? r.endedAt ?? DateTime.fromMillisecondsSinceEpoch(0);

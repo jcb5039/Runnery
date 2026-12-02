@@ -30,7 +30,11 @@ abstract class CrewBackend {
   Stream<Crew?> watchCrew(String id);
 
   /// 크루를 만들고 번호를 돌려줍니다. 만든 사람이 방장이자 첫 멤버입니다.
-  Future<String> createCrew(String owner, String name);
+  Future<String> createCrew(
+    String owner,
+    String name, {
+    CrewInfo info = const CrewInfo(),
+  });
 
   /// 최근 메시지 [limit]개를 계속 지켜봅니다. 오래된 것부터입니다.
   /// [since]가 있으면 그 시각(내가 들어온 시각) 뒤의 메시지만 옵니다.
@@ -118,6 +122,16 @@ abstract class CrewBackend {
   /// 팀 기록이 끝난 모집들(최근 것부터). 서랍의 '함께 달린 기록'.
   Future<List<CrewRun>> endedRuns(String crewId, {int limit = 30});
 
+  /// [from] 이후, [to] 전에 팀 기록이 끝난 모집들(최근 것부터). 17-11-1 크루 함께 달린 기록의 한 달.
+  Future<List<CrewRun>> endedRunsBetween(
+    String crewId,
+    DateTime from,
+    DateTime to,
+  );
+
+  /// 지금 모으는 중인 함께 달리기(17-19 알림 '참여하러 가기').
+  Future<List<CrewRun>> openRuns(String crewId);
+
   /// 팀 기록에 남은 각자의 지나간 길(uid → 길). 팀이 끝나기 전이면 비어 있습니다.
   Future<Map<String, CrewRunRoute>> runRoutes(String crewId, String runId);
 }
@@ -181,6 +195,7 @@ class FirebaseCrewBackend implements CrewBackend {
             )
           : null,
       code: d['code'] is String ? d['code'] as String : null,
+      info: CrewInfo.fromJson(d['info']),
       lastMessage: last is Map && last['text'] is String
           ? CrewLastMessage(
               uid: '${last['uid']}',
@@ -270,7 +285,11 @@ class FirebaseCrewBackend implements CrewBackend {
       );
 
   @override
-  Future<String> createCrew(String owner, String name) => _run(() async {
+  Future<String> createCrew(
+    String owner,
+    String name, {
+    CrewInfo info = const CrewInfo(),
+  }) => _run(() async {
     final crew = _crews.doc();
     final batch = _db.batch()
       ..set(crew, {
@@ -278,6 +297,7 @@ class FirebaseCrewBackend implements CrewBackend {
         'owner': owner,
         'members': [owner],
         'createdAt': FieldValue.serverTimestamp(),
+        'info': info.toJson(),
       })
       ..set(_members(crew.id).doc(owner), {
         'joinedAt': FieldValue.serverTimestamp(),
@@ -641,6 +661,42 @@ class FirebaseCrewBackend implements CrewBackend {
               run,
         ];
       }, '함께 달린 기록을 불러오지 못했어요');
+
+  @override
+  Future<List<CrewRun>> openRuns(String crewId) => _run(() async {
+    // 한 필드(status)로만 거르므로 따로 만든 색인이 필요 없습니다.
+    final s = await _crews
+        .doc(crewId)
+        .collection('runs')
+        .where('status', isEqualTo: 'open')
+        .get();
+    return [
+      for (final doc in s.docs)
+        if (_toRun(crewId, doc.id, doc.data()) case final run? when run.isOpen)
+          run,
+    ];
+  }, '함께 달리기를 불러오지 못했어요');
+
+  @override
+  Future<List<CrewRun>> endedRunsBetween(
+    String crewId,
+    DateTime from,
+    DateTime to,
+  ) => _run(() async {
+    // 한 필드(endedAt)로만 거르고 정렬해서 따로 만든 색인이 필요 없습니다.
+    final s = await _crews
+        .doc(crewId)
+        .collection('runs')
+        .where('endedAt', isGreaterThanOrEqualTo: Timestamp.fromDate(from))
+        .where('endedAt', isLessThan: Timestamp.fromDate(to))
+        .orderBy('endedAt', descending: true)
+        .get();
+    return [
+      for (final doc in s.docs)
+        if (_toRun(crewId, doc.id, doc.data()) case final run? when run.isEnded)
+          run,
+    ];
+  }, '함께 달린 기록을 불러오지 못했어요');
 
   @override
   Stream<CrewRun?> watchRun(String crewId, String runId) => _crews

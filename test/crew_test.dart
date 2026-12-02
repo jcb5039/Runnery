@@ -323,14 +323,36 @@ void main() {
 
       await tester.tap(find.text('크루 만들기'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField), '여의도 퇴근런');
+      // 17-7-1 정보(1/2): 이름·소개·달리는 곳·정기 모임 요일.
+      expect(find.text('1/2'), findsOneWidget);
+      final fields = find.byType(TextField);
+      await tester.enterText(fields.at(0), '여의도 퇴근런');
+      await tester.enterText(fields.at(1), '가볍게 5 km 달려요');
+      await tester.enterText(fields.at(2), '여의도 한강공원');
+      await tester.ensureVisible(find.bySemanticsLabel('화요일'));
+      await tester.tap(find.bySemanticsLabel('화요일'));
+      await tester.tap(find.bySemanticsLabel('목요일'));
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, '다음'));
+      await tester.pumpAndSettle();
+
+      // 17-7-2 친구 초대(2/2).
+      expect(find.text('2/2'), findsOneWidget);
+      expect(find.text('골라 주세요'), findsOneWidget);
       await tester.tap(find.text('박하은'));
       await tester.pump();
-      await tester.tap(find.widgetWithText(FilledButton, '만들기'));
+      expect(find.text('1명 골랐어요'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, '1명 초대하고 크루 만들기'));
       await tester.pumpAndSettle();
 
       expect(find.text('첫 메시지를 보내 보세요'), findsOneWidget);
       expect(crews.invitesById.values.single.to, haeun.uid);
+      final info = crews.crewById.values.single.info;
+      expect(info.intro, '가볍게 5 km 달려요');
+      expect(info.place, '여의도 한강공원');
+      expect(info.days, {2, 4});
+      expect(info.schedule, '매주 화·목');
+      expect(info.isPublic, isFalse);
 
       await tester.enterText(find.byType(TextField), '오늘 한강 한 바퀴 어때요?');
       await tester.pump();

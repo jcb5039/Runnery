@@ -389,6 +389,18 @@ service cloud.firestore {
       return signedIn() && request.auth.uid in crewDoc(id).data.members;
     }
 
+    // 크루 정보: 소개 60자, 달리는 곳 20자, 요일(0~6) 7개까지, 시각(자정부터 분), 공개·가입 승인.
+    function validCrewInfo(i) {
+      return i is map
+        && i.keys().hasOnly(['intro', 'place', 'days', 'minutes', 'public', 'approval'])
+        && i.intro is string && i.intro.size() <= 60
+        && i.place is string && i.place.size() <= 20
+        && i.days is list && i.days.size() <= 7
+        && (!('minutes' in i) || (i.minutes is int && i.minutes >= 0 && i.minutes < 1440))
+        && i.public is bool
+        && i.approval is bool;
+    }
+
     function crewKeys(after, before) {
       return after.diff(before).affectedKeys();
     }
@@ -414,8 +426,9 @@ service cloud.firestore {
 
       allow create: if signedIn()
         && verified()
-        && request.resource.data.keys().hasOnly(['name', 'owner', 'members', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['name', 'owner', 'members', 'createdAt', 'info'])
         && request.resource.data.keys().hasAll(['name', 'owner', 'members', 'createdAt'])
+        && (!('info' in request.resource.data) || validCrewInfo(request.resource.data.info))
         && request.resource.data.owner == request.auth.uid
         && request.resource.data.members == [request.auth.uid]
         && request.resource.data.name is string
@@ -431,6 +444,10 @@ service cloud.firestore {
           && request.resource.data.lastMessage.text is string
           && request.resource.data.lastMessage.text.size() <= 100
           && request.resource.data.lastMessage.at == request.time)
+        // 방장이 크루 정보(소개·활동·공개 설정, 시안 17-7-1)를 바꿀 때.
+        || (resource.data.owner == request.auth.uid
+          && crewKeys(request.resource.data, resource.data).hasOnly(['info'])
+          && validCrewInfo(request.resource.data.info))
         // 방장이 공지를 쓰거나 지울 때.
         || (resource.data.owner == request.auth.uid
           && crewKeys(request.resource.data, resource.data).hasOnly(['notice'])

@@ -68,7 +68,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('알림'), findsOneWidget);
-    expect(find.text('친구 요청'), findsOneWidget);
+    // 17-19: 요청마다 '친구 요청' 줄이 하나씩(이서준·박하은).
+    expect(find.text('친구 요청'), findsNWidgets(2));
     expect(find.bySemanticsLabel('박하은 님 요청 수락'), findsOneWidget);
   });
 

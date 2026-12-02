@@ -58,10 +58,14 @@ class FriendRow extends StatelessWidget {
     this.divider = true,
     this.onTap,
     this.tapLabel,
+    this.subtitle,
   });
 
   final PublicProfile person;
   final Widget? trailing;
+
+  /// 이름 아래 글자. 없으면 '@아이디'입니다(알 수도 있는 사람은 '@아이디 · 크루 크루원').
+  final String? subtitle;
 
   /// 얼굴·이름·아이디 부분을 눌렀을 때(내 친구 목록에서는 친구 달력). 없으면 누를 수 없습니다.
   final VoidCallback? onTap;
@@ -114,7 +118,7 @@ class FriendRow extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                '@${person.id}',
+                subtitle ?? '@${person.id}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(

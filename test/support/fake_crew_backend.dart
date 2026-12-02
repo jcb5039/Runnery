@@ -82,6 +82,7 @@ class FakeCrewBackend implements CrewBackend {
     notice: clearNotice ? null : (notice ?? c.notice),
     lastMessage: lastMessage ?? c.lastMessage,
     code: code ?? c.code,
+    info: c.info,
   );
 
   void _message(
@@ -126,7 +127,11 @@ class FakeCrewBackend implements CrewBackend {
   Stream<Crew?> watchCrew(String id) => _watch(() => crewById[id]);
 
   @override
-  Future<String> createCrew(String owner, String name) async {
+  Future<String> createCrew(
+    String owner,
+    String name, {
+    CrewInfo info = const CrewInfo(),
+  }) async {
     final id = 'c${++_seq}';
     membersById[id] = {
       owner: CrewMember(uid: owner, joinedAt: clock(), lastReadAt: clock()),
@@ -138,6 +143,7 @@ class FakeCrewBackend implements CrewBackend {
         owner: owner,
         members: [owner],
         createdAt: clock(),
+        info: info,
       ),
     );
     return id;
@@ -689,4 +695,20 @@ class FakeCrewBackend implements CrewBackend {
     for (final r in runs.values)
       if (r.crewId == crewId && r.isEnded) r,
   ]..sort((a, b) => b.endedAt!.compareTo(a.endedAt!));
+
+  @override
+  Future<List<CrewRun>> openRuns(String crewId) async => [
+    for (final r in runs.values)
+      if (r.crewId == crewId && r.isOpen) r,
+  ];
+
+  @override
+  Future<List<CrewRun>> endedRunsBetween(
+    String crewId,
+    DateTime from,
+    DateTime to,
+  ) async => [
+    for (final r in await endedRuns(crewId))
+      if (!r.endedAt!.isBefore(from) && r.endedAt!.isBefore(to)) r,
+  ];
 }

@@ -88,7 +88,7 @@ void main() {
 
     await tester.tap(find.byTooltip('알림'));
     await tester.pumpAndSettle();
-    expect(find.text('받은 친구 요청이 없어요'), findsOneWidget);
-    expect(find.text('받은 함께 달리기 초대가 없어요'), findsOneWidget);
+    expect(find.text('알림이 없어요'), findsOneWidget);
+    expect(find.text('30일이 지난 알림은 자동으로 지워져요.'), findsOneWidget);
   });
 }

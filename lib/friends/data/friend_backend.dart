@@ -40,6 +40,10 @@ abstract class FriendBackend {
   /// 나에게 친구 요청을 보낸 사람들의 uid.
   Future<List<String>> incoming(String uid);
 
+  /// 17-19 알림에 붙일 시각: 받은 친구 요청(보낸 uid → 보낸 시각), 친구(uid → 친구가 된 시각).
+  Future<({Map<String, DateTime> requests, Map<String, DateTime> friends})>
+  noticeTimes(String uid);
+
   /// 내가 친구 요청을 보낸 사람들의 uid.
   Future<List<String>> outgoing(String uid);
 
@@ -262,6 +266,29 @@ class FirebaseFriendBackend implements FriendBackend {
 
   @override
   Future<List<String>> incoming(String uid) => _requests('to', uid, 'from');
+
+  @override
+  Future<({Map<String, DateTime> requests, Map<String, DateTime> friends})>
+  noticeTimes(String uid) => _run(() async {
+    final (requests, friends) = await (
+      _db.collection('friendRequests').where('to', isEqualTo: uid).get(),
+      _friends(uid).get(),
+    ).wait;
+    DateTime? at(Object? v) => v is Timestamp ? v.toDate() : null;
+    return (
+      requests: {
+        for (final doc in requests.docs)
+          if ((doc.data()['from'], at(doc.data()['createdAt'])) case (
+            final String from,
+            final DateTime t,
+          ))
+            from: t,
+      },
+      friends: {
+        for (final doc in friends.docs) doc.id: ?at(doc.data()['since']),
+      },
+    );
+  }, '알림을 불러오지 못했어요');
 
   @override
   Future<List<String>> outgoing(String uid) => _requests('from', uid, 'to');
