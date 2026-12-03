@@ -6,7 +6,7 @@ import 'app_colors.dart';
 
 /// 방금 한 행동 바로 아래(화면 맨 아래 버튼이면 바로 위)에 보여 주는 짧은 안내.
 /// 화면 아래에서 올라오는 알림(SnackBar)은 하단 탭·버튼을 가려서 쓰지 않고, 이것을 씁니다.
-/// 실패·안 되는 이유는 빨간 글씨, 잘 됐지만 화면에 변화가 없는 일(메일 보냄 등)은 회색 글씨입니다.
+/// 실패·안 되는 이유는 검정 굵은 글씨(다크 모드는 흰색), 잘 됐지만 화면에 변화가 없는 일(메일 보냄 등)은 회색 글씨입니다.
 ///
 /// 한 화면에 [Notices]를 하나 두고, 안내를 보여 줄 자리마다 [NoticeSlot]을 이름([id])과 함께 놓습니다.
 /// `notices.show('줄 이름', '인터넷 연결을 확인해주세요')`처럼 부르면 그 자리에 [showFor] 동안 보입니다.
@@ -21,7 +21,7 @@ class Notices extends ChangeNotifier {
   /// [id] 자리에 보일 안내(글자, 잘 된 일인지). 없으면 null.
   (String, bool)? of(String id) => _shown[id];
 
-  /// [id] 자리에 [message]를 보여 줍니다. [success]면 회색, 아니면 빨간 글씨입니다.
+  /// [id] 자리에 [message]를 보여 줍니다. [success]면 회색, 아니면 검정 굵은 글씨입니다.
   /// 같은 자리에 새 안내가 오면 바꿔 보여 줍니다.
   void show(String id, String message, {bool success = false}) {
     if (_disposed) return;
@@ -110,8 +110,8 @@ class InlineNotice extends StatelessWidget {
           style: TextStyle(
             fontSize: 13,
             height: 1.4,
-            fontWeight: FontWeight.w500,
-            color: success ? AppColors.textSecondary : AppColors.error,
+            fontWeight: success ? FontWeight.w500 : FontWeight.w700,
+            color: success ? AppColors.textSecondary : AppColors.textPrimary,
           ),
         ),
       ),
