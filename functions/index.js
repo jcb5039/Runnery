@@ -11,11 +11,25 @@ const { KakaoTokenError, verifyKakaoToken } = require('./kakao');
 const { RunError, decide, decideTick } = require('./crew_run');
 const { CodeError, makeCode, normalizeCode, decideJoin, decideIssue } = require('./crew_code');
 const { routeDoc, decideCleanup } = require('./crew_route');
+const {
+  LIVE_DATABASE_URL,
+  ROOT: LIVE_ROOT,
+  mirrorUpdates,
+  liveFromState,
+  routePoints,
+  livesFromState,
+} = require('./crew_live');
+const { getDatabaseWithUrl } = require('firebase-admin/database');
 const { randomInt } = require('node:crypto');
 
 initializeApp();
 
 const REGION = 'asia-northeast3';
+
+/** 크루 함께 달리기 실시간 상태를 두는 RTDB(crew_live.js). 연습 서버에서는 자동으로 연습 RTDB로 갑니다. */
+function liveDb() {
+  return getDatabaseWithUrl(LIVE_DATABASE_URL);
+}
 
 /** 계정이 없으면 만들고 Firebase 로그인 표(커스텀 토큰)를 만듭니다. */
 async function customTokenFor(uid, provider) {
@@ -70,7 +84,7 @@ exports.deleteAccount = onCall({ region: REGION, maxInstances: 10, timeoutSecond
     throw new HttpsError('unavailable', '본인 확인을 하지 못했어요. 잠시 후 다시 시도해주세요');
   }
   try {
-    await deleteUserData(getFirestore(), uid, FieldValue);
+    await deleteUserData(getFirestore(), uid, FieldValue, liveDb());
     await getAuth().deleteUser(uid).catch((e) => {
       if (e.code !== 'auth/user-not-found') throw e;
     });
@@ -132,11 +146,14 @@ exports.crewRun = onCall({ region: REGION, maxInstances: 20 }, async (request) =
   const lockRef = (who) => db.collection('crewRunners').doc(who);
   // 이번에 팀 달리기가 끝났으면 그 모집(끝난 뒤 각자의 길을 팀 기록에 옮깁니다).
   let endedRun = null;
+  // 이번에 모집 문서가 바뀌었으면 바뀐 모집(RTDB에 명단·상태를 옮겨 적습니다). 안 바뀌었으면 undefined.
+  let mirrorRun;
   // 이번에 모집이 닫혔으면 true(채팅방의 모집 카드를 지웁니다).
   let closed = false;
   try {
     await db.runTransaction(async (t) => {
       endedRun = null;
+      mirrorRun = undefined;
       closed = false;
       const crewSnap = await t.get(crewRef);
       const runSnap = action === 'create' ? null : await t.get(runRef);
@@ -160,7 +177,7 @@ exports.crewRun = onCall({ region: REGION, maxInstances: 20 }, async (request) =
         }
       }
       // 팀 끝내기·종료 투표는 아직 달리는 사람의 지금 기록(실시간 상태)으로 팀 기록을 남깁니다.
-      const live = action === 'end' || action === 'vote' ? await readLive(t, runRef, run) : {};
+      const live = action === 'end' || action === 'vote' ? await readLive(runRef.id, run) : {};
       const result = decide({
         live,
         action,
@@ -181,6 +198,7 @@ exports.crewRun = onCall({ region: REGION, maxInstances: 20 }, async (request) =
         if (snap.exists && snap.get('runId') === runRef.id) clears.push(who);
       }
       writeRun(t, db, crewId, runRef, result, clears);
+      if (result.run) mirrorRun = result.run;
       if (result.run && result.run.status === 'ended' && (!run || run.status !== 'ended')) endedRun = result.run;
       if (result.run && result.run.status === 'closed') closed = true;
       for (const who of result.lockSet || []) {
@@ -208,6 +226,8 @@ exports.crewRun = onCall({ region: REGION, maxInstances: 20 }, async (request) =
     logger.error('크루 모집 실패', action, crewId, uid, e);
     throw new HttpsError('internal', '잠시 후 다시 시도해주세요');
   }
+  // 앱이 출발하자마자 위치를 보내므로, 명단·상태를 옮겨 적은 뒤에 답합니다.
+  if (mirrorRun !== undefined) await writeMirror(runRef.id, mirrorRun);
   if (endedRun) await saveTeamRoutes(db, crewId, runRef, endedRun);
   if (closed) await deleteRunCards(db, crewRef, runRef.id);
   return { ok: true, runId: runRef.id };
@@ -328,21 +348,40 @@ async function cleanupOldClosedRuns(db) {
 }
 
 /**
- * 팀 달리기가 끝나면 각자의 지나간 길을 실시간 상태(live)에서 팀 기록(routes/{uid})으로 옮깁니다.
- * 출발·도착 200m는 잘라 내고(crew_route.js), 크루 멤버만 읽습니다(보안 규칙). 실시간 상태는 1시간 뒤
+ * 모집 문서의 명단·상태를 RTDB(crewLive/{모집})에 옮겨 적습니다. RTDB 규칙이 이 명단으로 읽기·쓰기를 막습니다.
+ * 한 번 더 해 보고도 실패하면 기록만 남깁니다(모집 자체는 이미 바뀜). 출발한 모집은 crewRunTick이 5분마다
+ * 다시 옮겨 적어 맞춥니다.
+ */
+async function writeMirror(runId, run) {
+  const updates = mirrorUpdates(runId, run);
+  for (let i = 0; i < 2; i++) {
+    try {
+      await liveDb().ref().update(updates);
+      return;
+    } catch (e) {
+      if (i === 1) logger.error('RTDB 명단 옮겨 적기 실패', runId, e);
+    }
+  }
+}
+
+/**
+ * 팀 달리기가 끝나면 각자의 지나간 길을 실시간 상태(RTDB crewLive/{모집}/route)에서 팀 기록(routes/{uid})으로
+ * 옮깁니다. 출발·도착 200m는 잘라 내고(crew_route.js), 크루 멤버만 읽습니다(보안 규칙). 실시간 상태는 1시간 뒤
  * crewRunTick이 지우도록 crewLiveCleanup에 적어 둡니다. 실패해도 팀 기록 자체에는 영향이 없습니다.
  */
 async function saveTeamRoutes(db, crewId, runRef, run) {
   try {
+    const [stateSnap, routeSnap] = await Promise.all([
+      liveDb().ref(`${LIVE_ROOT}/${runRef.id}/state`).get(),
+      liveDb().ref(`${LIVE_ROOT}/${runRef.id}/route`).get(),
+    ]);
+    const state = stateSnap.val() || {};
+    const routes = routeSnap.val() || {};
     const batch = db.batch();
     for (const uid of run.members || []) {
-      const liveDoc = runRef.collection('live').doc(uid);
-      const live = await liveDoc.get();
-      if (!live.exists) continue;
-      // 지나간 길은 실시간 문서의 최근 점과 그 아래 조각 문서들에 나뉘어 있습니다.
-      const chunks = await liveDoc.collection('route').get();
+      if (!state[uid] && !routes[uid]) continue;
       batch.set(runRef.collection('routes').doc(uid), {
-        ...routeDoc(live.data(), (run.colors || {})[uid], chunks.docs.map((d) => d.data())),
+        ...routeDoc({ tail: routePoints(routes[uid]) }, (run.colors || {})[uid]),
         savedAt: FieldValue.serverTimestamp(),
       });
     }
@@ -357,14 +396,14 @@ async function saveTeamRoutes(db, crewId, runRef, run) {
   }
 }
 
-/** 모집 참여자들의 지금 실시간 상태(거리·시간). 트랜잭션 안에서 읽습니다. */
-async function readLive(t, runRef, run) {
-  const live = {};
-  for (const m of (run && run.members) || []) {
-    const snap = await t.get(runRef.collection('live').doc(m));
-    if (snap.exists) live[m] = { distanceKm: snap.get('distanceKm') || 0, movingSeconds: snap.get('movingSeconds') || 0 };
-  }
-  return live;
+/**
+ * 모집 참여자들의 지금 실시간 상태(거리·시간). RTDB에서 읽습니다. Firestore 트랜잭션 안에서 부르지만 RTDB 읽기는
+ * 트랜잭션에 묶이지 않습니다(트랜잭션이 다시 돌면 다시 읽음). 5초마다 바뀌는 값이라 이것으로 충분합니다.
+ */
+async function readLive(runId, run) {
+  if (!run || !(run.members || []).length) return {};
+  const snap = await liveDb().ref(`${LIVE_ROOT}/${runId}/state`).get();
+  return liveFromState(snap.val(), run.members);
 }
 
 /**
@@ -396,12 +435,15 @@ exports.crewRunTick = onSchedule({ region: REGION, schedule: 'every 5 minutes', 
     }
     const runRef = db.collection('crews').doc(crewId).collection('runs').doc(runId);
     let endedRun = null;
+    // RTDB에 옮겨 적을 모집. 바뀌지 않았어도 지금 모집을 다시 적어, 놓친 옮겨 적기를 맞춥니다.
+    let mirrorRun;
     try {
       await db.runTransaction(async (t) => {
         endedRun = null;
         const run = runFromDoc((await t.get(runRef)).data());
-        const live = await readLive(t, runRef, run);
+        const live = await readLive(runId, run);
         const result = decideTick(run, live, Date.now());
+        mirrorRun = result.run || run;
         if (result.run && result.run.status === 'ended' && (!run || run.status !== 'ended')) endedRun = result.run;
         const clears = [];
         for (const who of result.lockClear || []) {
@@ -413,6 +455,7 @@ exports.crewRunTick = onSchedule({ region: REGION, schedule: 'every 5 minutes', 
     } catch (e) {
       logger.error('크루 모집 살피기 실패', crewId, runId, e);
     }
+    if (mirrorRun) await writeMirror(runId, mirrorRun);
     if (endedRun) await saveTeamRoutes(db, crewId, runRef, endedRun);
   }
   await cleanupLive(db);
@@ -441,19 +484,25 @@ async function cleanupLive(db) {
         await doc.ref.delete();
         continue;
       }
-      const liveRef = db.collection('crews').doc(crewId).collection('runs').doc(runId).collection('live');
-      const lives = await liveRef.get();
+      const runLive = liveDb().ref(`${LIVE_ROOT}/${runId}`);
+      const state = (await runLive.child('state').get()).val();
       const result = decideCleanup(
         endedAt && typeof endedAt.toMillis === 'function' ? endedAt.toMillis() : null,
-        lives.docs.map((d) => {
-          const at = d.get('updatedAt');
-          return { uid: d.id, updatedAt: at && typeof at.toMillis === 'function' ? at.toMillis() : null };
-        }),
+        livesFromState(state),
         now,
       );
-      // 실시간 문서 아래의 길 조각까지 함께 지웁니다.
-      for (const uid of result.remove) await db.recursiveDelete(liveRef.doc(uid));
-      if (result.done) await doc.ref.delete();
+      // 위치와 지나간 길을 함께 지웁니다.
+      const updates = {};
+      for (const uid of result.remove) {
+        updates[`state/${uid}`] = null;
+        updates[`route/${uid}`] = null;
+      }
+      if (Object.keys(updates).length) await runLive.update(updates);
+      if (result.done) {
+        // 모두 정리됐으면 명단·상태까지 모집째로 지웁니다.
+        await runLive.remove();
+        await doc.ref.delete();
+      }
     } catch (e) {
       logger.error('실시간 상태 정리 실패', crewId, runId, e);
     }

@@ -4,6 +4,9 @@
     "location": "asia-northeast3",
     "rules": "firestore.rules"
   },
+  "database": {
+    "rules": "database.rules.json"
+  },
   "functions": [
     {
       "source": "functions",

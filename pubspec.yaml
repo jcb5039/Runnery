@@ -48,6 +48,8 @@ dependencies:
   cloud_functions: 7.0.0
   google_sign_in: ^7.2.0
   firebase_analytics: 13.0.0
+  # 크루 함께 달리기 실시간 위치(docs/realtime-location-plan.md). 다른 Firebase 패키지와 같은 묶음으로 고정.
+  firebase_database: 13.0.0
 
 dev_dependencies:
   flutter_test:

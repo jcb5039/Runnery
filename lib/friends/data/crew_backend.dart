@@ -2,11 +2,13 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_database/firebase_database.dart';
 
 import 'crew_models.dart';
 import 'friend_backend.dart' show FriendException;
 import 'friend_models.dart' show LiveRun, PublicProfile, TogetherResult;
-import 'live_route.dart';
+import 'rtdb_live.dart';
 
 /// 크루 서버와 주고받는 부분. 앱은 Firestore 구현을 쓰고, 테스트는 가짜로 바꿔 씁니다.
 ///
@@ -141,6 +143,16 @@ class FirebaseCrewBackend implements CrewBackend {
   static const _timeout = Duration(seconds: 15);
 
   FirebaseFirestore get _db => FirebaseFirestore.instance;
+
+  /// 크루 함께 달리기 실시간 위치를 두는 RTDB(싱가포르, 계획서 docs/realtime-location-plan.md).
+  /// RTDB에는 서울 지역이 없습니다. 연습 서버를 쓸 때는 main.dart가 이 데이터베이스를 연습 서버로 돌립니다.
+  static const liveDatabaseUrl =
+      'https://runnery-f0faf-default-rtdb.asia-southeast1.firebasedatabase.app';
+
+  static FirebaseDatabase get liveDatabase => FirebaseDatabase.instanceFor(
+    app: Firebase.app(),
+    databaseURL: liveDatabaseUrl,
+  );
 
   CollectionReference<Map<String, dynamic>> get _crews =>
       _db.collection('crews');
@@ -589,15 +601,50 @@ class FirebaseCrewBackend implements CrewBackend {
     );
   }
 
-  CollectionReference<Map<String, dynamic>> _runLive(
-    String crewId,
-    String runId,
-  ) => _crews.doc(crewId).collection('runs').doc(runId).collection('live');
-
+  /// 함께 달리는 사람들의 실시간 상태(RTDB `crewLive/{모집}`). 상태(state)와 길(route)을 따로 지켜보고,
+  /// 어느 쪽이 바뀌어도 모두의 상태를 다시 알립니다. RTDB는 바뀐 부분만 보내므로 받는 양은 작습니다.
   @override
-  Stream<List<LiveRun>> watchRunLive(String crewId, String runId) =>
-      LiveRoute.watch(_runLive(crewId, runId));
+  Stream<List<LiveRun>> watchRunLive(String crewId, String runId) {
+    final ref = liveDatabase.ref(RtdbLive.runPath(runId));
+    final cache = RtdbRouteCache();
+    Object? state, route;
+    var gotState = false;
+    final subs = <StreamSubscription<DatabaseEvent>>[];
+    late final StreamController<List<LiveRun>> out;
+    void emit() {
+      if (gotState && !out.isClosed) {
+        out.add(RtdbLive.runsFrom(state, route, cache: cache));
+      }
+    }
 
+    out = StreamController<List<LiveRun>>(
+      onListen: () {
+        subs
+          ..add(
+            ref.child('state').onValue.listen((e) {
+              state = e.snapshot.value;
+              gotState = true;
+              emit();
+            }, onError: out.addError),
+          )
+          ..add(
+            ref.child('route').onValue.listen((e) {
+              route = e.snapshot.value;
+              emit();
+            }, onError: out.addError),
+          );
+      },
+      onCancel: () async {
+        for (final s in subs) {
+          await s.cancel();
+        }
+        subs.clear();
+      },
+    );
+    return out.stream;
+  }
+
+  /// 내 상태와 새 점만 한 번에 올립니다. 실패하면 다음에 같은 점부터 다시 올립니다([sentPoints]).
   @override
   Future<void> setRunLive(
     String crewId,
@@ -605,14 +652,24 @@ class FirebaseCrewBackend implements CrewBackend {
     LiveRun run, {
     int sentPoints = 0,
   }) => _run(
-    () =>
-        LiveRoute.write(_runLive(crewId, runId).doc(run.uid), run, sentPoints),
+    () => liveDatabase
+        .ref(RtdbLive.runPath(runId))
+        .update(
+          RtdbLive.updates(
+            run,
+            sentPoints: sentPoints,
+            at: ServerValue.timestamp,
+          ),
+        ),
     '함께 달리는 정보를 올리지 못했어요',
   );
 
   @override
   Future<void> deleteRunLive(String crewId, String runId, String uid) => _run(
-    () => LiveRoute.delete(_runLive(crewId, runId).doc(uid)),
+    () => liveDatabase.ref(RtdbLive.runPath(runId)).update({
+      'state/$uid': null,
+      'route/$uid': null,
+    }),
     '함께 달린 위치 정보를 지우지 못했어요',
   );
 
