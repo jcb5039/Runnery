@@ -47,12 +47,29 @@ test('닫히거나 오래전에 출발한 모집은 붙잡지 않아요', () => 
   }
 });
 
-test('참여하면 아직 안 쓴 첫 색을 받고, 10명이 차면 막아요', () => {
+test('참여하면 아직 안 쓴 첫 색을 받고, 20명이 차면 막아요', () => {
   const r = decide({ ...base, action: 'join', uid: 'b', run: open({ colors: { a: 0 } }) });
   assert.deepStrictEqual(r.run.members, ['a', 'b']);
   assert.strictEqual(r.run.colors.b, 1);
-  const full = open({ members: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'] });
+  const twenty = Array.from({ length: 20 }, (_, i) => `m${i}`);
+  const full = open({ members: twenty });
   assert.throws(() => decide({ ...base, action: 'join', uid: 'k', run: full }), /자리가 다 찼어요/);
+  const nineteen = open({ members: twenty.slice(0, 19) });
+  assert.strictEqual(decide({ ...base, action: 'join', uid: 'k', run: nineteen }).run.members.length, 20);
+});
+
+// 크루 멤버(base.crew)인 k·x가 새로 들어옵니다.
+test('색 16가지가 다 차면 17번째부터는 가장 적게 쓰인 색을 고르게 나눠 받아요', () => {
+  const members = Array.from({ length: 16 }, (_, i) => `m${i}`);
+  const colors = Object.fromEntries(members.map((m, i) => [m, i]));
+  const r17 = decide({ ...base, action: 'join', uid: 'k', run: open({ members, colors }) });
+  assert.strictEqual(r17.run.colors.k, 0);
+  const r18 = decide({ ...base, action: 'join', uid: 'x', run: r17.run });
+  assert.strictEqual(r18.run.colors.x, 1);
+  // 중간에 나간 사람이 있으면 빈 색을 먼저 줘요.
+  const { m5: _gone, ...rest } = colors;
+  const r = decide({ ...base, action: 'join', uid: 'k', run: open({ members, colors: { ...rest, x: 0 } }) });
+  assert.strictEqual(r.run.colors.k, 5);
 });
 
 test('차단한 사람과 같은 모집에는 참여할 수 없어요', () => {

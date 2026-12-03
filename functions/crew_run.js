@@ -1,14 +1,14 @@
 // 크루 함께 달리기 모집(대기실) 규칙. 서버 함수 crewRun이 이 판단을 한 번에 하나씩(트랜잭션) 적용합니다.
 // 판단 부분(decide)은 서버에 닿지 않아 node --test로 시험합니다.
 //
-// 모집 문서 crews/{크루}/runs/{번호}: host(팀장), title, members(참여자, 10명까지), colors(uid → 색 번호),
+// 모집 문서 crews/{크루}/runs/{번호}: host(팀장), title, members(참여자, 20명까지), colors(uid → 색 번호),
 // ready(uid → 준비 완료), status('open' 모집 중 · 'started' 출발함 · 'ended' 팀 기록 끝 · 'closed' 닫힘),
 // createdAt, startedAt, endedAt, results(uid → 각자 끝낸 기록), team(uid → 팀 기록: 팀장이 끝낸 때의 거리·시간).
 // 한 사람이 지금 들어가 있는 모집은 crewRunners/{uid}({crewId, runId})에 적어, 한 사람이 모집 하나만 열고
 // 하나에만 참여하게 합니다.
 
-/** 모집 하나의 최대 인원. */
-const MAX_RUNNERS = 10;
+/** 모집 하나의 최대 인원(2026-12-03, 10명 → 20명). */
+const MAX_RUNNERS = 20;
 
 /** 고를 수 있는 이름표 색 수(앱의 CrewRun.colors와 같습니다). */
 const COLOR_COUNT = 16;
@@ -86,11 +86,16 @@ function teamRecord(run, live) {
   return team;
 }
 
-/** 아직 아무도 쓰지 않은 가장 앞 색 번호. */
+/**
+ * 새로 들어온 사람에게 줄 색 번호: 아직 아무도 쓰지 않은 가장 앞 색.
+ * 색(16가지)보다 사람이 많으면(최대 20명) 가장 적게 쓰인 색 중 가장 앞 색을 줘서 겹침이 고르게 나뉘게 합니다.
+ */
 function firstFreeColor(colors) {
-  const used = new Set(Object.values(colors || {}));
-  for (let i = 0; i < COLOR_COUNT; i += 1) if (!used.has(i)) return i;
-  return 0;
+  const count = new Array(COLOR_COUNT).fill(0);
+  for (const c of Object.values(colors || {})) if (c >= 0 && c < COLOR_COUNT) count[c] += 1;
+  let best = 0;
+  for (let i = 1; i < COLOR_COUNT; i += 1) if (count[i] < count[best]) best = i;
+  return best;
 }
 
 /**
