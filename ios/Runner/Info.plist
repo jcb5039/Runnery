@@ -51,6 +51,16 @@
 	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<!-- 사용 통계(Firebase Analytics): 설정을 읽은 뒤 앱이 켭니다(lib/analytics/app_analytics.dart).
+	     광고 맞춤 신호·광고 네트워크 등록·화면 자동 기록은 쓰지 않습니다. -->
+	<key>FIREBASE_ANALYTICS_COLLECTION_ENABLED</key>
+	<false/>
+	<key>GOOGLE_ANALYTICS_DEFAULT_ALLOW_AD_PERSONALIZATION_SIGNALS</key>
+	<false/>
+	<key>GOOGLE_ANALYTICS_REGISTRATION_WITH_AD_NETWORK_ENABLED</key>
+	<false/>
+	<key>FirebaseAutomaticScreenReportingEnabled</key>
+	<false/>
 	<key>NSCameraUsageDescription</key>
 	<string>프로필 사진을 찍기 위해 카메라를 사용해요.</string>
 	<key>NSHealthShareUsageDescription</key>

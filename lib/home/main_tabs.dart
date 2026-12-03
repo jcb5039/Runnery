@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../analytics/app_analytics.dart';
 import '../design_system/app_colors.dart';
 import '../friends/data/crew_store.dart';
 import '../friends/data/friend_store.dart';
@@ -37,6 +38,14 @@ class _MainTabsState extends State<MainTabs> {
     if (FriendsFeature.available) ('친구', Icons.people_outline, null),
     ('내 정보', Icons.person_outline, null),
   ];
+
+  /// 사용 통계에 보내는 탭 이름. [_tabs]와 같은 순서입니다.
+  static const _screens = <String>[
+    'home',
+    'records',
+    if (FriendsFeature.available) 'friends',
+    'profile',
+  ];
   static const _home = 0;
   static const _records = 1;
 
@@ -68,12 +77,20 @@ class _MainTabsState extends State<MainTabs> {
     ),
   ];
 
+  @override
+  void initState() {
+    super.initState();
+    // 처음 보이는 탭도 사용 통계에 알립니다.
+    AppAnalytics.instance.screen(_screens[_index]);
+  }
+
   void _go(int index) {
     if (index == _index) return;
     setState(() {
       _index = index;
       _opened.add(index);
     });
+    AppAnalytics.instance.screen(_screens[index]);
   }
 
   @override
