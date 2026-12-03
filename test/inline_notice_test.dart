@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:runnery_new/design_system/app_colors.dart';
 import 'package:runnery_new/design_system/inline_notice.dart';
 
 /// 화면 아래에서 올라오는 알림(SnackBar)은 하단 탭·버튼을 가려서 쓰지 않고,
@@ -23,7 +24,7 @@ void main() {
     expect(found, isEmpty, reason: '하단 알림 대신 InlineNotice·NoticeSlot을 써 주세요');
   });
 
-  testWidgets('그 자리에 빨간 글씨가 보였다가 5초 뒤 사라지고, 다시 보이면 바뀌어요', (tester) async {
+  testWidgets('그 자리에 안내 글씨가 보였다가 5초 뒤 사라지고, 다시 보이면 바뀌어요', (tester) async {
     final notices = Notices();
     addTearDown(notices.dispose);
     await tester.pumpWidget(
@@ -56,7 +57,7 @@ void main() {
     expect(find.text('다시 시도해주세요'), findsNothing);
   });
 
-  testWidgets('잘 된 일은 회색, 실패는 빨간 글씨예요', (tester) async {
+  testWidgets('잘 된 일은 회색, 실패는 검정 굵은 글씨예요', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
         home: Column(
@@ -71,6 +72,8 @@ void main() {
     final ok = tester.widget<Text>(find.text('메일을 보냈어요'));
     final fail = tester.widget<Text>(find.text('보내지 못했어요'));
     expect(ok.style!.color, isNot(fail.style!.color));
+    expect(fail.style!.color, AppColors.textPrimary);
+    expect(fail.style!.fontWeight, FontWeight.w700);
     expect(find.byType(Text), findsNWidgets(2));
   });
 }
