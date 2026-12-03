@@ -32,6 +32,9 @@ class ProfileSettings extends ChangeNotifier {
   /// 러닝 전 스트레칭 안내. 켜져 있으면 홈의 '러닝'에서 스트레칭 화면을 먼저 보여 줍니다.
   bool stretch = true;
 
+  /// 사용 통계 보내기(어떤 탭을 얼마나 쓰는지). 처음은 켜져 있고, 끄면 보내지 않습니다.
+  bool analytics = true;
+
   /// 칼로리 퀘스트를 다시 시작하는 주기. 처음에는 일간입니다.
   CalorieQuestPeriod calorieQuestPeriod = CalorieQuestPeriod.daily;
   String countdown = '3초';
@@ -71,6 +74,7 @@ class ProfileSettings extends ChangeNotifier {
       autoPause = json['autoPause'] as bool? ?? autoPause;
       calorieQuest = json['calorieQuest'] as bool? ?? calorieQuest;
       stretch = json['stretch'] as bool? ?? stretch;
+      analytics = json['analytics'] as bool? ?? analytics;
       calorieQuestPeriod = CalorieQuestPeriod.fromLabel(
         json['calorieQuestPeriod'] as String?,
       );
@@ -103,6 +107,7 @@ class ProfileSettings extends ChangeNotifier {
           'autoPause': autoPause,
           'calorieQuest': calorieQuest,
           'stretch': stretch,
+          'analytics': analytics,
           'calorieQuestPeriod': calorieQuestPeriod.label,
           'countdown': countdown,
           'themeMode': themeMode,
@@ -317,6 +322,12 @@ class ProfileSettingPage extends StatelessWidget {
                 const SizedBox(height: 26),
                 _section('앱 정보'),
                 // 이용약관·개인정보 처리방침은 문서가 준비되면 넣습니다.
+                _toggle(
+                  '사용 통계 보내기',
+                  '어떤 화면을 얼마나 쓰는지 보내 앱을 고치는 데 써요',
+                  settings.analytics,
+                  (v) => settings.update(() => settings.analytics = v),
+                ),
                 _row('버전', value: '2.0.0', divider: false),
                 const SizedBox(height: 28),
                 Divider(color: AppColors.borderDefault, height: 1),

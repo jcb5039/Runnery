@@ -1,13 +1,22 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <!-- 러닝 경로를 위한 위치, 지도 타일과 지명 검색을 위한 인터넷, 러닝 중 화면 유지. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <!-- 사용 통계는 광고 식별자를 쓰지 않습니다(Firebase가 자동으로 넣는 권한을 뺌). -->
+    <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove"/>
     <application
         android:label="Runnery"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+        <!-- 사용 통계(Firebase Analytics): 설정을 읽은 뒤 앱이 켭니다(lib/analytics/app_analytics.dart).
+             광고 식별자·광고 맞춤 신호·화면 자동 기록은 쓰지 않습니다. -->
+        <meta-data android:name="firebase_analytics_collection_enabled" android:value="false"/>
+        <meta-data android:name="google_analytics_adid_collection_enabled" android:value="false"/>
+        <meta-data android:name="google_analytics_default_allow_ad_personalization_signals" android:value="false"/>
+        <meta-data android:name="google_analytics_automatic_screen_reporting_enabled" android:value="false"/>
         <activity
             android:name=".MainActivity"
             android:exported="true"

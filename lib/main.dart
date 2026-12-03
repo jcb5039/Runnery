@@ -2,6 +2,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart';
 
+import 'analytics/app_analytics.dart';
 import 'app_start.dart';
 import 'design_system/app_colors.dart';
 import 'design_system/app_theme.dart';
@@ -24,6 +25,10 @@ Future<void> main() async {
   RecordRouteMap.basemapEnabled = true;
   // 첫 화면부터 저장된 화면 모드로 그리도록 설정을 먼저 읽습니다.
   await ProfileSettings.instance.load();
+  // 사용 통계: 설정을 읽은 뒤에 켜야 끈 사람의 기록이 나가지 않습니다. 연습 서버로 돌릴 때는 보내지 않습니다.
+  if (!const bool.fromEnvironment('USE_EMULATOR')) {
+    AppAnalytics.instance.attach(ProfileSettings.instance);
+  }
   runApp(const MyApp());
 }
 
