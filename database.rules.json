@@ -1,0 +1,50 @@
+{
+  "rules": {
+    "crewLive": {
+      "$run": {
+        ".read": "auth != null && (auth.token.email_verified == true || auth.token.firebase.sign_in_provider == 'custom') && data.child('members').child(auth.uid).exists()",
+        "members": {
+          ".write": false
+        },
+        "status": {
+          ".write": false
+        },
+        "state": {
+          "$uid": {
+            ".write": "auth != null && auth.uid == $uid && (!newData.exists() || ((auth.token.email_verified == true || auth.token.firebase.sign_in_provider == 'custom') && root.child('crewLive').child($run).child('members').child($uid).exists() && (root.child('crewLive').child($run).child('status').val() == 'started' || root.child('crewLive').child($run).child('status').val() == 'ended')))",
+            ".validate": "newData.hasChildren(['km', 'sec', 'paused', 'at'])",
+            "km": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000"
+            },
+            "sec": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000"
+            },
+            "paused": {
+              ".validate": "newData.isBoolean()"
+            },
+            "lat": {
+              ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90"
+            },
+            "lng": {
+              ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180"
+            },
+            "at": {
+              ".validate": "newData.val() == now"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "route": {
+          "$uid": {
+            ".write": "auth != null && auth.uid == $uid && (!newData.exists() || ((auth.token.email_verified == true || auth.token.firebase.sign_in_provider == 'custom') && root.child('crewLive').child($run).child('members').child($uid).exists() && (root.child('crewLive').child($run).child('status').val() == 'started' || root.child('crewLive').child($run).child('status').val() == 'ended')))",
+            "$i": {
+              ".validate": "$i.matches(/^[0-9]{1,5}$/) && newData.isString() && newData.val().length <= 40"
+            }
+          }
+        }
+      }
+    }
+  }
+}
