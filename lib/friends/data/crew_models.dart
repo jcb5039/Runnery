@@ -332,8 +332,9 @@ class CrewRun {
   /// 열려 있는 종료 투표. 없으면 null.
   final CrewRunVote? vote;
 
-  /// 모집 하나의 최대 인원(고정).
-  static const maxRunners = 10;
+  /// 모집 하나의 최대 인원(고정, 서버 functions/crew_run.js의 MAX_RUNNERS와 같음).
+  /// 2026-12-03 10명 → 20명. 이름표 색(16가지)보다 많으면 17번째부터 색이 겹쳐요.
+  static const maxRunners = 20;
 
   /// 제목 최대 글자 수.
   static const maxTitle = 20;

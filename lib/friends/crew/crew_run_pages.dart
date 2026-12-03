@@ -413,16 +413,42 @@ class CrewRunCard extends StatelessWidget {
                   color: AppColors.primaryText,
                 ),
                 const SizedBox(width: 6),
-                Text(
-                  '함께 달리기',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    height: 1,
-                    letterSpacing: -0.06,
-                    color: AppColors.primaryText,
+                Expanded(
+                  child: Text(
+                    '함께 달리기',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      height: 1,
+                      letterSpacing: -0.06,
+                      color: AppColors.primaryText,
+                    ),
                   ),
                 ),
+                // 상태(모으는 중·러닝 진행 중 등)는 맨 위 오른쪽 끝에 둡니다. 얼굴 줄에 함께 두면
+                // 5명부터 'N/10명 참여'가 잘려서 옮겼어요(2026-12-03, QA.md BUG-01).
+                if (run != null) ...[
+                  Container(
+                    width: 7,
+                    height: 7,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: live ? AppColors.primary : AppColors.textTertiary,
+                    ),
+                  ),
+                  const SizedBox(width: 5),
+                  Text(
+                    status,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      height: 1,
+                      color: live
+                          ? AppColors.primaryText
+                          : AppColors.textTertiary,
+                    ),
+                  ),
+                ],
               ],
             ),
             const SizedBox(height: 10),
@@ -444,23 +470,38 @@ class CrewRunCard extends StatelessWidget {
               const SizedBox(height: 14),
               Row(
                 children: [
-                  for (final (i, uid) in run.members.take(5).indexed)
-                    Transform.translate(
-                      offset: Offset(-8.0 * i, 0),
-                      child: Container(
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(color: AppColors.card, spreadRadius: 2),
-                          ],
-                        ),
-                        child: FriendAvatar(
-                          initial: store.person(uid)?.initial ?? '·',
-                          size: 28,
-                        ),
+                  // 얼굴(최대 5개)을 8씩 겹쳐 놓습니다. 겹친 만큼 줄인 폭의 칸에 위치를 정해 놓아서
+                  // 간격이 음수가 되지 않아요(예전에는 3명부터 음수 폭이라 화면이 깨졌어요, QA.md BUG-01).
+                  if (run.members.isNotEmpty)
+                    SizedBox(
+                      width: 28 + 20.0 * (run.members.take(5).length - 1),
+                      height: 28,
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          for (final (i, uid) in run.members.take(5).indexed)
+                            Positioned(
+                              left: 20.0 * i,
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: AppColors.card,
+                                      spreadRadius: 2,
+                                    ),
+                                  ],
+                                ),
+                                child: FriendAvatar(
+                                  initial: store.person(uid)?.initial ?? '·',
+                                  size: 28,
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
-                  SizedBox(width: 8 - 8.0 * (run.members.take(5).length - 1)),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       '${run.members.length}/${CrewRun.maxRunners}명 참여',
@@ -471,26 +512,6 @@ class CrewRunCard extends StatelessWidget {
                         height: 1,
                         letterSpacing: -0.13,
                       ),
-                    ),
-                  ),
-                  Container(
-                    width: 7,
-                    height: 7,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: live ? AppColors.primary : AppColors.textTertiary,
-                    ),
-                  ),
-                  const SizedBox(width: 5),
-                  Text(
-                    status,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      height: 1,
-                      color: live
-                          ? AppColors.primaryText
-                          : AppColors.textTertiary,
                     ),
                   ),
                 ],
