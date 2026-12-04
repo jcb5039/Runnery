@@ -62,6 +62,15 @@ void main() {
 
   CrewRun runOf(String id) => crews.runs['$crewId/$id']!;
 
+  /// 아직 달리는 모두가 앱을 켜 두고 방금 소식을 보낸 뒤 서버가 5분 확인을 합니다.
+  Future<void> tickAlive(String id) async {
+    for (final m in runOf(id).stillRunning) {
+      crews.actor = m;
+      await crews.setRunLive(crewId, id, LiveRun(uid: m));
+    }
+    crews.tick();
+  }
+
   group('저장소', () {
     test('팀장만 시작하고, 모두 끝내면 팀 기록이 저절로 끝나요', () async {
       final id = await readyRun();
@@ -172,6 +181,33 @@ void main() {
       expect(friends.first.run!.distanceKm, 1.2);
       expect(friends.last.state, LiveFriendState.waiting);
     });
+
+    test('러닝 화면을 닫은 직후에 팀원 소식이 와도 오류가 나지 않아요', () async {
+      final id = await readyRun();
+      await as(minji, () => storeFor(minji).startRun(runOf(id)));
+      final store = storeFor(haeun);
+      final live = TogetherLive.channel(
+        store.liveChannel(crewId, id),
+        clock: () => tick,
+      )..start();
+      await settle();
+      live.update(
+        meters: 500,
+        moving: const Duration(minutes: 3),
+        paused: false,
+        position: (37.52, 126.93),
+        routePoint: (37.52, 126.93),
+      );
+      // 크루는 닫을 때 마지막 상태를 한 번 더 올려서 바로 닫히지 않아요. 그 사이에 팀원 소식이 와요.
+      live.dispose();
+      await crews.setRunLive(
+        crewId,
+        id,
+        const LiveRun(uid: 'u1', distanceKm: 2, position: (37.52, 126.93)),
+      );
+      await settle();
+      await settle();
+    });
   });
 
   test('크루와 함께 달린 기록은 크루 이름을 저장하고, 예전 기록도 그대로 열려요', () {
@@ -193,10 +229,10 @@ void main() {
     test('2시간이 지나면 투표가 열리고, 20%(최소 1명)가 종료를 누르면 끝나요', () async {
       final id = await readyRun();
       await as(minji, () => storeFor(minji).startRun(runOf(id)));
-      crews.tick();
+      await tickAlive(id);
       expect(runOf(id).vote, isNull);
       tick = tick.add(const Duration(hours: 2));
-      crews.tick();
+      await tickAlive(id);
       expect(runOf(id).vote, isNotNull);
       // 3명이면 1명만 종료를 눌러도 끝나요.
       await as(haeun, () => storeFor(haeun).voteRun(crewId, id, end: true));
@@ -208,17 +244,17 @@ void main() {
       final id = await readyRun();
       await as(minji, () => storeFor(minji).startRun(runOf(id)));
       tick = tick.add(const Duration(hours: 2));
-      crews.tick();
+      await tickAlive(id);
       await as(haeun, () => storeFor(haeun).voteRun(crewId, id, end: false));
       final firstAsk = runOf(id).vote!.askedAt;
       tick = tick.add(const Duration(minutes: 30));
-      crews.tick();
+      await tickAlive(id);
       expect(runOf(id).isStarted, isTrue);
       expect(runOf(id).vote!.askedAt, isNot(firstAsk));
       expect(runOf(id).vote!.keep, isEmpty);
 
       tick = tick.add(const Duration(minutes: 30));
-      crews.tick();
+      await tickAlive(id);
       expect(runOf(id).isEnded, isTrue);
     });
 
@@ -249,7 +285,7 @@ void main() {
 
       await tester.runAsync(() async {
         tick = tick.add(const Duration(hours: 2));
-        crews.tick();
+        await tickAlive(id);
         await settle();
       });
       await tester.pumpAndSettle();
@@ -337,6 +373,174 @@ void main() {
       await tester.pumpAndSettle();
       expect(runOf(id).isEnded, isTrue);
       expect(find.textContaining('팀 기록이 끝났어요'), findsOneWidget);
+    });
+  });
+
+  group('앱을 껐다 켜면', () {
+    test('달리던 모집에서 그때까지의 기록으로 빠지고, 바로 새 모집을 열 수 있어요', () async {
+      final id = await readyRun();
+      await as(minji, () => storeFor(minji).startRun(runOf(id)));
+      await as(
+        haeun,
+        () => crews.setRunLive(
+          crewId,
+          id,
+          const LiveRun(uid: 'u2', distanceKm: 2.3, movingSeconds: 800),
+        ),
+      );
+
+      // 박하은이 앱을 완전히 껐다가 다시 켭니다(새 저장소가 처음 시작).
+      final again = storeFor(haeun);
+      crews.actor = haeun.uid;
+      again.start();
+      await settle();
+      await settle();
+
+      final mine = runOf(id).results[haeun.uid]!;
+      expect(mine.distanceKm, 2.3);
+      expect(mine.movingSeconds, 800);
+      expect(runOf(id).isStarted, isTrue);
+      expect(runOf(id).stillRunning, [minji.uid, seojun.uid]);
+      expect(crews.runnerLocks[haeun.uid], isNull);
+      final next = await as(haeun, () => again.openRun(crewId, '다시 한 바퀴'));
+      expect(runOf(next).host, haeun.uid);
+    });
+
+    test('남은 사람이 모두 빠지거나 끝내면 팀 기록도 끝나요', () async {
+      final id = await readyRun();
+      await as(minji, () => storeFor(minji).startRun(runOf(id)));
+      for (final p in [minji, haeun, seojun]) {
+        crews.actor = p.uid;
+        storeFor(p).start();
+        await settle();
+        await settle();
+      }
+      expect(runOf(id).isEnded, isTrue);
+      expect(crews.runnerLocks, isEmpty);
+    });
+
+    test('앱을 켜 둔 채 달리는 중이면 빠지지 않아요', () async {
+      final id = await readyRun();
+      // 앱을 켤 때 한 번 확인한 저장소는 러닝 중에 다시 시작해도 빠지지 않아요.
+      final s = storeFor(haeun);
+      crews.actor = haeun.uid;
+      s.start();
+      await settle();
+      await as(minji, () => storeFor(minji).startRun(runOf(id)));
+      crews.actor = haeun.uid;
+      s.start();
+      await s.quitAbandonedRun();
+      expect(runOf(id).results, isEmpty);
+      expect(crews.runnerLocks[haeun.uid], isNotNull);
+    });
+  });
+
+  group('팀장이 나가면', () {
+    test('앱을 꺼서 빠지면 팀 끝내기가 두 번째로 들어온 사람에게 넘어가요', () async {
+      final id = await readyRun();
+      await as(minji, () => storeFor(minji).startRun(runOf(id)));
+      crews.actor = minji.uid;
+      storeFor(minji).start();
+      await settle();
+      await settle();
+      expect(runOf(id).teamLead, haeun.uid);
+      expect(
+        () => as(seojun, () => storeFor(seojun).endTeam(crewId, id)),
+        throwsA(isA<FriendException>()),
+      );
+      await as(haeun, () => storeFor(haeun).endTeam(crewId, id));
+      expect(runOf(id).isEnded, isTrue);
+    });
+
+    test('팀장 소식이 10분 넘게 없으면 넘기고, 넘겨받을 사람이 없으면 팀을 끝내요', () async {
+      final id = await readyRun();
+      await as(minji, () => storeFor(minji).startRun(runOf(id)));
+      // 팀장(김민지)은 아무 소식이 없고, 박하은·이서준은 방금 보냈어요.
+      tick = tick.add(const Duration(minutes: 11));
+      for (final p in [haeun, seojun]) {
+        await as(
+          p,
+          () =>
+              crews.setRunLive(crewId, id, LiveRun(uid: p.uid, distanceKm: 1)),
+        );
+      }
+      crews.tick();
+      expect(runOf(id).teamLead, haeun.uid);
+      expect(runOf(id).isStarted, isTrue);
+
+      // 박하은·이서준이 모두 끝내면 아무도 달리지 않아 팀이 끝나요.
+      for (final p in [haeun, seojun]) {
+        await as(
+          p,
+          () => storeFor(p).finishRun(
+            crewId,
+            id,
+            recordId: 'r-${p.uid}',
+            distanceKm: 3,
+            movingSeconds: 1000,
+            kcal: 200,
+          ),
+        );
+      }
+      // 팀장 기록이 없어 아직 안 끝났다가, 서버 확인에서 넘겨받을 사람이 없어 끝나요.
+      expect(runOf(id).isStarted, isTrue);
+      crews.tick();
+      expect(runOf(id).isEnded, isTrue);
+    });
+
+    testWidgets('넘겨받은 사람에게 러닝 중 안내를 띄우고, 결과 화면에 팀 끝내기가 보여요', (tester) async {
+      late String id;
+      await tester.runAsync(() async {
+        id = await readyRun();
+        await as(minji, () => storeFor(minji).startRun(runOf(id)));
+      });
+      final link = CrewRunLink(crewId: crewId, runId: id, crewName: '여의도 퇴근런');
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CrewVoteListener(
+            link: link,
+            store: storeFor(haeun),
+            child: const Scaffold(body: Text('러닝 중')),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('팀 끝내기를 맡았어요'), findsNothing);
+
+      await tester.runAsync(() async {
+        crews.actor = minji.uid;
+        await storeFor(minji).quitAbandonedRun();
+        await settle();
+      });
+      await tester.pumpAndSettle();
+      expect(find.text('팀 끝내기를 맡았어요'), findsOneWidget);
+      await tester.tap(find.text('확인'));
+      await tester.pumpAndSettle();
+
+      await tester.runAsync(() async {
+        await as(
+          haeun,
+          () => storeFor(haeun).finishRun(
+            crewId,
+            id,
+            recordId: 'r2',
+            distanceKm: 4,
+            movingSeconds: 1300,
+            kcal: 250,
+          ),
+        );
+      });
+      crews.actor = haeun.uid;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: CrewTeamBanner(link: link, store: storeFor(haeun)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('팀장이 나가서 팀 끝내기를 맡았어요'), findsOneWidget);
+      expect(find.text('팀 끝내기'), findsOneWidget);
     });
   });
 }

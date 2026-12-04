@@ -9,4 +9,14 @@ DEVELOPMENT_TEAM =
 GOOGLE_IOS_CLIENT_ID = 1007882678480-b40jn2drume0o7k02f5don2lt8avcan3.apps.googleusercontent.com
 GOOGLE_REVERSED_CLIENT_ID = com.googleusercontent.apps.1007882678480-b40jn2drume0o7k02f5don2lt8avcan3
 
+// 홈 화면에 보이는 앱 이름(Info.plist의 CFBundleDisplayName).
+RUNNERY_DISPLAY_NAME = Runnery
+
+// 카카오 로그인 후 앱으로 돌아오는 주소(kakao + 네이티브 앱 키, 공개 값). Info.plist가 씁니다.
+RUNNERY_KAKAO_SCHEME = kakao9afd11768de18e3fa3981b8c2ce220b2
+
 #include? "Signing.local.xcconfig"
+
+// 실험용 앱(연습 서버 연결)을 빌드하는 동안에만 tool/build_dev_ios.sh가 잠깐 만드는 파일.
+// 앱 아이디·이름을 바꿔 진짜 앱과 따로 설치돼요. 평소에는 없어서 아무 영향이 없어요(GitHub 제외).
+#include? "Signing.dev.xcconfig"

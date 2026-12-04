@@ -2,11 +2,14 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_database/firebase_database.dart';
 
 import 'crew_models.dart';
+import 'dev_functions.dart';
 import 'friend_backend.dart' show FriendException;
 import 'friend_models.dart' show LiveRun, PublicProfile, TogetherResult;
-import 'live_route.dart';
+import 'rtdb_live.dart';
 
 /// 크루 서버와 주고받는 부분. 앱은 Firestore 구현을 쓰고, 테스트는 가짜로 바꿔 씁니다.
 ///
@@ -91,8 +94,12 @@ abstract class CrewBackend {
   /// 모집 하나를 계속 지켜봅니다. 없으면 null.
   Stream<CrewRun?> watchRun(String crewId, String runId);
 
+  /// 내가 지금 들어가 있는 모집(크루 번호, 모집 번호). 서버 `crewRunners/{uid}`이고, 없으면 null.
+  Future<({String crewId, String runId})?> myRunLock(String uid);
+
   /// 모집 일을 서버 함수에 맡깁니다: create(title) · join · color(color) · ready(ready) · leave · start ·
-  /// finish(result: 내 기록) · end(팀장의 팀 끝내기) · vote(voteEnd: 종료 투표에 종료/끝내지 않기).
+  /// finish(result: 내 기록) · end(팀장의 팀 끝내기) · vote(voteEnd: 종료 투표에 종료/끝내지 않기) ·
+  /// quit(앱을 꺼서 러닝 화면이 사라졌을 때 그때까지의 기록으로 끝내고 모집에서 빠지기).
   /// 모집 번호를 돌려줍니다. 규칙에 맞지 않으면 그 이유를 담은 [FriendException]을 던집니다.
   Future<String> runAction(
     String crewId,
@@ -141,6 +148,16 @@ class FirebaseCrewBackend implements CrewBackend {
   static const _timeout = Duration(seconds: 15);
 
   FirebaseFirestore get _db => FirebaseFirestore.instance;
+
+  /// 크루 함께 달리기 실시간 위치를 두는 RTDB(싱가포르, 계획서 docs/realtime-location-plan.md).
+  /// RTDB에는 서울 지역이 없습니다. 연습 서버를 쓸 때는 main.dart가 이 데이터베이스를 연습 서버로 돌립니다.
+  static const liveDatabaseUrl =
+      'https://runnery-f0faf-default-rtdb.asia-southeast1.firebasedatabase.app';
+
+  static FirebaseDatabase get liveDatabase => FirebaseDatabase.instanceFor(
+    app: Firebase.app(),
+    databaseURL: liveDatabaseUrl,
+  );
 
   CollectionReference<Map<String, dynamic>> get _crews =>
       _db.collection('crews');
@@ -516,6 +533,10 @@ class FirebaseCrewBackend implements CrewBackend {
 
   Future<Map<String, dynamic>> _code(Map<String, Object> data) async {
     try {
+      // 실험용 앱에서만(진짜 앱은 항상 false): 직접 http로 부릅니다(dev_functions.dart).
+      if (DevFunctions.enabled) {
+        return await DevFunctions.call('crewCode', data).timeout(_timeout);
+      }
       final response =
           await FirebaseFunctions.instanceFor(region: 'asia-northeast3')
               .httpsCallable('crewCode')
@@ -534,10 +555,12 @@ class FirebaseCrewBackend implements CrewBackend {
     if (d == null || host is! String || title is! String) return null;
     final colors = d['colors'], ready = d['ready'];
     final results = d['results'], team = d['team'], vote = d['vote'];
+    final lead = d['lead'];
     return CrewRun(
       id: id,
       crewId: crewId,
       host: host,
+      lead: lead is String && lead.isNotEmpty ? lead : null,
       title: title,
       members: [for (final m in d['members'] as List? ?? const []) '$m'],
       colors: {
@@ -589,15 +612,50 @@ class FirebaseCrewBackend implements CrewBackend {
     );
   }
 
-  CollectionReference<Map<String, dynamic>> _runLive(
-    String crewId,
-    String runId,
-  ) => _crews.doc(crewId).collection('runs').doc(runId).collection('live');
-
+  /// 함께 달리는 사람들의 실시간 상태(RTDB `crewLive/{모집}`). 상태(state)와 길(route)을 따로 지켜보고,
+  /// 어느 쪽이 바뀌어도 모두의 상태를 다시 알립니다. RTDB는 바뀐 부분만 보내므로 받는 양은 작습니다.
   @override
-  Stream<List<LiveRun>> watchRunLive(String crewId, String runId) =>
-      LiveRoute.watch(_runLive(crewId, runId));
+  Stream<List<LiveRun>> watchRunLive(String crewId, String runId) {
+    final ref = liveDatabase.ref(RtdbLive.runPath(runId));
+    final cache = RtdbRouteCache();
+    Object? state, route;
+    var gotState = false;
+    final subs = <StreamSubscription<DatabaseEvent>>[];
+    late final StreamController<List<LiveRun>> out;
+    void emit() {
+      if (gotState && !out.isClosed) {
+        out.add(RtdbLive.runsFrom(state, route, cache: cache));
+      }
+    }
 
+    out = StreamController<List<LiveRun>>(
+      onListen: () {
+        subs
+          ..add(
+            ref.child('state').onValue.listen((e) {
+              state = e.snapshot.value;
+              gotState = true;
+              emit();
+            }, onError: out.addError),
+          )
+          ..add(
+            ref.child('route').onValue.listen((e) {
+              route = e.snapshot.value;
+              emit();
+            }, onError: out.addError),
+          );
+      },
+      onCancel: () async {
+        for (final s in subs) {
+          await s.cancel();
+        }
+        subs.clear();
+      },
+    );
+    return out.stream;
+  }
+
+  /// 내 상태와 새 점만 한 번에 올립니다. 실패하면 다음에 같은 점부터 다시 올립니다([sentPoints]).
   @override
   Future<void> setRunLive(
     String crewId,
@@ -605,14 +663,24 @@ class FirebaseCrewBackend implements CrewBackend {
     LiveRun run, {
     int sentPoints = 0,
   }) => _run(
-    () =>
-        LiveRoute.write(_runLive(crewId, runId).doc(run.uid), run, sentPoints),
+    () => liveDatabase
+        .ref(RtdbLive.runPath(runId))
+        .update(
+          RtdbLive.updates(
+            run,
+            sentPoints: sentPoints,
+            at: ServerValue.timestamp,
+          ),
+        ),
     '함께 달리는 정보를 올리지 못했어요',
   );
 
   @override
   Future<void> deleteRunLive(String crewId, String runId, String uid) => _run(
-    () => LiveRoute.delete(_runLive(crewId, runId).doc(uid)),
+    () => liveDatabase.ref(RtdbLive.runPath(runId)).update({
+      'state/$uid': null,
+      'route/$uid': null,
+    }),
     '함께 달린 위치 정보를 지우지 못했어요',
   );
 
@@ -707,6 +775,15 @@ class FirebaseCrewBackend implements CrewBackend {
       .map((doc) => _toRun(crewId, doc.id, doc.data()));
 
   @override
+  Future<({String crewId, String runId})?> myRunLock(String uid) =>
+      _run(() async {
+        final d = (await _db.collection('crewRunners').doc(uid).get()).data();
+        final crewId = d?['crewId'], runId = d?['runId'];
+        if (crewId is! String || runId is! String) return null;
+        return (crewId: crewId, runId: runId);
+      }, '함께 달리기를 확인하지 못했어요');
+
+  @override
   Future<String> runAction(
     String crewId,
     String action, {
@@ -718,25 +795,34 @@ class FirebaseCrewBackend implements CrewBackend {
     bool? voteEnd,
   }) async {
     try {
+      final data = <String, Object?>{
+        'crewId': crewId,
+        'action': action,
+        'runId': ?runId,
+        'title': ?title,
+        'color': ?color,
+        'ready': ?ready,
+        'end': ?voteEnd,
+        if (result != null)
+          'result': {
+            'recordId': result.recordId,
+            'distanceKm': result.distanceKm,
+            'movingSeconds': result.movingSeconds,
+            'kcal': result.kcal,
+          },
+      };
+      // 실험용 앱에서만(진짜 앱은 항상 false): 직접 http로 부릅니다(dev_functions.dart).
+      if (DevFunctions.enabled) {
+        final answer = await DevFunctions.call(
+          'crewRun',
+          data,
+        ).timeout(_timeout);
+        return '${answer['runId'] ?? runId ?? ''}';
+      }
       final response =
           await FirebaseFunctions.instanceFor(region: 'asia-northeast3')
               .httpsCallable('crewRun')
-              .call<Map<String, dynamic>>({
-                'crewId': crewId,
-                'action': action,
-                'runId': ?runId,
-                'title': ?title,
-                'color': ?color,
-                'ready': ?ready,
-                'end': ?voteEnd,
-                if (result != null)
-                  'result': {
-                    'recordId': result.recordId,
-                    'distanceKm': result.distanceKm,
-                    'movingSeconds': result.movingSeconds,
-                    'kcal': result.kcal,
-                  },
-              })
+              .call<Map<String, dynamic>>(data)
               .timeout(_timeout);
       return '${response.data['runId'] ?? runId ?? ''}';
     } on FirebaseFunctionsException catch (e) {

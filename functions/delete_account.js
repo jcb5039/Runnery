@@ -1,5 +1,6 @@
 // 회원 탈퇴: 본인 확인과 서버 데이터 지우기.
 // 본인 확인은 진짜 서버를 부르지 않고 시험할 수 있게 필요한 함수(카카오 확인)를 받아서 씁니다.
+const { ROOT: LIVE_ROOT, accountPaths } = require('./crew_live');
 
 /** 이메일·구글 계정은 로그인(본인 확인)한 지 이 시간 안이어야 탈퇴할 수 있습니다. */
 const RECENT_LOGIN_MS = 5 * 60 * 1000;
@@ -36,8 +37,9 @@ async function deleteRefs(db, refs) {
  * 한 계정의 서버 데이터를 모두 지웁니다. 중간에 실패해도 다시 부르면 남은 것부터 이어 지웁니다.
  * 다른 사람 문서에 걸친 것(친구 목록, 응원, 친구 요청, 함께 달리기, 크루, 크루 초대)을 먼저 정리하고,
  * 내 문서(`users/{uid}` 아래 전부, 공개 프로필, 아이디)를 지웁니다. 로그인 계정은 부르는 쪽이 마지막에 지웁니다.
+ * [rtdb]는 크루 함께 달리기 실시간 상태를 둔 Realtime Database(crew_live.js)입니다.
  */
-async function deleteUserData(db, uid, FieldValue) {
+async function deleteUserData(db, uid, FieldValue, rtdb) {
   const userRef = db.collection('users').doc(uid);
 
   // 1. 친구들 목록에서 나를 빼고, 친구 글에 남긴 내 응원을 지웁니다.
@@ -83,9 +85,10 @@ async function deleteUserData(db, uid, FieldValue) {
       await db.recursiveDelete(crew.ref);
       continue;
     }
-    // 함께 달린 모집에 남은 내 위치·지나간 길(실시간 상태, 팀 기록의 길)도 지웁니다. 팀 기록의 거리·시간은 남깁니다.
+    // 함께 달린 모집에 남은 내 위치·지나간 길(RTDB 실시간 상태, 팀 기록의 길)도 지웁니다. 팀 기록의 거리·시간은 남깁니다.
     const runs = await crew.ref.collection('runs').select().get();
-    for (const r of runs.docs) await db.recursiveDelete(r.ref.collection('live').doc(uid));
+    const paths = accountPaths(uid, runs.docs.map((r) => r.id));
+    if (Object.keys(paths).length) await rtdb.ref().update(paths);
     await deleteRefs(
       db,
       runs.docs.map((r) => r.ref.collection('routes').doc(uid)),
@@ -105,8 +108,9 @@ async function deleteUserData(db, uid, FieldValue) {
     const run = await runRef.get();
     if (run.exists && run.get('status') === 'open') {
       if (run.get('host') === uid) {
-        // 모집을 닫으면 모집 문서와 채팅방의 그 카드를 지웁니다(대기실의 다른 사람에게는 '모집이 닫혔어요').
+        // 모집을 닫으면 모집 문서와 채팅방의 그 카드, RTDB의 그 모집을 지웁니다(대기실의 다른 사람에게는 '모집이 닫혔어요').
         await runRef.delete();
+        await rtdb.ref(`${LIVE_ROOT}/${runRef.id}`).remove();
         const cards = await db
           .collection('crews')
           .doc(lock.get('crewId'))

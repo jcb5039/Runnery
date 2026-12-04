@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:runnery_new/account/account_store.dart';
@@ -152,9 +153,80 @@ void main() {
     expect(find.text('EMAIL'), findsNothing);
   });
 
-  testWidgets('로그인 첫 화면: 소셜 버튼 3개(네이버 없음), 카카오는 처음이면 가입 단계로, Apple은 준비 중', (
-    tester,
-  ) async {
+  test('애플 처음 로그인: 가입 단계를 마치면 로그인되고, 애플이 준 이메일을 저장해요', () async {
+    final store = open();
+    expect(await store.loginWithApple(), SocialLoginResult.needsProfile);
+    expect(store.isLoggedIn, isFalse);
+    expect(store.needsVerification, isFalse);
+    expect(store.isSocial, isTrue);
+
+    await store.completeSocialProfile(profile);
+    expect(store.isLoggedIn, isTrue);
+    expect(store.loginMethod, LoginMethod.apple);
+    expect(store.current?.email, 'abc123@privaterelay.appleid.com');
+    expect(backend.verificationsSent, 0);
+
+    // 로그아웃 뒤 다시 애플로 로그인하면 가입 단계 없이 바로 들어가요.
+    await store.logout();
+    expect(await open().loginWithApple(), SocialLoginResult.loggedIn);
+  });
+
+  test('애플 로그인 창을 닫으면 아무 일도 없어요', () async {
+    backend.appleEmail = null;
+    final store = open();
+    expect(await store.loginWithApple(), SocialLoginResult.cancelled);
+    expect(store.isLoggedIn, isFalse);
+  });
+
+  testWidgets('아이폰 Apple로 시작하기: 처음이면 이메일 없이 이름부터 받아요', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final store = await tester.runAsync(() async => open());
+    await tester.pumpWidget(MaterialApp(home: SignUpChoicePage(store: store)));
+    await tester.tap(find.text('Apple로 시작하기'));
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pumpAndSettle();
+    expect(find.byType(BasicInfoPage), findsOneWidget);
+    expect(find.text('EMAIL'), findsNothing);
+    debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets(
+    '아이폰 로그인 첫 화면: Apple·카카오·Google 버튼 3개(네이버 없음), 카카오는 처음이면 가입 단계로',
+    (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final store = await tester.runAsync(() async => open());
+      await tester.pumpWidget(MaterialApp(home: LoginPageV2(store: store)));
+
+      for (final label in ['Apple로 로그인', '카카오로 로그인', 'Google로 로그인']) {
+        expect(find.text(label), findsOneWidget);
+      }
+      expect(find.textContaining('네이버'), findsNothing);
+      expect(find.text('이메일로 로그인하기'), findsOneWidget);
+      expect(find.text('회원가입'), findsOneWidget);
+      // 이메일·비밀번호 칸은 이메일 로그인 화면으로 옮겼어요.
+      expect(find.byType(TextFormField), findsNothing);
+
+      await tester.tap(find.text('카카오로 로그인'));
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pumpAndSettle();
+      expect(find.byType(BasicInfoPage), findsOneWidget);
+      debugDefaultTargetPlatformOverride = null;
+    },
+  );
+
+  testWidgets('안드로이드 로그인 첫 화면: Apple 버튼은 보이지 않아요', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -162,22 +234,9 @@ void main() {
     final store = await tester.runAsync(() async => open());
     await tester.pumpWidget(MaterialApp(home: LoginPageV2(store: store)));
 
-    for (final label in ['Apple로 로그인', '카카오로 로그인', 'Google로 로그인']) {
-      expect(find.text(label), findsOneWidget);
-    }
-    expect(find.textContaining('네이버'), findsNothing);
-    expect(find.text('이메일로 로그인하기'), findsOneWidget);
-    expect(find.text('회원가입'), findsOneWidget);
-    // 이메일·비밀번호 칸은 이메일 로그인 화면으로 옮겼어요.
-    expect(find.byType(TextFormField), findsNothing);
-
-    await tester.tap(find.text('Apple로 로그인'));
-    await tester.pump();
-    expect(find.text('Apple 로그인은 준비 중이에요'), findsOneWidget);
-
-    await tester.tap(find.text('카카오로 로그인'));
-    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
-    await tester.pumpAndSettle();
-    expect(find.byType(BasicInfoPage), findsOneWidget);
+    expect(find.text('Apple로 로그인'), findsNothing);
+    expect(find.text('카카오로 로그인'), findsOneWidget);
+    expect(find.text('Google로 로그인'), findsOneWidget);
+    debugDefaultTargetPlatformOverride = null;
   });
 }

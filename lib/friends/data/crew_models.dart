@@ -305,11 +305,18 @@ class CrewRun {
     this.results = const {},
     this.team = const {},
     this.vote,
+    this.lead,
   });
   final String id, crewId;
 
   /// 모집을 연 사람(팀장). 이 모집에서만 팀장입니다.
   final String host;
+
+  /// 팀장이 나가(앱이 꺼져) 팀 끝내기를 넘겨받은 사람. 없으면 팀장이 맡습니다. 서버가 정합니다.
+  final String? lead;
+
+  /// 지금 '팀 끝내기'를 할 수 있는 사람.
+  String get teamLead => lead ?? host;
   final String title;
 
   /// 참여한 사람(팀장 포함, 들어온 순서).

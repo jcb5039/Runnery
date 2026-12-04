@@ -1,3 +1,6 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart';
@@ -7,6 +10,7 @@ import 'app_start.dart';
 import 'design_system/app_colors.dart';
 import 'design_system/app_theme.dart';
 import 'firebase_options.dart';
+import 'friends/data/crew_backend.dart';
 import 'profile/setting/profile_setting.dart';
 import 'record/list/detail/record_detail_page.dart';
 
@@ -19,6 +23,25 @@ Future<void> main() async {
     );
   } catch (e) {
     debugPrint('Firebase 초기화 실패: $e');
+  }
+  // 개발용: --dart-define=USE_EMULATOR=true로 실행하면 진짜 서버 대신 맥 안의 연습 서버(에뮬레이터)에
+  // 연결합니다. 기본값은 꺼져 있어서 폰에 설치하는 앱은 항상 진짜 서버를 씁니다(docs/emulator.md).
+  // 진짜 폰은 맥의 와이파이 주소로 접속해야 해서 --dart-define=EMULATOR_HOST=<주소>로 받습니다
+  // (tool/build_dev_ios.sh가 넣어 줌). 시뮬레이터는 기본값 localhost로 충분합니다.
+  if (const bool.fromEnvironment('USE_EMULATOR')) {
+    const host = String.fromEnvironment(
+      'EMULATOR_HOST',
+      defaultValue: 'localhost',
+    );
+    try {
+      await FirebaseAuth.instance.useAuthEmulator(host, 9099);
+      FirebaseFirestore.instance.useFirestoreEmulator(host, 8085);
+      FirebaseFunctions.instanceFor(region: 'asia-northeast3')
+          .useFunctionsEmulator(host, 5001);
+      FirebaseCrewBackend.liveDatabase.useDatabaseEmulator(host, 9000);
+    } catch (e) {
+      debugPrint('연습 서버 연결 실패: $e');
+    }
   }
   // 카카오 로그인. 네이티브 앱 키는 앱 안에 들어가는 공개용 키입니다(비밀 키 아님).
   KakaoSdk.init(nativeAppKey: '9afd11768de18e3fa3981b8c2ce220b2');

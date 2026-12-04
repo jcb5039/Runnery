@@ -46,3 +46,9 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# 연습 서버(에뮬레이터) 저장 데이터. 실험용이라 올리지 않습니다.
+emulator-data/
+
+# 실험용 앱 빌드 중에만 잠깐 생기는 서명 설정(tool/build_dev_ios.sh)
+ios/Flutter/Signing.dev.xcconfig

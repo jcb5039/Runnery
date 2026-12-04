@@ -1,7 +1,7 @@
 // 크루 모집 규칙 테스트(진짜 서버를 부르지 않습니다). 실행: npm test
 const test = require('node:test');
 const assert = require('node:assert');
-const { RunError, decide, decideTick, votesNeeded, STARTED_LOCK_MS, VOTE_AFTER_MS, VOTE_WAIT_MS } = require('./crew_run');
+const { RunError, decide, decideTick, votesNeeded, teamLead, STARTED_LOCK_MS, VOTE_AFTER_MS, VOTE_WAIT_MS, LEAD_LOST_MS } = require('./crew_run');
 
 const now = Date.UTC(2026, 10, 28, 11);
 const crew = { members: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'x'] };
@@ -164,8 +164,10 @@ test('종료에 필요한 수는 참가자의 20%(올림), 최소 1명이에요'
 
 test('출발하고 2시간이 지나면 투표를 열어요', () => {
   const run = open({ members: ['a', 'b', 'c'], status: 'started', startedAt: now - VOTE_AFTER_MS + 1000 });
-  assert.deepStrictEqual(decideTick(run, {}, now), {});
-  const later = decideTick(run, {}, now + 2000);
+  // 모두 방금 소식을 보냈어요(앱이 켜져 있음).
+  const seen = { a: now, b: now, c: now };
+  assert.deepStrictEqual(decideTick(run, {}, now, seen), {});
+  const later = decideTick(run, {}, now + 2000, seen);
   assert.deepStrictEqual(later.run.vote, { askedAt: now + 2000, end: [], keep: [] });
 });
 
@@ -188,9 +190,10 @@ test('종료가 20%를 넘으면 바로 끝나고, 그때의 기록이 팀 기�
 test('30분 동안 끝내지 않기가 없으면 저절로 끝나고, 있으면 다시 물어요', () => {
   const asked = { askedAt: now - VOTE_WAIT_MS, end: [], keep: [] };
   const run = open({ members: ['a', 'b', 'c', 'd', 'e', 'f'], status: 'started', startedAt: now - VOTE_AFTER_MS - VOTE_WAIT_MS, vote: asked });
-  assert.strictEqual(decideTick(run, {}, now).run.status, 'ended');
+  const seen = { a: now, b: now };
+  assert.strictEqual(decideTick(run, {}, now, seen).run.status, 'ended');
   const kept = { ...run, vote: { ...asked, keep: ['b'], end: ['c'] } };
-  const again = decideTick(kept, {}, now);
+  const again = decideTick(kept, {}, now, seen);
   assert.strictEqual(again.run.status, 'started');
   assert.deepStrictEqual(again.run.vote, { askedAt: now, end: [], keep: [] });
 });
@@ -200,4 +203,103 @@ test('같은 사람이 다시 답하면 마지막 답만 세요', () => {
   const r = decide({ ...base, action: 'vote', uid: 'b', run, data: { end: false } });
   assert.deepStrictEqual(r.run.vote.end, []);
   assert.deepStrictEqual(r.run.vote.keep, ['b']);
+});
+
+test('앱을 꺼서 빠지면 그때까지의 거리로 내 기록이 끝나고, 바로 새 모집을 열 수 있어요', () => {
+  const run = open({ members: ['a', 'b', 'c'], status: 'started', startedAt: now - 1000 });
+  const live = { b: { distanceKm: 2.3, movingSeconds: 800 } };
+  const r = decide({ ...base, action: 'quit', uid: 'b', run, live });
+  assert.strictEqual(r.run.status, 'started');
+  assert.deepStrictEqual(r.run.results.b, { recordId: '', distanceKm: 2.3, movingSeconds: 800, kcal: 0, finishedAt: now, quit: true });
+  assert.deepStrictEqual(r.lockClear, ['b']);
+  // 빠진 사람은 더 이상 붙잡혀 있지 않아 새 모집을 열 수 있어요.
+  const made = decide({ ...base, action: 'create', uid: 'b', run: null, runId: null, lockRun: null, data: { title: '다시 한 바퀴' } });
+  assert.strictEqual(made.run.host, 'b');
+});
+
+test('남은 사람이 모두 끝내거나 빠지면 팀 기록도 끝나요', () => {
+  const run = open({
+    members: ['a', 'b'],
+    status: 'started',
+    startedAt: now - 1000,
+    results: { a: { distanceKm: 5, movingSeconds: 1500 } },
+  });
+  const r = decide({ ...base, action: 'quit', uid: 'b', run, live: {} });
+  assert.strictEqual(r.run.status, 'ended');
+  assert.deepStrictEqual(r.run.team.b, { distanceKm: 0, movingSeconds: 0, finished: true });
+  assert.deepStrictEqual(r.lockClear, ['a', 'b']);
+});
+
+test('출발 전이거나 이미 끝냈거나 참여하지 않았으면 빠지기는 아무것도 바꾸지 않아요', () => {
+  assert.deepStrictEqual(decide({ ...base, action: 'quit', uid: 'a', run: open() }), {});
+  const done = open({ members: ['a', 'b'], status: 'started', startedAt: now - 1000, results: { b: { distanceKm: 3 } } });
+  assert.deepStrictEqual(decide({ ...base, action: 'quit', uid: 'b', run: done }), {});
+  assert.deepStrictEqual(decide({ ...base, action: 'quit', uid: 'c', run: done }), {});
+});
+
+test('팀장이 앱을 꺼서 빠지면 팀 끝내기가 아직 달리는 사람 중 가장 먼저 들어온 사람에게 넘어가요', () => {
+  const run = open({
+    members: ['a', 'b', 'c', 'd'],
+    status: 'started',
+    startedAt: now - 1000,
+    results: { b: { distanceKm: 3 } },
+  });
+  const r = decide({ ...base, action: 'quit', uid: 'a', run, live: {} });
+  // b는 이미 끝내서 c가 넘겨받아요.
+  assert.strictEqual(r.run.lead, 'c');
+  assert.strictEqual(teamLead(r.run), 'c');
+  assert.throws(() => decide({ ...base, action: 'end', uid: 'd', run: r.run }), /팀장만/);
+  assert.strictEqual(decide({ ...base, action: 'end', uid: 'c', run: r.run, live: {} }).run.status, 'ended');
+  // 넘겨받은 c도 빠지면 다음 사람(d)에게 넘어가요.
+  const r2 = decide({ ...base, action: 'quit', uid: 'c', run: r.run, live: {} });
+  assert.strictEqual(r2.run.lead, 'd');
+});
+
+test('팀장이 아닌 사람이 빠지면 팀 끝내기는 그대로 팀장이 맡아요', () => {
+  const run = open({ members: ['a', 'b', 'c'], status: 'started', startedAt: now - 1000 });
+  const r = decide({ ...base, action: 'quit', uid: 'b', run, live: {} });
+  assert.strictEqual(r.run.lead, undefined);
+  assert.strictEqual(teamLead(r.run), 'a');
+});
+
+test('팀장 소식이 10분 넘게 없으면 서버가 다음 사람에게 넘기고, 넘겨받을 사람이 없으면 팀을 끝내요', () => {
+  const run = open({ members: ['a', 'b', 'c'], status: 'started', startedAt: now - LEAD_LOST_MS - 60000 });
+  // 팀장 a는 10분 넘게 소식이 없고, b·c는 방금 보냈어요.
+  const handed = decideTick(run, {}, now, { a: now - LEAD_LOST_MS, b: now, c: now });
+  assert.strictEqual(handed.run.lead, 'b');
+  assert.strictEqual(handed.run.status, 'started');
+  // 10분이 안 됐으면 그대로예요.
+  assert.deepStrictEqual(decideTick(run, {}, now, { a: now - LEAD_LOST_MS + 1000, b: now, c: now }), {});
+  // 나머지가 모두 끝냈으면 넘겨받을 사람이 없어 팀을 끝내요(팀장은 그때까지의 기록으로).
+  const done = { ...run, results: { b: { distanceKm: 4, movingSeconds: 1500 }, c: { distanceKm: 5, movingSeconds: 1600 } } };
+  const r = decideTick(done, { a: { distanceKm: 2, movingSeconds: 700 } }, now, { a: now - LEAD_LOST_MS });
+  assert.strictEqual(r.run.status, 'ended');
+  assert.deepStrictEqual(r.run.team.a, { distanceKm: 2, movingSeconds: 700, finished: false });
+  assert.strictEqual(r.activeClear, true);
+  // 아직 달리는 사람도 모두 소식이 없으면 팀을 끝내요.
+  assert.strictEqual(decideTick(run, {}, now, {}).run.status, 'ended');
+});
+
+test('팀장이 정상적으로 끝냈으면 소식이 없어도 팀 끝내기는 팀장에게 남아요', () => {
+  const run = open({
+    members: ['a', 'b'],
+    status: 'started',
+    startedAt: now - LEAD_LOST_MS - 60000,
+    results: { a: { distanceKm: 5 } },
+  });
+  assert.deepStrictEqual(decideTick(run, {}, now, { b: now }), {});
+});
+
+test('맡은 사람이 끝냈어도 아직 안 끝낸 사람이 모두 소식이 없으면 팀을 끝내요', () => {
+  const run = open({
+    members: ['a', 'b', 'c'],
+    status: 'started',
+    startedAt: now - LEAD_LOST_MS - 60000,
+    lead: 'b',
+    results: { b: { distanceKm: 4 }, c: { distanceKm: 5 } },
+  });
+  // 팀장 a는 빠지지도 끝내지도 않았고 소식이 없어요.
+  assert.strictEqual(decideTick(run, {}, now, { a: now - LEAD_LOST_MS }).run.status, 'ended');
+  // a가 아직 소식을 보내고 있으면 그대로예요.
+  assert.deepStrictEqual(decideTick(run, {}, now, { a: now }), {});
 });

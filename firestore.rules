@@ -529,32 +529,8 @@ service cloud.firestore {
         allow get, list: if isCrewMember(crewId) && verified();
         allow write: if false;
 
-        // 함께 달리는 동안의 실시간 상태(거리·시간·위치·지나간 길). 같은 모집에 참여한 사람만 읽고,
-        // 출발한 모집의 참여자 본인만 자기 것을 씁니다. 다른 모집 사람에게는 보이지 않습니다.
-        match /live/{uid} {
-          allow get, list: if signedIn()
-            && verified()
-            && request.auth.uid in get(/databases/$(database)/documents/crews/$(crewId)/runs/$(runId)).data.members;
-          allow create, update: if isOwner(uid)
-            && verified()
-            && request.auth.uid in get(/databases/$(database)/documents/crews/$(crewId)/runs/$(runId)).data.members
-            && get(/databases/$(database)/documents/crews/$(crewId)/runs/$(runId)).data.status in ['started', 'ended']
-            && validLiveRun(request.resource.data);
-          allow delete: if isOwner(uid);
-
-          // 지나간 길 조각. 읽기는 실시간 상태와 같고, 쓰고 지우는 건 본인만 합니다.
-          match /route/{chunk} {
-            allow get, list: if signedIn()
-              && verified()
-              && request.auth.uid in get(/databases/$(database)/documents/crews/$(crewId)/runs/$(runId)).data.members;
-            allow create, update: if isOwner(uid)
-              && verified()
-              && request.auth.uid in get(/databases/$(database)/documents/crews/$(crewId)/runs/$(runId)).data.members
-              && get(/databases/$(database)/documents/crews/$(crewId)/runs/$(runId)).data.status in ['started', 'ended']
-              && validLiveChunk(request.resource.data);
-            allow delete: if isOwner(uid);
-          }
-        }
+        // 함께 달리는 동안의 실시간 상태(위치·지나간 길)는 Firestore가 아니라 Realtime Database
+        // crewLive/{모집}에 둡니다(2026-12-03, 규칙은 database.rules.json). 예전 live 문서 규칙은 뺐습니다.
 
         // 팀 기록에 남긴 각자의 지나간 길(출발·도착 200m는 잘라 냄). 팀이 끝나면 서버 함수만 씁니다.
         // 크루 멤버 누구나 '기록 보기'에서 봅니다.

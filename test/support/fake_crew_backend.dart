@@ -400,10 +400,12 @@ class FakeCrewBackend implements CrewBackend {
     Map<String, CrewTeamEntry>? team,
     CrewRunVote? vote,
     bool clearVote = false,
+    String? lead,
   }) => CrewRun(
     id: r.id,
     crewId: r.crewId,
     host: r.host,
+    lead: lead ?? r.lead,
     title: r.title,
     members: members ?? r.members,
     colors: colors ?? r.colors,
@@ -456,8 +458,32 @@ class FakeCrewBackend implements CrewBackend {
   /// 서버가 5분마다 하는 일(functions/crew_run.js의 decideTick)을 흉내 냅니다.
   void tick() {
     final now = clock();
-    for (final MapEntry(:key, value: run) in [...runs.entries]) {
-      if (!run.isStarted) continue;
+    for (final MapEntry(:key, value: found) in [...runs.entries]) {
+      if (!found.isStarted) continue;
+      CrewRun run = found;
+      // 팀 끝내기를 맡은 사람이 아직 달리는데 10분 넘게 소식이 없으면 다음 사람에게 넘기고,
+      // 넘겨받을 사람이 없으면 팀을 끝냅니다.
+      bool lost(String m) =>
+          now.difference(
+            liveByRun[key]?[m]?.updatedAt ?? run.startedAt ?? now,
+          ) >=
+          const Duration(minutes: 10);
+      // 아직 끝내지 않은 사람이 모두 10분 넘게 소식이 없으면 팀을 끝냅니다.
+      if (run.stillRunning.isNotEmpty && run.stillRunning.every(lost)) {
+        _end(key, run);
+        continue;
+      }
+      if (!run.results.containsKey(run.teamLead) && lost(run.teamLead)) {
+        final String? next = [
+          for (final m in run.stillRunning)
+            if (m != run.teamLead && !lost(m)) m,
+        ].firstOrNull;
+        if (next == null) {
+          _end(key, run);
+          continue;
+        }
+        runs[key] = run = _copyRun(run, lead: next);
+      }
       final vote = run.vote;
       if (vote == null) {
         if (now.difference(run.startedAt!) >= const Duration(hours: 2)) {
@@ -495,6 +521,14 @@ class FakeCrewBackend implements CrewBackend {
   /// 서버 함수 crewRun(functions/crew_run.js)과 같은 규칙입니다.
   /// 이 가짜는 요청한 사람을 [actor]로 알아야 해서, 테스트에서 부르기 전에 정해 둡니다.
   String actor = '';
+
+  @override
+  Future<({String crewId, String runId})?> myRunLock(String uid) async {
+    final key = runnerLocks[uid];
+    if (key == null) return null;
+    final [crewId, runId] = key.split('/');
+    return (crewId: crewId, runId: runId);
+  }
 
   @override
   Future<String> runAction(
@@ -630,8 +664,37 @@ class FakeCrewBackend implements CrewBackend {
           runs[key] = next;
           if (runnerLocks[uid] == key) runnerLocks.remove(uid);
         }
+      case 'quit':
+        if (!inRun || !run.isStarted || run.results.containsKey(uid)) {
+          return run.id;
+        }
+        final live = liveByRun[key]?[uid];
+        final next = _copyRun(
+          run,
+          results: {
+            ...run.results,
+            uid: TogetherResult(
+              recordId: '',
+              distanceKm: live?.distanceKm ?? 0,
+              movingSeconds: live?.movingSeconds ?? 0,
+              kcal: 0,
+              finishedAt: clock(),
+            ),
+          },
+        );
+        if (next.stillRunning.isEmpty) {
+          _end(key, next);
+        } else {
+          // 팀 끝내기를 맡은 사람이 빠지면 아직 달리는 사람 중 가장 먼저 들어온 사람에게 넘깁니다.
+          runs[key] = run.teamLead == uid
+              ? _copyRun(next, lead: next.stillRunning.first)
+              : next;
+          if (runnerLocks[uid] == key) runnerLocks.remove(uid);
+        }
       case 'end':
-        if (uid != run.host) throw const FriendException('팀장만 팀을 끝낼 수 있어요');
+        if (uid != run.teamLead) {
+          throw const FriendException('팀장만 팀을 끝낼 수 있어요');
+        }
         if (run.isEnded) return run.id;
         _end(key, run);
       case 'vote':

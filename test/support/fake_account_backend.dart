@@ -33,7 +33,10 @@ class FakeAccountBackend implements AccountBackend {
     uid: u.uid,
     email: u.email,
     emailVerified: u.verified,
-    social: u.uid.startsWith('kakao:') || _google.contains(u.uid),
+    social:
+        u.uid.startsWith('kakao:') ||
+        _google.contains(u.uid) ||
+        _apple.contains(u.uid),
   );
 
   /// 인증 메일의 링크를 누른 것처럼 처리합니다.
@@ -83,6 +86,23 @@ class FakeAccountBackend implements AccountBackend {
 
   /// 구글로 가입한 계정(uid). 비밀번호가 없는 소셜 계정으로 봅니다.
   final Set<String> _google = {};
+
+  /// 애플 로그인 결과로 쓸 이메일(이메일 가리기를 고르면 애플이 만든 주소). null이면 창을 닫은 것으로 봅니다.
+  String? appleEmail = 'abc123@privaterelay.appleid.com';
+
+  @override
+  Future<BackendUser?> signInWithApple() async {
+    final email = appleEmail;
+    if (email == null) return null;
+    final key = 'apple:$email';
+    final user = _users[key] ??= _FakeUser('uid-${++_seq}', email, '', true);
+    _apple.add(user.uid);
+    _current = user;
+    return _view(user);
+  }
+
+  /// 애플로 가입한 계정(uid).
+  final Set<String> _apple = {};
 
   /// 카카오 로그인 결과로 쓸 카카오 회원번호. null이면 사용자가 로그인 창을 닫은 것으로 봅니다.
   String? kakaoId = '1001';
@@ -181,6 +201,7 @@ class FakeAccountBackend implements AccountBackend {
     if (user == null) return null;
     if (user.uid.startsWith('kakao:')) return LoginMethod.kakao;
     if (_google.contains(user.uid)) return LoginMethod.google;
+    if (_apple.contains(user.uid)) return LoginMethod.apple;
     return LoginMethod.email;
   }
 
@@ -221,6 +242,7 @@ class FakeAccountBackend implements AccountBackend {
     }
     deletedAccounts.add(user.uid);
     _google.remove(user.uid);
+    _apple.remove(user.uid);
     await deleteUser();
     return true;
   }

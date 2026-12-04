@@ -237,4 +237,54 @@ void main() {
     expect(find.byType(TextFormField), findsNothing);
     expect(find.textContaining('카카오 로그인 화면이 한 번 더 열려요'), findsOneWidget);
   });
+
+  testWidgets('delete page: Apple account explains the extra Apple login', (
+    tester,
+  ) async {
+    final dir = Directory.systemTemp.createTempSync('runnery_delete_test_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    late final AccountStore account;
+    await tester.runAsync(() async {
+      account = AccountStore(
+        directory: () async => dir,
+        records: RunningRecordStore(directory: () async => dir),
+        backend: FakeAccountBackend(),
+      );
+      await account.loginWithApple();
+      await account.completeSocialProfile(_minji);
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        home: DeleteAccountPage(store: account),
+      ),
+    );
+    expect(find.byType(TextFormField), findsNothing);
+    expect(find.textContaining('Apple 로그인 화면이 한 번 더 열려요'), findsOneWidget);
+  });
+
+  test(
+    'Apple account: re-login deletes the account, closing the window keeps it',
+    () async {
+      final dir = Directory.systemTemp.createTempSync('runnery_delete_test_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final server = FakeAccountBackend();
+      final account = AccountStore(
+        directory: () async => dir,
+        records: RunningRecordStore(directory: () async => dir),
+        backend: server,
+      );
+      await account.loginWithApple();
+      await account.completeSocialProfile(_minji);
+
+      server.cancelReauth = true;
+      expect(await account.deleteAccount(), isFalse);
+      expect(account.isLoggedIn, isTrue);
+
+      server.cancelReauth = false;
+      expect(await account.deleteAccount(), isTrue);
+      expect(server.deletedAccounts, hasLength(1));
+      expect(account.isLoggedIn, isFalse);
+    },
+  );
 }
