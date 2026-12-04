@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 import '../../design_system/app_colors.dart';
@@ -8,17 +10,32 @@ import 'friend_icons.dart';
 
 export 'friend_icons.dart';
 
-/// 이름 첫 글자를 담은 동그라미.
+/// 얼굴 동그라미 바탕에 까는 작은 프로필 사진([PublicProfile.photo]). 사진이 없으면 null이라 첫 글자를 그대로 보여 줍니다.
+/// [FriendAvatar]를 못 쓰는 곳(고른 색 테두리처럼 모양이 다른 동그라미)도 이것으로 사진을 깝니다.
+DecorationImage? avatarPhoto(Uint8List? photo) => photo == null
+    ? null
+    : DecorationImage(
+        image: MemoryImage(photo),
+        fit: BoxFit.cover,
+        // 깨진 사진이 와도 오류 없이 빈 동그라미로 둡니다.
+        onError: (_, _) {},
+      );
+
+/// 프로필 사진(없으면 이름 첫 글자)을 담은 동그라미.
 class FriendAvatar extends StatelessWidget {
   const FriendAvatar({
     super.key,
     required this.initial,
+    this.photo,
     this.size = 40,
     this.borderColor,
     this.textColor,
   });
 
   final String initial;
+
+  /// 작은 프로필 사진([PublicProfile.photo]). 없으면 [initial]을 보여 줍니다.
+  final Uint8List? photo;
   final double size;
 
   /// 테두리 색. 없으면 기본 회색이고, 나를 표시할 때 주황을 씁니다.
@@ -37,15 +54,18 @@ class FriendAvatar extends StatelessWidget {
       // 시안: 바탕색 원에 회색 테두리(겹쳐 놓아도 뒤가 비치지 않게).
       color: AppColors.background,
       border: Border.all(color: borderColor ?? AppColors.borderControl),
+      image: avatarPhoto(photo),
     ),
-    child: Text(
-      initial,
-      style: TextStyle(
-        fontSize: size * 0.375,
-        fontWeight: FontWeight.w700,
-        color: textColor,
-      ),
-    ),
+    child: photo != null
+        ? null
+        : Text(
+            initial,
+            style: TextStyle(
+              fontSize: size * 0.375,
+              fontWeight: FontWeight.w700,
+              color: textColor,
+            ),
+          ),
   );
 }
 
@@ -101,7 +121,7 @@ class FriendRow extends StatelessWidget {
   Widget _person() {
     final content = Row(
       children: [
-        FriendAvatar(initial: person.initial),
+        FriendAvatar(initial: person.initial, photo: person.photo),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
@@ -413,6 +433,7 @@ class FriendChoice extends StatelessWidget {
             children: [
               FriendAvatar(
                 initial: person.initial,
+                photo: person.photo,
                 size: 28,
                 borderColor: selected ? AppColors.background : null,
                 textColor: selected ? AppColors.background : null,

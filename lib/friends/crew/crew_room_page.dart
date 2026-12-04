@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
@@ -332,6 +333,12 @@ class _CrewRoomPageState extends State<CrewRoomPage> {
     ),
   );
 
+  /// 말한 사람의 작은 프로필 사진. 내 것은 이 폰의 사진을 먼저 씁니다(방금 바꾼 사진이 바로 보이게).
+  Uint8List? _photoOf(String uid, String? me) {
+    final server = _store.person(uid)?.photo;
+    return uid == me ? _store.me?.photo ?? server : server;
+  }
+
   Widget _list() {
     final blocked = {for (final p in widget.friends.blocked) p.uid};
     final me = _store.me?.uid;
@@ -355,6 +362,7 @@ class _CrewRoomPageState extends State<CrewRoomPage> {
                 mine: m.uid == me,
                 name: _store.nameOf(m.uid),
                 initial: _store.person(m.uid)?.initial ?? '·',
+                photo: _photoOf(m.uid, me),
                 at: at,
                 child: CrewRunCard(
                   crewId: widget.id,
@@ -391,6 +399,7 @@ class _CrewRoomPageState extends State<CrewRoomPage> {
                 mine: m.uid == me,
                 name: _store.nameOf(m.uid),
                 initial: _store.person(m.uid)?.initial ?? '·',
+                photo: _photoOf(m.uid, me),
                 at: at,
                 child: _BubbleText(
                   text: blocked.contains(m.uid) ? '차단한 사용자의 메시지예요' : m.text,
@@ -616,19 +625,21 @@ class _Notice extends StatelessWidget {
   );
 }
 
-/// 17-8 한 사람의 말: 다른 사람은 왼쪽에 얼굴(36)·이름과 함께, 내 것은 오른쪽에. 시각은 풍선 옆 아래에 붙습니다.
+/// 17-8 한 사람의 말: 다른 사람은 왼쪽에 얼굴(36)·이름과 함께, 내 것은 오른쪽에 얼굴(36)과 함께. 시각은 풍선 옆 아래에 붙습니다.
 /// 글자 풍선과 함께 달리기 카드가 같이 씁니다.
 class _Sender extends StatelessWidget {
   const _Sender({
     required this.mine,
     required this.name,
     required this.initial,
+    this.photo,
     required this.at,
     required this.child,
   });
 
   final bool mine;
   final String name, initial;
+  final Uint8List? photo;
   final DateTime at;
   final Widget child;
 
@@ -643,21 +654,33 @@ class _Sender extends StatelessWidget {
         color: AppColors.textTertiary,
       ),
     );
+    final avatar = FriendAvatar(initial: initial, photo: photo, size: 36);
     if (mine) {
+      // 내 말은 오른쪽에, 내 얼굴(36)은 풍선 오른쪽 위에 붙습니다(이름은 보이지 않음).
       return Row(
         mainAxisAlignment: MainAxisAlignment.end,
-        crossAxisAlignment: CrossAxisAlignment.end,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          time,
-          const SizedBox(width: 6),
-          Flexible(child: child),
+          Flexible(
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                time,
+                const SizedBox(width: 6),
+                Flexible(child: child),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          avatar,
         ],
       );
     }
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        FriendAvatar(initial: initial, size: 36),
+        avatar,
         const SizedBox(width: 8),
         Flexible(
           child: Column(

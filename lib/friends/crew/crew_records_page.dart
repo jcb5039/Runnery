@@ -130,7 +130,22 @@ class _CrewRecordsPageState extends State<CrewRecordsPage> {
     final runs = _runs;
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: friendAppBar(context, '함께 달린 기록'),
+      appBar: friendAppBar(
+        context,
+        '${widget.crew.name} 크루 기록',
+        // 크루 이름이 길면 한 줄에서 ...으로 줄입니다.
+        titleWidget: Text(
+          '${widget.crew.name} 크루 기록',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.24,
+            height: 1,
+          ),
+        ),
+      ),
       body: ListView(
         padding: EdgeInsets.fromLTRB(
           24,
@@ -423,6 +438,7 @@ class _CrewRecordsPageState extends State<CrewRecordsPage> {
                                   left: i * 18,
                                   child: FriendAvatar(
                                     initial: _store.person(m)?.initial ?? '·',
+                                    photo: _store.person(m)?.photo,
                                     size: 24,
                                   ),
                                 ),

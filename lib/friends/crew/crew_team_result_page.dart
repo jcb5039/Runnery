@@ -475,15 +475,18 @@ class _CrewTeamResultPageState extends State<CrewTeamResultPage> {
                     color: crewRunColor(run.colorOf(m)),
                     width: 2,
                   ),
+                  image: avatarPhoto(_store.person(m)?.photo),
                 ),
-                child: Text(
-                  _store.person(m)?.initial ?? '·',
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    height: 1,
-                  ),
-                ),
+                child: _store.person(m)?.photo != null
+                    ? null
+                    : Text(
+                        _store.person(m)?.initial ?? '·',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          height: 1,
+                        ),
+                      ),
               ),
             ),
         ],

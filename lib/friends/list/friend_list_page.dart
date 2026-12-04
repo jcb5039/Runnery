@@ -294,7 +294,7 @@ class _FriendListPageState extends State<FriendListPage> {
               onTap: () => _openCalendar(person),
               child: Row(
                 children: [
-                  FriendAvatar(initial: person.initial),
+                  FriendAvatar(initial: person.initial, photo: person.photo),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -402,7 +402,7 @@ class _MenuSheet extends StatelessWidget {
       const SizedBox(height: 22),
       Row(
         children: [
-          FriendAvatar(initial: person.initial),
+          FriendAvatar(initial: person.initial, photo: person.photo),
           const SizedBox(width: 12),
           Expanded(
             child: Column(

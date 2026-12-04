@@ -424,7 +424,7 @@ class _CrewInfoDrawerState extends State<CrewInfoDrawer> {
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w500,
-                                      color: AppColors.textTertiary,
+                                      color: AppColors.primaryText,
                                     ),
                                   ),
                                 ),
@@ -749,7 +749,11 @@ class _CrewInfoDrawerState extends State<CrewInfoDrawer> {
       height: 46,
       child: Row(
         children: [
-          FriendAvatar(initial: person?.initial ?? '·', size: 36),
+          FriendAvatar(
+            initial: person?.initial ?? '·',
+            photo: person?.photo,
+            size: 36,
+          ),
           const SizedBox(width: 12),
           Flexible(
             child: Text(

@@ -66,7 +66,7 @@ class FeedMenuSheet extends StatelessWidget {
       const SizedBox(height: 22),
       Row(
         children: [
-          FriendAvatar(initial: person.initial),
+          FriendAvatar(initial: person.initial, photo: person.photo),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -359,7 +359,10 @@ class _ReportPageState extends State<ReportPage> {
           children: [
             Row(
               children: [
-                FriendAvatar(initial: widget.person.initial),
+                FriendAvatar(
+                  initial: widget.person.initial,
+                  photo: widget.person.photo,
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(

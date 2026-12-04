@@ -40,7 +40,12 @@ class FriendStore extends ChangeNotifier {
     final account = AccountStore.instance;
     final uid = account.uid, current = account.current;
     if (uid == null || current == null) return null;
-    return PublicProfile(uid: uid, name: current.name, id: current.id);
+    return PublicProfile(
+      uid: uid,
+      name: current.name,
+      id: current.id,
+      photo: account.photoThumbnail,
+    );
   }
 
   String? _owner;

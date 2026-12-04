@@ -721,7 +721,7 @@ class _CrewNewInvitePageState extends State<CrewNewInvitePage> {
           ),
           child: Row(
             children: [
-              FriendAvatar(initial: f.initial),
+              FriendAvatar(initial: f.initial, photo: f.photo),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(

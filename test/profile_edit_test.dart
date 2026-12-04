@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -74,6 +75,66 @@ void main() {
     expect(reopened.photoFile, isNull);
     expect(first.existsSync(), isFalse);
   });
+
+  test(
+    'the small public photo is uploaded, removed, and re-sent on start',
+    () async {
+      // 이미지 처리 대신 원본 바이트 앞에 9를 붙인 것을 작은 사진으로 씁니다.
+      AccountStore withThumbs() => AccountStore(
+        directory: () async => directory,
+        records: RunningRecordStore(directory: () async => directory),
+        backend: backend,
+        thumbnail: (file) async =>
+            Uint8List.fromList([9, ...file.readAsBytesSync()]),
+      );
+      final store = withThumbs();
+      await store.register(registration);
+      final uid = store.uid!;
+      final picked = File('${directory.path}/picked.jpg')
+        ..writeAsBytesSync([1, 2, 3]);
+      await store.updateProfile(
+        name: '김민지',
+        id: 'minji_run',
+        age: 26,
+        gender: '여성',
+        weightKg: 60,
+        newPhoto: picked,
+      );
+      await pumpEventQueue();
+      expect(backend.publicPhotos[uid], [9, 1, 2, 3]);
+      expect(store.photoThumbnail, [9, 1, 2, 3]);
+
+      // 서버에 올리기 전에 정해 둔 사진: 앱을 켜면 올리고, 이미 같으면 다시 올리지 않습니다.
+      backend.publicPhotos.clear();
+      final publishes = backend.photoPublishes;
+      await withThumbs().load();
+      await pumpEventQueue();
+      expect(backend.publicPhotos[uid], [9, 1, 2, 3]);
+      expect(backend.photoPublishes, publishes + 1);
+      await withThumbs().load();
+      await pumpEventQueue();
+      expect(backend.photoPublishes, publishes + 1);
+
+      // 사진을 지우면 서버의 공개 사진도 지웁니다.
+      await store.updateProfile(
+        name: '김민지',
+        id: 'minji_run',
+        age: 26,
+        gender: '여성',
+        weightKg: 60,
+        removePhoto: true,
+      );
+      await pumpEventQueue();
+      expect(backend.publicPhotos.containsKey(uid), isFalse);
+      expect(store.photoThumbnail, isNull);
+
+      // 이 폰에 사진이 없으면 다른 폰에서 올린 서버 사진을 건드리지 않습니다.
+      backend.publicPhotos[uid] = Uint8List.fromList([7]);
+      await withThumbs().load();
+      await pumpEventQueue();
+      expect(backend.publicPhotos[uid], [7]);
+    },
+  );
 
   test('a taken id is refused and the new photo is not kept', () async {
     final other = open();

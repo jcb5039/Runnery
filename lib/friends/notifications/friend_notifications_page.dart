@@ -223,7 +223,7 @@ class _FriendNotificationsPageState extends State<FriendNotificationsPage> {
           return _item(
             first: first,
             unread: unread,
-            leading: FriendAvatar(initial: p.initial),
+            leading: FriendAvatar(initial: p.initial, photo: p.photo),
             label: '친구 요청',
             name: p.name,
             text: '님이 친구 요청을 보냈어요',
@@ -326,6 +326,7 @@ class _FriendNotificationsPageState extends State<FriendNotificationsPage> {
             unread: unread,
             leading: FriendAvatar(
               initial: _crew.person(r.host)?.initial ?? '·',
+              photo: _crew.person(r.host)?.photo,
             ),
             label: '크루 · ${_crewName(r.crewId)}',
             name: _crew.nameOf(r.host),
@@ -392,7 +393,7 @@ class _FriendNotificationsPageState extends State<FriendNotificationsPage> {
           return _item(
             first: first,
             unread: unread,
-            leading: FriendAvatar(initial: f.initial),
+            leading: FriendAvatar(initial: f.initial, photo: f.photo),
             label: '친구',
             name: f.name,
             text: '님과 친구가 됐어요',

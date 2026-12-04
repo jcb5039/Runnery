@@ -198,14 +198,16 @@ service cloud.firestore {
       }
     }
 
-    // 친구 찾기용 공개 정보. 이름·아이디·검색어만 있고 이메일·나이·체중은 없습니다.
+    // 친구 찾기용 공개 정보. 이름·아이디·검색어와 작은 프로필 사진(photo, 있을 때만)이 있고 이메일·나이·체중은 없습니다.
     // 인증을 마친 사람은 읽고 찾을 수 있고(한 번에 20명까지), 본인 것만 자기 아이디로 쓸 수 있습니다.
+    // 사진은 목록을 느리게 만들지 않게 50,000바이트까지입니다(앱 PublicProfile.maxPhotoBytes와 같음).
     function validPublicProfile(uid, d) {
-      return d.keys().hasOnly(['name', 'id', 'keywords'])
+      return d.keys().hasOnly(['name', 'id', 'keywords', 'photo'])
         && d.keys().hasAll(['name', 'id', 'keywords'])
         && d.name is string && d.name.size() >= 1 && d.name.size() <= 30
         && d.id is string && validId(d.id)
         && d.keywords is list && d.keywords.size() <= 300
+        && (!('photo' in d) || (d.photo is bytes && d.photo.size() <= 50000))
         && get(/databases/$(database)/documents/usernames/$(d.id)).data.uid == uid;
     }
 

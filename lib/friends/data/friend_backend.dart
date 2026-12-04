@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 
@@ -16,7 +17,7 @@ class FriendException implements Exception {
 /// 친구 서버와 주고받는 부분. 앱은 Firestore 구현을 쓰고, 테스트는 가짜로 바꿔 씁니다.
 ///
 /// 서버 구조:
-/// - `profiles/{uid}`: 친구 찾기용 공개 정보(이름·아이디·검색어). 인증을 마친 사람은 누구나 읽습니다.
+/// - `profiles/{uid}`: 친구 찾기용 공개 정보(이름·아이디·검색어·작은 프로필 사진). 인증을 마친 사람은 누구나 읽습니다.
 /// - `friendRequests/{보낸 uid}_{받는 uid}`: 친구 요청. 보낸 사람과 받는 사람만 봅니다.
 /// - `users/{uid}/friends/{친구 uid}`: 친구 목록. 수락할 때 양쪽에 함께 적고, 삭제할 때 함께 지웁니다.
 /// - `users/{uid}/blocks/{차단한 uid}`: 내가 차단한 사람. 나만 봅니다. 차단한 사람과는 친구 요청을 주고받지 못합니다.
@@ -208,17 +209,43 @@ class FirebaseFriendBackend implements FriendBackend {
   static PublicProfile? _toProfile(String uid, Map<String, dynamic>? data) {
     final name = data?['name'], id = data?['id'];
     if (name is! String || id is! String) return null;
-    return PublicProfile(uid: uid, name: name, id: id);
+    return PublicProfile(uid: uid, name: name, id: id, photo: photoOf(data));
   }
 
+  /// 공개 정보 문서의 작은 프로필 사진. 없거나 형식이 다르면 null.
+  static Uint8List? photoOf(Map<String, dynamic>? data) =>
+      switch (data?['photo']) {
+        final Blob blob => blob.bytes,
+        _ => null,
+      };
+
+  /// 이름·아이디·검색어를 올립니다. 사진은 [PublicProfile.photo]가 있을 때만 함께 올리고,
+  /// 없으면 서버에 있던 사진을 그대로 둡니다(사진은 처음 고른 폰에만 있어서, 다른 폰이 지우지 않게).
+  /// 사진을 지우는 건 [deletePhoto]입니다.
   @override
   Future<void> publishProfile(PublicProfile me) => _run(
     () => _profile(me.uid).set({
       'name': me.name,
       'id': me.id,
       'keywords': searchKeywords(me.name, me.id),
-    }),
+      if (me.photo case final photo?) 'photo': Blob(photo),
+    }, SetOptions(merge: true)),
     '친구 정보를 올리지 못했어요',
+  );
+
+  /// 서버의 내 공개 사진을 지웁니다. 공개 정보가 아직 없으면 할 일이 없습니다.
+  Future<void> deletePhoto(String uid) => _run(() async {
+    try {
+      await _profile(uid).update({'photo': FieldValue.delete()});
+    } on FirebaseException catch (e) {
+      if (e.code != 'not-found') rethrow;
+    }
+  }, '사진을 지우지 못했어요');
+
+  /// 서버에 있는 내 공개 사진. 없으면 null.
+  Future<Uint8List?> readPhoto(String uid) => _run(
+    () async => photoOf((await _profile(uid).get()).data()),
+    '사진을 불러오지 못했어요',
   );
 
   @override

@@ -474,6 +474,7 @@ class CrewRunCard extends StatelessWidget {
                                 ),
                                 child: FriendAvatar(
                                   initial: store.person(uid)?.initial ?? '·',
+                                  photo: store.person(uid)?.photo,
                                   size: 28,
                                 ),
                               ),
@@ -1335,6 +1336,7 @@ class _MemberChip extends StatelessWidget {
     final ready = run.isReady(uid);
     final color = crewRunColor(run.colorOf(uid));
     final name = isMe ? (store.me?.name ?? '나') : store.nameOf(uid);
+    final photo = (isMe ? store.me?.photo : null) ?? store.person(uid)?.photo;
     final chip = Container(
       height: 32,
       padding: const EdgeInsets.fromLTRB(3, 0, 10, 0),
@@ -1354,15 +1356,18 @@ class _MemberChip extends StatelessWidget {
               shape: BoxShape.circle,
               color: AppColors.background,
               border: Border.all(color: color, width: 2),
+              image: avatarPhoto(photo),
             ),
-            child: Text(
-              store.person(uid)?.initial ?? (isMe ? '나' : '·'),
-              style: const TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-                height: 1,
-              ),
-            ),
+            child: photo != null
+                ? null
+                : Text(
+                    store.person(uid)?.initial ?? (isMe ? '나' : '·'),
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      height: 1,
+                    ),
+                  ),
           ),
           const SizedBox(width: 6),
           Text(
@@ -1491,15 +1496,18 @@ class _ColorSheetState extends State<_ColorSheet> {
                           shape: BoxShape.circle,
                           color: AppColors.background,
                           border: Border.all(color: mine, width: 2),
+                          image: avatarPhoto(widget.store.me?.photo),
                         ),
-                        child: Text(
-                          widget.store.me?.initial ?? '나',
-                          style: const TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            height: 1,
-                          ),
-                        ),
+                        child: widget.store.me?.photo != null
+                            ? null
+                            : Text(
+                                widget.store.me?.initial ?? '나',
+                                style: const TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  height: 1,
+                                ),
+                              ),
                       ),
                       const SizedBox(width: 6),
                       Text(
@@ -1568,7 +1576,7 @@ class _ColorSheetState extends State<_ColorSheet> {
     );
   }
 
-  /// 색 하나(누르는 자리 56, 동그라미 40). 고른 색은 ✓, 다른 사람이 고른 색은 테두리와 흐린 바탕에 그 사람 첫 글자.
+  /// 색 하나(누르는 자리 56, 동그라미 40). 고른 색은 ✓, 다른 사람이 고른 색은 테두리와 흐린 바탕에 그 사람 사진(없으면 첫 글자).
   Widget _swatch(int i, String? takenBy) {
     final c = crewRunColor(i);
     final selected = _color == i;
@@ -1593,17 +1601,22 @@ class _ColorSheetState extends State<_ColorSheet> {
                 shape: BoxShape.circle,
                 color: takenBy == null ? c : c.withValues(alpha: 0.28),
                 border: takenBy == null ? null : Border.all(color: c, width: 2),
+                image: takenBy == null
+                    ? null
+                    : avatarPhoto(widget.store.person(takenBy)?.photo),
               ),
               child: takenBy != null
-                  ? Text(
-                      widget.store.person(takenBy)?.initial ?? '·',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        height: 1,
-                        color: AppColors.textPrimary,
-                      ),
-                    )
+                  ? widget.store.person(takenBy)?.photo != null
+                        ? null
+                        : Text(
+                            widget.store.person(takenBy)?.initial ?? '·',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              height: 1,
+                              color: AppColors.textPrimary,
+                            ),
+                          )
                   : selected
                   ? Icon(Icons.check_rounded, size: 20, color: _onColor(c))
                   : null,

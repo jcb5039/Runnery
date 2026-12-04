@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
@@ -167,6 +168,7 @@ class _FriendRequestListenerState extends State<FriendRequestListener> {
     _show(
       '${_crew.nameOf(last.uid)}: ${last.text}',
       _crew.person(last.uid)?.initial ?? '크',
+      photo: _crew.person(last.uid)?.photo,
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (_) =>
@@ -189,6 +191,7 @@ class _FriendRequestListenerState extends State<FriendRequestListener> {
           ? '${first.name} 님 외 $more명이 친구 요청을 보냈어요'
           : '${first.name} 님이 친구 요청을 보냈어요',
       first.initial,
+      photo: first.photo,
     );
   }
 
@@ -202,11 +205,17 @@ class _FriendRequestListenerState extends State<FriendRequestListener> {
           ? "'${first.crewName}' 외 크루 $more곳에서 초대가 왔어요"
           : "$name 님이 '${first.crewName}' 크루에 초대했어요",
       _crew.person(first.from)?.initial ?? '크',
+      photo: _crew.person(first.from)?.photo,
     );
   }
 
   /// [onTap]이 없으면 띠를 눌렀을 때 알림 화면을 엽니다.
-  void _show(String message, String initial, {VoidCallback? onTap}) {
+  void _show(
+    String message,
+    String initial, {
+    Uint8List? photo,
+    VoidCallback? onTap,
+  }) {
     _remove();
     final overlay = Overlay.maybeOf(context);
     if (overlay == null) return;
@@ -214,6 +223,7 @@ class _FriendRequestListenerState extends State<FriendRequestListener> {
       builder: (_) => _Banner(
         message: message,
         initial: initial,
+        photo: photo,
         onTap: () {
           if (onTap != null) {
             _next();
@@ -257,16 +267,18 @@ class _FriendRequestListenerState extends State<FriendRequestListener> {
   Widget build(BuildContext context) => widget.child;
 }
 
-/// 화면 위의 띠: 보낸 사람 첫 글자, 안내, '보기'.
+/// 화면 위의 띠: 보낸 사람 사진(없으면 첫 글자), 안내, '보기'.
 class _Banner extends StatefulWidget {
   const _Banner({
     required this.message,
     required this.initial,
+    this.photo,
     required this.onTap,
     required this.onDismiss,
   });
 
   final String message, initial;
+  final Uint8List? photo;
   final VoidCallback onTap, onDismiss;
 
   @override
@@ -321,7 +333,11 @@ class _BannerState extends State<_Banner> with SingleTickerProviderStateMixin {
                   padding: const EdgeInsets.fromLTRB(14, 12, 16, 12),
                   child: Row(
                     children: [
-                      FriendAvatar(initial: widget.initial, size: 36),
+                      FriendAvatar(
+                        initial: widget.initial,
+                        photo: widget.photo,
+                        size: 36,
+                      ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
