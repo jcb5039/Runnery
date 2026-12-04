@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 
 import '../../design_system/app_colors.dart';
 import '../../design_system/app_radius.dart';
@@ -14,7 +13,7 @@ import '../list/friend_list_page.dart';
 import '../widgets/friend_widgets.dart';
 
 /// 18 친구 추가(수정본): 닉네임 앞부분으로 찾아(최대 5명, 이름 검색은 하지 않기로 함 — MEMORY.md) 친구 요청을 보내고, 받은 요청을 수락·거절합니다.
-/// 내 친구 바로가기, 같은 크루인데 아직 친구가 아닌 '알 수도 있는 사람', 내 닉네임 복사도 있습니다.
+/// 내 친구 바로가기, 같은 크루인데 아직 친구가 아닌 '알 수도 있는 사람',
 class FriendAddPage extends StatefulWidget {
   const FriendAddPage({super.key, this.store, this.crew});
 
@@ -31,9 +30,6 @@ class FriendAddPage extends StatefulWidget {
 class _FriendAddPageState extends State<FriendAddPage> {
   FriendStore get _store => widget.store ?? FriendStore.instance;
   CrewStore get _crew => widget.crew ?? CrewStore.instance;
-
-  /// 닉네임을 복사했는지('복사했어요' 표시).
-  bool _copied = false;
 
   final _query = TextEditingController();
   Timer? _debounce;
@@ -92,15 +88,6 @@ class _FriendAddPageState extends State<FriendAddPage> {
       }
     }
     return out;
-  }
-
-  Future<void> _copyId() async {
-    final id = _store.me?.id;
-    if (id == null) return;
-    await Clipboard.setData(
-      ClipboardData(text: '러너리에서 나를 친구로 추가해 주세요. 내 닉네임: $id'),
-    );
-    if (mounted) setState(() => _copied = true);
   }
 
   void _openFriends() => Navigator.of(context).push(
@@ -229,8 +216,6 @@ class _FriendAddPageState extends State<FriendAddPage> {
             const SizedBox(height: 30),
             ..._requestSection(),
             ..._suggestionSection(),
-            const SizedBox(height: 28),
-            _inviteCard(),
           ],
         ),
       ),
@@ -506,74 +491,6 @@ class _FriendAddPageState extends State<FriendAddPage> {
         NoticeSlot(notices: _notices, id: 'suggest:${person.uid}'),
       ],
     ];
-  }
-
-  /// 닉네임으로 초대하기: 내 닉네임을 알려 줄 글을 복사합니다.
-  Widget _inviteCard() {
-    final id = _store.me?.id ?? '';
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  '닉네임으로 초대하기',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    height: 1.2,
-                    letterSpacing: -0.22,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  '내 닉네임 $id 를 알려 주세요',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    height: 1.4,
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          if (_copied)
-            Container(
-              height: 24,
-              padding: const EdgeInsets.symmetric(horizontal: 9),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: AppColors.textPrimary,
-                borderRadius: AppRadius.pillBorder,
-              ),
-              child: Text(
-                '복사했어요',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  height: 1,
-                  color: AppColors.background,
-                ),
-              ),
-            )
-          else
-            FriendPillButton(
-              label: '닉네임 복사',
-              filled: false,
-              onPressed: id.isEmpty ? null : _copyId,
-            ),
-        ],
-      ),
-    );
   }
 
   Widget _note(String text) => Padding(

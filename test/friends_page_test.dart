@@ -153,7 +153,7 @@ void main() {
     expect(find.text('이번 주 거리순'), findsOneWidget);
     expect(find.text('14.11'), findsOneWidget);
     expect(find.text('3.20'), findsOneWidget);
-    expect(find.text('이번 주 거리는 11월 16일 월요일부터 세요'), findsOneWidget);
+    expect(find.textContaining('월요일부터 세요'), findsNothing);
     expect(
       tester.getTopLeft(find.text('이서준')).dy,
       lessThan(tester.getTopLeft(find.text('박하은')).dy),

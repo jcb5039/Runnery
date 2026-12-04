@@ -150,7 +150,6 @@ class _FriendListPageState extends State<FriendListPage> {
         listenable: _store,
         builder: (context, _) {
           final friends = _shown();
-          final weekStart = friendWeekStart(_store.now);
           return RefreshIndicator(
             onRefresh: _refresh,
             child: ListView(
@@ -183,17 +182,6 @@ class _FriendListPageState extends State<FriendListPage> {
                     _row(person, first: i == 0),
                     NoticeSlot(notices: _notices, id: 'friend:${person.uid}'),
                   ],
-                  const SizedBox(height: 14),
-                  Text(
-                    '이번 주 거리는 ${weekStart.month}월 ${weekStart.day}일 월요일부터 세요',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      height: 1.45,
-                      letterSpacing: -0.06,
-                      color: AppColors.textTertiary,
-                    ),
-                  ),
                 ],
                 if (_store.blocked.isNotEmpty) ...[
                   const SizedBox(height: 32),

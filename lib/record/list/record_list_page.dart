@@ -648,7 +648,7 @@ class _RecordListPageV2State extends State<RecordListPageV2> {
                 if (r.crewName case final crew?) ...[
                   const SizedBox(height: 4),
                   Text(
-                    '$crew 크루와 함께',
+                    '$crew 크루',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: recordText(11, color: recordOrangeText),

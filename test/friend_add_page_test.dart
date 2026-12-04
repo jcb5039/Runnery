@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:runnery_new/friends/add/friend_add_page.dart';
 import 'package:runnery_new/friends/data/crew_store.dart';
@@ -8,13 +7,13 @@ import 'package:runnery_new/friends/data/friend_store.dart';
 import 'support/fake_crew_backend.dart';
 import 'support/fake_friend_backend.dart';
 
-/// 18 친구 추가(수정본): 내 친구 바로가기, 알 수도 있는 사람(같은 크루원), 닉네임 복사.
+/// 18 친구 추가(수정본): 내 친구 바로가기, 알 수도 있는 사람(같은 크루원).
 void main() {
   const minji = PublicProfile(uid: 'u1', name: '김민지', id: 'minji_run');
   const haeun = PublicProfile(uid: 'u2', name: '박하은', id: 'haeun_run');
   const seojun = PublicProfile(uid: 'u3', name: '이서준', id: 'seojun_k');
 
-  testWidgets('같은 크루인데 친구가 아닌 사람에게 친구 요청, 내 친구 바로가기, 닉네임 복사', (tester) async {
+  testWidgets('같은 크루인데 친구가 아닌 사람에게 친구 요청, 내 친구 바로가기', (tester) async {
     late FakeFriendBackend server;
     late FriendStore friends;
     late CrewStore crew;
@@ -62,31 +61,8 @@ void main() {
     expect(server.requests, contains((minji.uid, seojun.uid)));
     expect(find.text('요청됨'), findsOneWidget);
 
-    await tester.ensureVisible(find.text('닉네임 복사'));
-    await tester.pumpAndSettle();
-    expect(find.text('내 닉네임 minji_run 를 알려 주세요'), findsOneWidget);
-    // 복사한 글자를 받아 둡니다(테스트에는 진짜 클립보드가 없어서).
-    String? copied;
-    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-      SystemChannels.platform,
-      (call) async {
-        if (call.method == 'Clipboard.setData') {
-          copied = (call.arguments as Map)['text'] as String?;
-        }
-        return null;
-      },
-    );
-    addTearDown(
-      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        SystemChannels.platform,
-        null,
-      ),
-    );
-    await tester.tap(find.text('닉네임 복사'));
-    await tester.pumpAndSettle();
-    expect(find.text('복사했어요'), findsOneWidget);
-    expect(copied, contains('내 닉네임: minji_run'));
-
+    // 닉네임으로 초대하기 카드는 없어요(2026-12-05).
+    expect(find.text('닉네임으로 초대하기'), findsNothing);
     await tester.ensureVisible(find.text('내 친구'));
     await tester.pumpAndSettle();
     expect(find.text('1명'), findsOneWidget);
