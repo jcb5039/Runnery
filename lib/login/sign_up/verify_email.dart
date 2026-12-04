@@ -136,11 +136,6 @@ class _VerifyEmailPageState extends State<VerifyEmailPage> {
             color: AppColors.textPrimary,
           ),
         ),
-        const SizedBox(height: 16),
-        Text(
-          '이메일 인증을 마치면 러너리를 쓸 수 있어요',
-          style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
-        ),
         const SizedBox(height: 32),
         Container(
           width: double.infinity,

@@ -599,7 +599,7 @@ void main() {
 
       final code = crews.crewById[id]!.code!;
       expect(find.text(code), findsOneWidget);
-      expect(find.text('친구가 아니어도 이 코드로 들어올 수 있어요'), findsOneWidget);
+      expect(find.text('친구가 아니어도 이 코드로 들어올 수 있어요'), findsNothing);
       // 복사한 글자를 받아 둡니다(테스트에는 진짜 클립보드가 없어서).
       String? copied;
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
@@ -683,7 +683,7 @@ void main() {
       expect(find.text('멤버 1명'), findsOneWidget);
       expect(find.text('크루장'), findsOneWidget);
 
-      await tester.tap(find.text('눌러서 크루원에게 알릴 내용을 적어 보세요'));
+      await tester.tap(find.text('아직 공지가 없어요'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).last, '매주 토요일 7시에 모여요');
       await tester.tap(find.text('저장'));

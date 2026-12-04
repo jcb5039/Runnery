@@ -862,11 +862,6 @@ class _PhotoSheet extends StatelessWidget {
               '프로필 사진',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
             ),
-            const SizedBox(height: 4),
-            Text(
-              '내 정보 화면에 보여요.',
-              style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
-            ),
             const SizedBox(height: 8),
             row(Icons.photo_camera_outlined, '사진 찍기', _PhotoAction.camera),
             row(Icons.photo_library_outlined, '앨범에서 선택', _PhotoAction.album),

@@ -200,13 +200,7 @@ class _RunningInfoPageState extends State<RunningInfoPage> {
           const SizedBox(height: 24),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text('WEIGHT', style: authLabelStyle),
-              Text(
-                '칼로리 계산에만 사용돼요',
-                style: TextStyle(fontSize: 11, color: AppColors.textTertiary),
-              ),
-            ],
+            children: [Text('WEIGHT', style: authLabelStyle)],
           ),
           const SizedBox(height: 8),
           Center(

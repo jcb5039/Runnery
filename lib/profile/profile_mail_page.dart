@@ -379,14 +379,6 @@ class _ProfileMailPageState extends State<ProfileMailPage> {
                                 ],
                               ),
                             ),
-                            Text(
-                              '겹쳐 달린 길일수록\n더 밝게 보여요',
-                              textAlign: TextAlign.right,
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: AppColors.textTertiary,
-                              ),
-                            ),
                           ],
                         ),
                       ),

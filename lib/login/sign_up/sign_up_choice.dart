@@ -75,11 +75,6 @@ class _SignUpChoicePageState extends State<SignUpChoicePage> {
             color: AppColors.textPrimary,
           ),
         ),
-        const SizedBox(height: 16),
-        Text(
-          '자주 쓰는 계정으로 빠르게 시작해요',
-          style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
-        ),
       ],
     ),
     actions: Builder(

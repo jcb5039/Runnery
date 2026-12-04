@@ -221,16 +221,6 @@ class _CrewRecordsPageState extends State<CrewRecordsPage> {
               )
             else
               for (final (i, r) in runs.indexed) _row(r, first: i == 0),
-            const SizedBox(height: 14),
-            Text(
-              '거리는 함께 달리기를 연 사람의 기록이에요. 내가 달린 날은 내 기록으로 보여요.',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                height: 1.45,
-                color: AppColors.textTertiary,
-              ),
-            ),
           ],
         ],
       ),

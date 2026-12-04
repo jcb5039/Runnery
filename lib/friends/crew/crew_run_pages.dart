@@ -202,16 +202,6 @@ class _CrewRunTitleSheetState extends State<_CrewRunTitleSheet> {
                 letterSpacing: -0.44,
               ),
             ),
-            const SizedBox(height: 10),
-            Text(
-              '제목을 정하면 크루 채팅방에 올라가고, 크루원들이 보고 참여해요.',
-              style: TextStyle(
-                fontSize: 15,
-                height: 1.5,
-                letterSpacing: -0.15,
-                color: AppColors.textSecondary,
-              ),
-            ),
             const SizedBox(height: 26),
             Text(
               '제목',
@@ -258,16 +248,6 @@ class _CrewRunTitleSheetState extends State<_CrewRunTitleSheet> {
                     width: 2,
                   ),
                 ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              '20자까지 쓸 수 있어요',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                height: 1,
-                color: AppColors.textTertiary,
               ),
             ),
             const SizedBox(height: 22),

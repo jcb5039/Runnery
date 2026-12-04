@@ -231,16 +231,6 @@ class _FriendAddPageState extends State<FriendAddPage> {
             ..._suggestionSection(),
             const SizedBox(height: 28),
             _inviteCard(),
-            const SizedBox(height: 14),
-            Text(
-              '친구가 되면 서로의 러닝 기록을 볼 수 있어요',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                height: 1.45,
-                color: AppColors.textTertiary,
-              ),
-            ),
           ],
         ),
       ),

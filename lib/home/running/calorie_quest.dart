@@ -857,11 +857,6 @@ class CalorieQuestPage extends StatelessWidget {
                     last: i == total - 1,
                     period: period,
                   ),
-                const SizedBox(height: AppSpacing.space5),
-                Text(
-                  '칼로리는 제품 영양 표시를 바탕으로 한 대략적인 값이에요.',
-                  style: TextStyle(fontSize: 12, color: AppColors.textTertiary),
-                ),
               ],
             );
           },

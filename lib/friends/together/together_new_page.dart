@@ -168,15 +168,6 @@ class _TogetherNewPageState extends State<TogetherNewPage> {
           ),
           children: [
             _title('누구와 달릴까요?'),
-            const SizedBox(height: 8),
-            Text(
-              '여러 명을 함께 고를 수 있어요',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: AppColors.textTertiary,
-              ),
-            ),
             const SizedBox(height: 14),
             if (friends.isEmpty)
               Text(
@@ -196,18 +187,7 @@ class _TogetherNewPageState extends State<TogetherNewPage> {
                     ),
                 ],
               ),
-            if (quick) ...[
-              const SizedBox(height: 24),
-              Text(
-                '보내면 바로 대기실로 가요. 친구가 앱을 열어 두었다면 바로 초대 창이 떠요. '
-                '목표 없이 자유롭게 달리고, 멈추고 끝내는 건 각자 해요.',
-                style: TextStyle(
-                  fontSize: 12,
-                  height: 1.5,
-                  color: AppColors.textTertiary,
-                ),
-              ),
-            ] else ...[
+            if (!quick) ...[
               const SizedBox(height: 28),
               _title('날짜'),
               const SizedBox(height: 14),
@@ -225,15 +205,6 @@ class _TogetherNewPageState extends State<TogetherNewPage> {
                     ),
                   ],
                 ],
-              ),
-              const SizedBox(height: 10),
-              Text(
-                '점이 있는 날은 이미 약속이 있어요',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.textTertiary,
-                ),
               ),
               const SizedBox(height: 26),
               _title('시간'),
@@ -333,15 +304,6 @@ class _TogetherNewPageState extends State<TogetherNewPage> {
                       ),
                     ),
                   ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                '약속 시간이 되면 대기실에서 함께 시작해요. 시작을 누르면 대기실에 있는 모두가 같이 출발하고, 멈추고 끝내는 건 각자 해요.',
-                style: TextStyle(
-                  fontSize: 12,
-                  height: 1.5,
-                  color: AppColors.textTertiary,
                 ),
               ),
             ],
