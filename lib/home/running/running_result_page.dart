@@ -1005,13 +1005,7 @@ class _SplitSection extends StatelessWidget {
               ],
             ),
           ),
-        if (full.length >= 2) ...[
-          const SizedBox(height: AppSpacing.space2),
-          Text(
-            '선이 길수록 빠르게 달린 구간이에요',
-            style: TextStyle(fontSize: 11, color: AppColors.textTertiary),
-          ),
-        ],
+        if (full.length >= 2) ...[],
       ],
     );
   }

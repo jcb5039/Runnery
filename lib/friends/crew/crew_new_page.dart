@@ -133,7 +133,7 @@ class _CrewNewPageState extends State<CrewNewPage> {
             children: [
               _label('크루 이름'),
               const SizedBox(height: 10),
-              _lineField(_name, hint: '예: 여의도 퇴근런', max: Crew.maxName),
+              _lineField(_name, hint: '', max: Crew.maxName),
               const SizedBox(height: 26),
               _label('소개'),
               const SizedBox(height: 10),
@@ -150,7 +150,7 @@ class _CrewNewPageState extends State<CrewNewPage> {
               const SizedBox(height: 18),
               _label('주로 달리는 곳'),
               const SizedBox(height: 10),
-              _boxField(_place, hint: '예: 여의도 한강공원', max: CrewInfo.maxPlace),
+              _boxField(_place, hint: '', max: CrewInfo.maxPlace),
               const SizedBox(height: 24),
               _label('정기 모임'),
               const SizedBox(height: 10),
@@ -195,15 +195,6 @@ class _CrewNewPageState extends State<CrewNewPage> {
                               letterSpacing: -0.24,
                             ),
                           ),
-                          const SizedBox(height: 6),
-                          Text(
-                            '크루장이 승인해야 크루에 들어올 수 있어요',
-                            style: TextStyle(
-                              fontSize: 12,
-                              height: 1.3,
-                              color: AppColors.textTertiary,
-                            ),
-                          ),
                         ],
                       ),
                     ),
@@ -220,15 +211,6 @@ class _CrewNewPageState extends State<CrewNewPage> {
                       ),
                     ),
                   ],
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  '크루 찾기와 가입 신청은 준비 중이에요. 지금은 초대나 초대 코드로만 들어올 수 있어요.',
-                  style: TextStyle(
-                    fontSize: 12,
-                    height: 1.45,
-                    color: AppColors.textTertiary,
-                  ),
                 ),
               ],
             ],
@@ -642,16 +624,6 @@ class _CrewNewInvitePageState extends State<CrewNewInvitePage> {
                         letterSpacing: -0.44,
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      '나중에 크루 채팅방에서도 초대할 수 있어요.',
-                      style: TextStyle(
-                        fontSize: 15,
-                        height: 1.5,
-                        letterSpacing: -0.15,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
                     const SizedBox(height: 18),
                     Container(
                       height: 46,
@@ -707,38 +679,6 @@ class _CrewNewInvitePageState extends State<CrewNewInvitePage> {
                     else
                       for (final (i, f) in list.indexed)
                         _pick(f, first: i == 0),
-                    const SizedBox(height: 24),
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: AppColors.card,
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            '초대 코드로 부르기',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              height: 1.2,
-                              letterSpacing: -0.22,
-                            ),
-                          ),
-                          const SizedBox(height: 7),
-                          Text(
-                            '친구가 아닌 사람도 초대 코드로 들어올 수 있어요. 크루를 만든 뒤 채팅방 메뉴에서 코드를 복사해 보내 주세요.',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                              height: 1.35,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
                   ],
                 );
               },
@@ -981,11 +921,6 @@ class _CrewInvitePageState extends State<CrewInvitePage> {
             Text(
               '${widget.crew.name}에 초대할 친구를 골라 주세요',
               style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              '친구가 알림에서 수락하면 크루에 들어와요. 흐린 친구는 이미 초대했어요.',
-              style: TextStyle(fontSize: 12, color: AppColors.textTertiary),
             ),
             const SizedBox(height: 16),
             CrewFriendPicker(

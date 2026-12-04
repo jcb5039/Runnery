@@ -378,7 +378,7 @@ class _CrewInfoDrawerState extends State<CrewInfoDrawer> {
                     // 17-11: '10월 · 전체 보기'를 누르면 17-11-1 크루 함께 달린 기록.
                     Semantics(
                       button: true,
-                      label: '함께 달린 기록 전체 보기',
+                      label: '기록 전체 보기',
                       excludeSemantics: true,
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
@@ -397,7 +397,7 @@ class _CrewInfoDrawerState extends State<CrewInfoDrawer> {
                           child: Row(
                             children: [
                               const Text(
-                                '함께 달린 기록',
+                                '기록',
                                 style: TextStyle(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w700,
@@ -651,16 +651,6 @@ class _CrewInfoDrawerState extends State<CrewInfoDrawer> {
                       color: AppColors.textTertiary,
                     ),
                   ),
-                const SizedBox(height: 4),
-                Text(
-                  '친구가 아니어도 이 코드로 들어올 수 있어요',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    height: 1.4,
-                    color: AppColors.textTertiary,
-                  ),
-                ),
               ],
             ),
           ),
@@ -704,8 +694,7 @@ class _CrewInfoDrawerState extends State<CrewInfoDrawer> {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              notice?.text ??
-                  (owner ? '눌러서 크루원에게 알릴 내용을 적어 보세요' : '아직 공지가 없어요'),
+              notice?.text ?? '아직 공지가 없어요',
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
@@ -868,8 +857,6 @@ class _NoticeSheetState extends State<_NoticeSheet> {
               minLines: 3,
               maxLines: 5,
               decoration: InputDecoration(
-                hintText: '예: 매주 화·목 오후 8시, 여의도 물빛광장에서 모여요',
-                hintStyle: TextStyle(color: AppColors.textTertiary),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
                   borderSide: BorderSide(color: AppColors.borderDefault),
@@ -946,7 +933,7 @@ class _CrewRecords extends StatelessWidget {
         const SizedBox(height: 10),
         Row(
           children: [
-            Expanded(child: _stat('크루 함께 달리기', '${month.length}', '번')),
+            Expanded(child: _stat('크루가 달린 횟수', '${month.length}', '번')),
             const SizedBox(width: 8),
             Expanded(child: _stat('내가 함께 뛴 거리', myKm.toStringAsFixed(2), 'km')),
           ],

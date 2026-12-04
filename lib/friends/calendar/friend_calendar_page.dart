@@ -112,23 +112,6 @@ class _FriendCalendarPageState extends State<FriendCalendarPage> {
                   _weekdays(),
                   const SizedBox(height: 10),
                   _grid(),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      const SizedBox(
-                        width: 18,
-                        height: 12,
-                        child: CustomPaint(painter: _LegendRoutePainter()),
-                      ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          '달린 날엔 그날의 경로가 그려져요',
-                          style: _text(12, color: AppColors.textTertiary),
-                        ),
-                      ),
-                    ],
-                  ),
                   const SizedBox(height: 22),
                   ..._details(),
                 ],
@@ -535,40 +518,4 @@ class _FriendCalendarPageState extends State<FriendCalendarPage> {
     height: height,
     letterSpacing: spacing ?? -size * 0.01,
   );
-}
-
-/// 안내 줄 앞의 작은 주황 경로 그림(시안 18×12).
-class _LegendRoutePainter extends CustomPainter {
-  const _LegendRoutePainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.scale(size.width / 18, size.height / 12);
-    const points = [
-      Offset(16, 6.7),
-      Offset(5.2, 8.6),
-      Offset(2.6, 7.8),
-      Offset(2, 5.8),
-      Offset(2.6, 5),
-      Offset(13.1, 3.4),
-      Offset(13.8, 3.7),
-      Offset(14, 5.1),
-    ];
-    final path = Path()..moveTo(points.first.dx, points.first.dy);
-    for (final p in points.skip(1)) {
-      path.lineTo(p.dx, p.dy);
-    }
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = AppColors.primary
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_LegendRoutePainter oldDelegate) => false;
 }

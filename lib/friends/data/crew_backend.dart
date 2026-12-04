@@ -6,6 +6,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_database/firebase_database.dart';
 
 import 'crew_models.dart';
+import 'dev_functions.dart';
 import 'friend_backend.dart' show FriendException;
 import 'friend_models.dart' show LiveRun, PublicProfile, TogetherResult;
 import 'rtdb_live.dart';
@@ -532,6 +533,10 @@ class FirebaseCrewBackend implements CrewBackend {
 
   Future<Map<String, dynamic>> _code(Map<String, Object> data) async {
     try {
+      // 실험용 앱에서만(진짜 앱은 항상 false): 직접 http로 부릅니다(dev_functions.dart).
+      if (DevFunctions.enabled) {
+        return await DevFunctions.call('crewCode', data).timeout(_timeout);
+      }
       final response =
           await FirebaseFunctions.instanceFor(region: 'asia-northeast3')
               .httpsCallable('crewCode')
@@ -790,25 +795,34 @@ class FirebaseCrewBackend implements CrewBackend {
     bool? voteEnd,
   }) async {
     try {
+      final data = <String, Object?>{
+        'crewId': crewId,
+        'action': action,
+        'runId': ?runId,
+        'title': ?title,
+        'color': ?color,
+        'ready': ?ready,
+        'end': ?voteEnd,
+        if (result != null)
+          'result': {
+            'recordId': result.recordId,
+            'distanceKm': result.distanceKm,
+            'movingSeconds': result.movingSeconds,
+            'kcal': result.kcal,
+          },
+      };
+      // 실험용 앱에서만(진짜 앱은 항상 false): 직접 http로 부릅니다(dev_functions.dart).
+      if (DevFunctions.enabled) {
+        final answer = await DevFunctions.call(
+          'crewRun',
+          data,
+        ).timeout(_timeout);
+        return '${answer['runId'] ?? runId ?? ''}';
+      }
       final response =
           await FirebaseFunctions.instanceFor(region: 'asia-northeast3')
               .httpsCallable('crewRun')
-              .call<Map<String, dynamic>>({
-                'crewId': crewId,
-                'action': action,
-                'runId': ?runId,
-                'title': ?title,
-                'color': ?color,
-                'ready': ?ready,
-                'end': ?voteEnd,
-                if (result != null)
-                  'result': {
-                    'recordId': result.recordId,
-                    'distanceKm': result.distanceKm,
-                    'movingSeconds': result.movingSeconds,
-                    'kcal': result.kcal,
-                  },
-              })
+              .call<Map<String, dynamic>>(data)
               .timeout(_timeout);
       return '${response.data['runId'] ?? runId ?? ''}';
     } on FirebaseFunctionsException catch (e) {

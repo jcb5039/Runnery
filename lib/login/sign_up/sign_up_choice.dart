@@ -1,10 +1,12 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../account/account_store.dart';
 import '../../design_system/app_colors.dart';
 import '../../design_system/inline_notice.dart';
+import '../../friends/data/dev_functions.dart';
 import '../auth_ui/auth_ui.dart';
 import 'basic_info.dart';
 
@@ -73,11 +75,6 @@ class _SignUpChoicePageState extends State<SignUpChoicePage> {
             color: AppColors.textPrimary,
           ),
         ),
-        const SizedBox(height: 16),
-        Text(
-          '자주 쓰는 계정으로 빠르게 시작해요',
-          style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
-        ),
       ],
     ),
     actions: Builder(
@@ -113,7 +110,7 @@ class _SignUpChoicePageState extends State<SignUpChoicePage> {
   );
 }
 
-/// Apple·카카오·Google 버튼 3개. 로그인 화면('~로 로그인')과 회원가입 화면('~로 시작하기')이 함께 씁니다.
+/// Apple·카카오·Google 버튼(Apple은 아이폰에서만). 로그인 화면('~로 로그인')과 회원가입 화면('~로 시작하기')이 함께 씁니다.
 /// 이미 가입한 계정이면 바로 로그인하고, 처음이면 이름·아이디·신체 정보를 받아 가입한 뒤 [onSignedIn]을 부릅니다.
 class SocialLoginButtons extends StatefulWidget {
   const SocialLoginButtons({
@@ -149,8 +146,8 @@ class _SocialLoginButtonsState extends State<SocialLoginButtons> {
     super.dispose();
   }
 
-  /// 아직 연결 전인 소셜 로그인은 안내만 보여 줍니다.
-  void _notReady(String name) => _notices.show(name, '$name 로그인은 준비 중이에요');
+  /// Apple 로그인은 아이폰에서만 보여 줍니다(안드로이드는 애플 쪽 설정이 따로 필요하고, 애플 규칙도 아이폰만 요구합니다).
+  static bool get _showApple => defaultTargetPlatform == TargetPlatform.iOS;
 
   /// 이미 가입한 계정이면 바로 로그인, 처음이면 가입 단계를 받습니다.
   Future<void> _social(
@@ -158,6 +155,12 @@ class _SocialLoginButtonsState extends State<SocialLoginButtons> {
     Future<SocialLoginResult> Function() login,
   ) async {
     if (_busy) return;
+    // 실험용 앱('러너리 테스트')은 카카오·구글 로그인 뒤 돌아오는 주소를 일부러 등록하지 않습니다
+    // (tool/build_dev_ios.sh). 그대로 누르면 구글 로그인 도구가 앱을 끄므로 안내만 합니다. 진짜 앱은 항상 false.
+    if (DevFunctions.enabled) {
+      _notices.show(name, '실험용 앱에서는 이메일 로그인만 돼요');
+      return;
+    }
     setState(() => _busy = true);
     _notices.clear(name);
     try {
@@ -212,13 +215,15 @@ class _SocialLoginButtonsState extends State<SocialLoginButtons> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      _SocialButton(
-        label: 'Apple로 ${widget.verb}',
-        icon: Icon(Icons.apple, size: 20, color: AppColors.textPrimary),
-        onPressed: () => _notReady('Apple'),
-      ),
-      NoticeSlot(notices: _notices, id: 'Apple', textAlign: TextAlign.center),
-      const SizedBox(height: 12),
+      if (_showApple) ...[
+        _SocialButton(
+          label: 'Apple로 ${widget.verb}',
+          icon: Icon(Icons.apple, size: 20, color: AppColors.textPrimary),
+          onPressed: () => _social('Apple', _store.loginWithApple),
+        ),
+        NoticeSlot(notices: _notices, id: 'Apple', textAlign: TextAlign.center),
+        const SizedBox(height: 12),
+      ],
       _SocialButton(
         label: '카카오로 ${widget.verb}',
         icon: const Icon(Icons.chat_bubble, size: 18, color: _kakaoText),

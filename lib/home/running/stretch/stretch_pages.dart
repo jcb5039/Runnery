@@ -223,25 +223,6 @@ class StretchIntroPage extends StatelessWidget {
                     _MoveRow(number: i + 1, move: m),
                     Divider(height: 1, color: AppColors.divider),
                   ],
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.info_outline,
-                        size: 16,
-                        color: AppColors.textTertiary,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        '통증이 느껴지면 바로 멈추고 쉬어 주세요',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                          color: AppColors.textTertiary,
-                        ),
-                      ),
-                    ],
-                  ),
                 ],
               ),
             ),

@@ -40,7 +40,7 @@ class BackendUser {
 }
 
 /// 계정에 로그인하는 방법. 회원 탈퇴 때 본인 확인 방법이 달라집니다.
-enum LoginMethod { email, google, kakao }
+enum LoginMethod { email, google, kakao, apple }
 
 /// 계정 서버와 주고받는 부분. 앱은 Firebase 구현을 쓰고, 테스트는 가짜로 바꿔 씁니다.
 abstract class AccountBackend {
@@ -56,6 +56,9 @@ abstract class AccountBackend {
 
   /// 구글 로그인 창을 띄우고 그 계정으로 Firebase에 로그인합니다. 사용자가 창을 닫으면 null.
   Future<BackendUser?> signInWithGoogle();
+
+  /// 애플 로그인 창을 띄우고 그 계정으로 Firebase에 로그인합니다. 사용자가 창을 닫으면 null.
+  Future<BackendUser?> signInWithApple();
 
   /// 이메일 인증을 했는지 서버에서 다시 읽어 옵니다.
   Future<BackendUser?> reload();
@@ -117,11 +120,17 @@ class FirebaseAccountBackend implements AccountBackend {
     uid: u.uid,
     email: u.email ?? '',
     emailVerified: u.emailVerified,
-    social:
-        _isSocialUid(u.uid) ||
-        (u.providerData.any((p) => p.providerId == 'google.com') &&
-            !u.providerData.any((p) => p.providerId == 'password')),
+    social: _isSocialUid(u.uid) || _socialProvider(u) != null,
   );
+
+  /// 구글·애플로만 로그인하는 계정이면 그 방법. 비밀번호도 있는 계정은 이메일 계정으로 봅니다.
+  static LoginMethod? _socialProvider(User u) {
+    bool has(String id) => u.providerData.any((p) => p.providerId == id);
+    if (has('password')) return null;
+    if (has('apple.com')) return LoginMethod.apple;
+    if (has('google.com')) return LoginMethod.google;
+    return null;
+  }
 
   /// 구글 로그인 설정. 안드로이드가 Firebase용 확인 표를 받으려면 웹 클라이언트 ID가 필요합니다.
   /// 아이폰 클라이언트 ID는 Info.plist(GIDClientID)에서 읽습니다. 둘 다 공개 값입니다.
@@ -286,6 +295,30 @@ class FirebaseAccountBackend implements AccountBackend {
       throw _error(e, fallback: '구글 로그인을 하지 못했어요. 다시 시도해주세요');
     } catch (e) {
       throw _error(e, fallback: '구글 로그인을 하지 못했어요. 다시 시도해주세요');
+    }
+  }
+
+  /// 애플 로그인 창에서 가져올 정보. 이름은 가입 단계에서 따로 받으므로 이메일만 요청합니다.
+  static AppleAuthProvider get _appleProvider =>
+      AppleAuthProvider()..addScope('email');
+
+  /// 애플 로그인 창을 사용자가 닫았는지.
+  static bool _appleCancelled(FirebaseAuthException e) =>
+      e.code == 'canceled' || e.code == 'web-context-cancelled';
+
+  @override
+  Future<BackendUser?> signInWithApple() async {
+    try {
+      final credential = await _auth.signInWithProvider(_appleProvider);
+      return _user(credential.user!);
+    } on FirebaseAuthException catch (e) {
+      if (_appleCancelled(e)) return null;
+      if (e.code == 'account-exists-with-different-credential') {
+        throw const AuthException('이미 이메일로 가입한 주소예요. 이메일로 로그인해주세요');
+      }
+      throw _error(e, fallback: 'Apple 로그인을 하지 못했어요. 다시 시도해주세요');
+    } catch (e) {
+      throw _error(e, fallback: 'Apple 로그인을 하지 못했어요. 다시 시도해주세요');
     }
   }
 
@@ -479,9 +512,7 @@ class FirebaseAccountBackend implements AccountBackend {
     final u = _auth.currentUser;
     if (u == null) return null;
     if (u.uid.startsWith('kakao:')) return LoginMethod.kakao;
-    final google = u.providerData.any((p) => p.providerId == 'google.com');
-    final password = u.providerData.any((p) => p.providerId == 'password');
-    return google && !password ? LoginMethod.google : LoginMethod.email;
+    return _socialProvider(u) ?? LoginMethod.email;
   }
 
   @override
@@ -491,7 +522,9 @@ class FirebaseAccountBackend implements AccountBackend {
     if (user == null || method == null) {
       throw const AuthException('로그인이 필요해요');
     }
-    // 본인 확인. 이메일·구글은 Firebase에서 다시 로그인해 로그인 시각을 새로 만들고(서버가 5분 안인지 봅니다),
+    // 애플은 탈퇴할 때 애플과의 연결도 끊어야 해서(애플 규칙), 다시 로그인하며 받은 확인 코드를 둡니다.
+    String? appleCode;
+    // 본인 확인. 이메일·구글·애플은 Firebase에서 다시 로그인해 로그인 시각을 새로 만들고(서버가 5분 안인지 봅니다),
     // 카카오는 방금 받은 로그인 결과를 서버 함수에 보내 서버가 같은 계정인지 직접 확인합니다.
     final data = <String, Object?>{};
     switch (method) {
@@ -531,6 +564,21 @@ class FirebaseAccountBackend implements AccountBackend {
         } catch (e) {
           throw _error(e, fallback: '본인 확인을 하지 못했어요. 다시 시도해주세요');
         }
+      case LoginMethod.apple:
+        try {
+          final credential = await user
+              .reauthenticateWithProvider(_appleProvider)
+              .timeout(_timeout);
+          appleCode = credential.additionalUserInfo?.authorizationCode;
+        } on FirebaseAuthException catch (e) {
+          if (_appleCancelled(e)) return false;
+          if (e.code == 'user-mismatch') {
+            throw const AuthException('가입한 Apple 계정으로 로그인해주세요');
+          }
+          throw _error(e, fallback: '본인 확인을 하지 못했어요. 다시 시도해주세요');
+        } on TimeoutException {
+          throw const AuthException('본인 확인을 하지 못했어요. 다시 시도해주세요');
+        }
       case LoginMethod.kakao:
         final OAuthToken? token;
         try {
@@ -540,6 +588,17 @@ class FirebaseAccountBackend implements AccountBackend {
         }
         if (token == null) return false;
         data['kakaoAccessToken'] = token.accessToken;
+    }
+    // 애플은 우리 앱과의 연결을 끊습니다. 끊으려면 로그인이 살아 있어야 해서 서버가 계정을 지우기 전에 합니다.
+    // 실패해도 탈퇴는 이어 갑니다(사용자는 아이폰 설정에서 직접 끊을 수 있습니다).
+    if (appleCode != null) {
+      try {
+        await _auth
+            .revokeTokenWithAuthorizationCode(appleCode)
+            .timeout(_timeout);
+      } catch (_) {
+        // 애플에 닿지 못했으면 그대로 둡니다.
+      }
     }
     try {
       await FirebaseFunctions.instanceFor(region: 'asia-northeast3')

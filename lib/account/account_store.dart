@@ -306,6 +306,10 @@ class AccountStore extends ChangeNotifier {
   Future<SocialLoginResult> loginWithGoogle() =>
       _loginWithSocial(backend.signInWithGoogle);
 
+  /// 애플로 로그인합니다. 흐름은 [loginWithKakao]와 같습니다.
+  Future<SocialLoginResult> loginWithApple() =>
+      _loginWithSocial(backend.signInWithApple);
+
   Future<SocialLoginResult> _loginWithSocial(
     Future<BackendUser?> Function() signIn,
   ) async {
@@ -333,7 +337,7 @@ class AccountStore extends ChangeNotifier {
   }
 
   /// 소셜 로그인으로 처음 들어온 사람의 프로필을 만듭니다. 이메일·비밀번호는 받지 않고,
-  /// 구글처럼 계정에 이메일이 있으면 그 이메일을 저장합니다(카카오는 빈 값).
+  /// 구글·애플처럼 계정에 이메일이 있으면 그 이메일을 저장합니다(카카오는 빈 값).
   Future<void> completeSocialProfile(RegistrationData data) async {
     final user = _user;
     if (user == null || !user.social) {
