@@ -25,6 +25,10 @@ import 'crew_run_pages.dart' show crewRunColor;
 
 /// 팀원별 기록을 늘어놓는 기준(시안 17-6).
 enum TeamSort {
+  /// 페이스순·거리순·시간순 순위를 더해 합이 작은 사람부터(가중치 없음, 2026-12-04 사용자 결정).
+  /// 처음 고른 기준입니다.
+  overall('종합'),
+
   /// 빠른 페이스부터.
   pace('페이스순'),
 
@@ -54,9 +58,31 @@ int? teamPace(CrewTeamEntry e) =>
     e.distanceKm < 0.01 ? null : (e.movingSeconds / e.distanceKm).round();
 
 /// 팀 기록을 [sort] 기준으로 줄 세웁니다. 페이스가 없는(거의 안 달린) 사람은 페이스순 맨 뒤입니다.
+/// [TeamSort.overall]은 세 순위의 합이 작은 사람부터이고, 합이 같으면 같은 순위입니다.
+/// 거의 안 달려 페이스가 없는 사람은 종합에서도 맨 뒤입니다.
 List<TeamRow> rankTeam(Map<String, CrewTeamEntry> team, TeamSort sort) {
+  if (sort == TeamSort.overall) {
+    final sum = <String, int>{for (final m in team.keys) m: 0};
+    for (final s in [TeamSort.pace, TeamSort.distance, TeamSort.time]) {
+      for (final r in rankTeam(team, s)) {
+        sum[r.uid] = sum[r.uid]! + r.rank;
+      }
+    }
+    // 페이스가 없는 사람은 합에 큰 값을 더해 맨 뒤로 보냅니다.
+    int key(String m) => sum[m]! + (teamPace(team[m]!) == null ? 1 << 20 : 0);
+    final uids = team.keys.toList()..sort((a, b) => key(a).compareTo(key(b)));
+    final rows = <TeamRow>[];
+    for (final (i, m) in uids.indexed) {
+      final same = i > 0 && key(uids[i - 1]) == key(m);
+      rows.add(
+        TeamRow(uid: m, rank: same ? rows.last.rank : i + 1, entry: team[m]!),
+      );
+    }
+    return rows;
+  }
   // 작을수록 앞입니다.
   num key(CrewTeamEntry e) => switch (sort) {
+    TeamSort.overall => 0,
     TeamSort.pace => teamPace(e) ?? 1 << 30,
     TeamSort.distance => -e.distanceKm,
     TeamSort.time => -e.movingSeconds,
@@ -132,7 +158,7 @@ class _CrewTeamResultPageState extends State<CrewTeamResultPage> {
 
   /// 지도에서 진하게 볼 사람. null이면 전체.
   String? _focus;
-  TeamSort _sort = TeamSort.pace;
+  TeamSort _sort = TeamSort.overall;
   bool _sharing = false, _shared = false;
   final _notices = Notices();
   final _map = RunneryMapController();
@@ -392,9 +418,8 @@ class _CrewTeamResultPageState extends State<CrewTeamResultPage> {
           _row(run, row, first: i == 0, early: early),
         const SizedBox(height: 12),
         Text(
-          early
-              ? '지도와 팀원별 기록 모두 팀이 끝난 $endClock을 기준으로 보여 줘요. 같은 값이면 같은 순위예요.'
-              : '마지막 팀원이 끝난 $endClock을 기준으로 팀 기록이 확정됐어요. 팀 종료 뒤에 더 달린 기록은 개인 기록에만 남아요.',
+          '${_sort == TeamSort.overall ? '종합은 페이스·거리·시간 순위를 더해 합이 작은 순서예요. ' : ''}'
+          '${early ? '지도와 팀원별 기록 모두 팀이 끝난 $endClock을 기준으로 보여 줘요. 같은 값이면 같은 순위예요.' : '마지막 팀원이 끝난 $endClock을 기준으로 팀 기록이 확정됐어요. 팀 종료 뒤에 더 달린 기록은 개인 기록에만 남아요.'}',
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w500,
