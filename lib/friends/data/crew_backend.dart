@@ -50,6 +50,9 @@ abstract class CrewBackend {
   /// 글자 메시지를 보내고, 목록에 보일 마지막 메시지도 바꿉니다.
   Future<void> sendMessage(String id, String uid, String text);
 
+  /// 끝난 모집 [runId]를 채팅방에 카드로 올립니다. [text]는 예전 앱이 보여 줄 글입니다.
+  Future<void> shareRun(String id, String uid, String runId, String text);
+
   /// [since] 뒤에 온 메시지 수(안 읽은 메시지).
   Future<int> countSince(String id, DateTime since);
 
@@ -372,6 +375,30 @@ class FirebaseCrewBackend implements CrewBackend {
           }))
         .commit();
   }, '메시지를 보내지 못했어요');
+
+  @override
+  Future<void> shareRun(String id, String uid, String runId, String text) =>
+      _run(() {
+        final preview = text.length > CrewLastMessage.maxText
+            ? text.substring(0, CrewLastMessage.maxText)
+            : text;
+        return (_db.batch()
+              ..set(_messages(id).doc(), {
+                'uid': uid,
+                'kind': CrewMessageKind.share.name,
+                'text': text,
+                'runId': runId,
+                'createdAt': FieldValue.serverTimestamp(),
+              })
+              ..update(_crews.doc(id), {
+                'lastMessage': {
+                  'uid': uid,
+                  'text': preview,
+                  'at': FieldValue.serverTimestamp(),
+                },
+              }))
+            .commit();
+      }, '공유하지 못했어요');
 
   @override
   Future<int> countSince(String id, DateTime since) => _run(() async {

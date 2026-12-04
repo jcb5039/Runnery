@@ -91,6 +91,7 @@ class FakeCrewBackend implements CrewBackend {
     CrewMessageKind kind, {
     String text = '',
     String? target,
+    String? runId,
     DateTime? at,
   }) {
     (messagesById[id] ??= []).add(
@@ -100,6 +101,7 @@ class FakeCrewBackend implements CrewBackend {
         kind: kind,
         text: text,
         target: target,
+        runId: runId,
         createdAt: at ?? clock(),
       ),
     );
@@ -166,6 +168,23 @@ class FakeCrewBackend implements CrewBackend {
   Future<void> sendMessage(String id, String uid, String text) async {
     final c = _member(id, uid);
     _message(id, uid, CrewMessageKind.text, text: text);
+    _put(
+      _copy(
+        c,
+        lastMessage: CrewLastMessage(uid: uid, text: text, at: clock()),
+      ),
+    );
+  }
+
+  @override
+  Future<void> shareRun(
+    String id,
+    String uid,
+    String runId,
+    String text,
+  ) async {
+    final c = _member(id, uid);
+    _message(id, uid, CrewMessageKind.share, text: text, runId: runId);
     _put(
       _copy(
         c,

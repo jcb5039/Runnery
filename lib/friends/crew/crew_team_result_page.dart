@@ -253,8 +253,10 @@ class _CrewTeamResultPageState extends State<CrewTeamResultPage> {
       _ => '',
     };
     try {
-      await _store.send(
+      // 채팅방에는 시안 E 카드로 올라갑니다(2026-12-05). 글은 예전 앱과 크루 목록 미리보기용이에요.
+      await _store.shareRun(
         widget.crewId,
+        run.id,
         // 팀 거리 합계·평균 같은 팀 통계는 넣지 않습니다(함께한 시간만).
         "'${run.title}' 함께 달린 기록: ${run.team.length}명이$minutes 함께 달렸어요",
       );
@@ -434,7 +436,7 @@ class _CrewTeamResultPageState extends State<CrewTeamResultPage> {
             Expanded(
               child: FriendSheetButton(
                 label: _shared ? '공유했어요' : '크루 채팅방에 공유',
-                filled: true,
+                // '완료'와 같은 테두리 버튼(2026-12-05).
                 height: 56,
                 onPressed: _sharing || _shared ? null : () => _share(run),
               ),

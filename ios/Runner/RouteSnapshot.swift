@@ -23,11 +23,15 @@ enum RouteSnapshotChannel {
       else { return result(FlutterMethodNotImplemented) }
       // 라이트 모드면 경로 아래 테두리를 흰색으로 그립니다(없으면 다크).
       let light = args["light"] as? Bool ?? false
+      // 구간(새 구간 시작마다 하나)별 색(ARGB). 크루 카드에서 사람마다 고른 색으로 그릴 때 넘깁니다.
+      // 없으면 예전처럼 주황 경로 하나와 출발·도착 점을 그립니다.
+      let colors = (args["colors"] as? [NSNumber])?.map { $0.uint32Value }
       snapshot(
         style: style,
         light: light,
         points: zip(lats, lngs).map { CLLocationCoordinate2D(latitude: $0, longitude: $1) },
         starts: starts,
+        colors: colors,
         size: CGSize(width: size, height: size),
         output: URL(fileURLWithPath: output),
         done: { result($0) }
@@ -40,6 +44,7 @@ enum RouteSnapshotChannel {
     light: Bool,
     points: [CLLocationCoordinate2D],
     starts: [Bool],
+    colors: [UInt32]?,
     size: CGSize,
     output: URL,
     done: @escaping (Bool) -> Void
@@ -60,7 +65,10 @@ enum RouteSnapshotChannel {
     snapshotter.start { snapshot, _ in
       running.remove(snapshotter)
       guard let snapshot else { return done(false) }
-      let image = drawRoute(on: snapshot, points: points, starts: starts, light: light)
+      let image =
+        colors.map {
+          drawColoredRoutes(on: snapshot, points: points, starts: starts, colors: $0, light: light)
+        } ?? drawRoute(on: snapshot, points: points, starts: starts, light: light)
       do {
         try image.pngData()?.write(to: output, options: .atomic)
         done(true)
@@ -127,6 +135,51 @@ enum RouteSnapshotChannel {
       }
       dot(points.last!, fill: UIColor(red: 1, green: 0.478, blue: 0, alpha: 1))
       dot(points.first!, fill: .white)
+    }
+  }
+
+  /// 크루 카드용: 구간마다 받은 색으로 경로를 그립니다(어두운·흰 테두리는 같음, 점은 그리지 않음).
+  private static func drawColoredRoutes(
+    on snapshot: MLNMapSnapshot,
+    points: [CLLocationCoordinate2D],
+    starts: [Bool],
+    colors: [UInt32],
+    light: Bool
+  ) -> UIImage {
+    let base = snapshot.image
+    let format = UIGraphicsImageRendererFormat()
+    format.scale = base.scale
+    var paths: [UIBezierPath] = []
+    for (i, point) in points.enumerated() {
+      let p = snapshot.point(for: point)
+      if starts[i] || i == 0 {
+        let path = UIBezierPath()
+        path.lineCapStyle = .round
+        path.lineJoinStyle = .round
+        path.move(to: p)
+        paths.append(path)
+      } else {
+        paths.last?.addLine(to: p)
+      }
+    }
+    func color(_ argb: UInt32) -> UIColor {
+      UIColor(
+        red: CGFloat((argb >> 16) & 0xFF) / 255,
+        green: CGFloat((argb >> 8) & 0xFF) / 255,
+        blue: CGFloat(argb & 0xFF) / 255,
+        alpha: CGFloat((argb >> 24) & 0xFF) / 255
+      )
+    }
+    return UIGraphicsImageRenderer(size: base.size, format: format).image { _ in
+      base.draw(at: .zero)
+      for (i, path) in paths.enumerated() {
+        (light ? UIColor(white: 1, alpha: 0.9) : UIColor(white: 0, alpha: 0.55)).setStroke()
+        path.lineWidth = 5
+        path.stroke()
+        color(i < colors.count ? colors[i] : 0xFFFF7A00).setStroke()
+        path.lineWidth = 3
+        path.stroke()
+      }
     }
   }
 }

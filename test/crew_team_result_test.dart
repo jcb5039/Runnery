@@ -184,6 +184,9 @@ void main() {
         crews.messagesById[crewId]!.last.text,
         contains('물빛광장 5 km 같이 뛰어요'),
       );
+      // 채팅방에는 시안 E 카드로 올라가요(2026-12-05).
+      expect(crews.messagesById[crewId]!.last.kind, CrewMessageKind.share);
+      expect(crews.messagesById[crewId]!.last.runId, isNotNull);
     });
 
     testWidgets('아직 달리던 사람이 있을 때 끝난 기록: 안내와 종료 시점 기록 표시', (tester) async {

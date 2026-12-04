@@ -386,7 +386,9 @@ void main() {
       expect(crews.runs['$crewId/$runId']!.members, [minji.uid]);
     });
 
-    testWidgets('출발하면 카드에 러닝 진행 중이 보이고, 팀이 끝나면 기록 보기가 나와요', (tester) async {
+    testWidgets('출발하면 카드에 러닝 진행 중이 보이고, 팀이 끝나면 끝난 카드(참여 안 함)를 눌러 기록을 봐요', (
+      tester,
+    ) async {
       late String key;
       await tester.runAsync(() async {
         await setUpCrew();
@@ -418,11 +420,92 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('러닝 진행 중'), findsNothing);
       expect(find.widgetWithText(FilledButton, '대기실로 가기'), findsNothing);
-      await tester.tap(find.widgetWithText(OutlinedButton, '기록 보기'));
+      // 2026-12-05 시안 E: 달리지 않은 사람에게는 '참여 안 함'과 합친 거리가 보여요.
+      expect(find.byType(CrewRunDoneCard), findsOneWidget);
+      expect(find.textContaining('참여 안 함'), findsOneWidget);
+      expect(find.text('2/20명 참여'), findsNothing);
+      expect(find.textContaining('km 합계'), findsOneWidget);
+      await tester.tap(find.byType(CrewRunDoneCard));
       await tester.pumpAndSettle();
       // 17-6 함께 달린 기록 화면이 열려요.
       expect(find.text('함께 달린 기록'), findsOneWidget);
       expect(find.text('팀원별 기록'), findsOneWidget);
+    });
+
+    testWidgets('달린 사람에게는 끝난 카드에 참여함·내 거리·경로 그림이 보이고, 공유하면 같은 카드가 하나 더 올라가요', (
+      tester,
+    ) async {
+      late String runId;
+      await tester.runAsync(() async {
+        await setUpCrew();
+        runId = await as(
+          minji,
+          () => storeFor(minji).openRun(crewId, '반포대교 한 바퀴'),
+        );
+        final key = '$crewId/$runId';
+        crews.runs[key] = CrewRun(
+          id: runId,
+          crewId: crewId,
+          host: minji.uid,
+          title: '반포대교 한 바퀴',
+          members: [minji.uid, haeun.uid],
+          colors: {minji.uid: 0, haeun.uid: 12},
+          status: CrewRunStatus.ended,
+          startedAt: DateTime(2026, 12, 4, 19, 30),
+          endedAt: DateTime(2026, 12, 4, 20, 2),
+          team: {
+            minji.uid: const CrewTeamEntry(
+              distanceKm: 5.24,
+              movingSeconds: 1880,
+            ),
+            haeun.uid: const CrewTeamEntry(
+              distanceKm: 4.88,
+              movingSeconds: 1865,
+            ),
+          },
+        );
+        crews.routesByRun[key] = {
+          minji.uid: CrewRunRoute(
+            uid: minji.uid,
+            color: 0,
+            points: const [(37.51, 126.99), (37.512, 126.995), (37.515, 127.0)],
+          ),
+        };
+      });
+      friends = FriendStore(backend: server, me: () => minji);
+      store = storeFor(minji);
+      await open(
+        tester,
+        CrewRoomPage(id: crewId, friends: friends, store: store),
+      );
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('참여함 · '), findsOneWidget);
+      expect(find.textContaining('12월 4일 (금) 오후 7:30'), findsOneWidget);
+      expect(find.textContaining('5.24 km 나'), findsOneWidget);
+      expect(find.textContaining('31:20'), findsOneWidget);
+      // 숫자 줄이 길면 다음 줄로 넘어가고, 인원이 잘리지 않아요.
+      expect(find.text('2명'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      expect(
+        find.descendant(
+          of: find.byType(CrewRunRouteThumb),
+          matching: find.byType(CustomPaint),
+        ),
+        findsWidgets,
+      );
+
+      await tester.runAsync(
+        () => as(
+          minji,
+          () => store.shareRun(crewId, runId, "'반포대교 한 바퀴' 함께 달린 기록"),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(CrewRunDoneCard), findsNWidgets(2));
+      final shared = crews.messagesById[crewId]!.last;
+      expect(shared.kind, CrewMessageKind.share);
+      expect(shared.runId, runId);
     });
 
     // BUG-01(QA.md): 얼굴이 3개 이상이면 카드의 간격 폭이 음수가 되어 화면이 깨졌어요. 최대 20명(2026-12-03).
@@ -454,7 +537,11 @@ void main() {
             CrewRoomPage(id: crewId, friends: friends, store: store),
           );
           expect(tester.takeException(), isNull);
-          expect(find.text('$n/20명 참여'), findsOneWidget);
+          // 끝난 모집은 인원 줄 없이 시안 E 카드로 보여요(2026-12-05).
+          expect(
+            find.text('$n/20명 참여'),
+            status == CrewRunStatus.ended ? findsNothing : findsOneWidget,
+          );
         });
       }
     }

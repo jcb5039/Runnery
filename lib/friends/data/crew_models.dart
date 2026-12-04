@@ -172,7 +172,9 @@ class CrewLastMessage {
 }
 
 /// 채팅방 메시지 종류. 글자 말고는 들어옴·나감·내보냄 안내와 함께 달리기 모집 카드(run)입니다.
-enum CrewMessageKind { text, join, leave, kick, run }
+/// share: 끝난 모집을 '크루 채팅방에 공유'로 올린 카드(2026-12-05). 예전 앱은 모르는 종류라
+/// 글(text)로 보여 줍니다.
+enum CrewMessageKind { text, join, leave, kick, run, share }
 
 /// 채팅방 메시지 하나.
 @immutable
@@ -196,7 +198,7 @@ class CrewMessage {
   /// 내보냄(kick)이면 내보낸 사람.
   final String? target;
 
-  /// 모집 카드(run)면 그 모집 번호. 제목은 [text]에 있습니다.
+  /// 모집 카드(run)·공유 카드(share)면 그 모집 번호. 모집 카드의 제목은 [text]에 있습니다.
   final String? runId;
 
   /// 서버 시각. 막 보낸 메시지는 서버가 시각을 정하기 전이라 null일 수 있습니다.
