@@ -16,6 +16,7 @@ const {
   ROOT: LIVE_ROOT,
   mirrorUpdates,
   liveFromState,
+  seenFromState,
   routePoints,
   livesFromState,
 } = require('./crew_live');
@@ -126,7 +127,7 @@ function runToDoc(r) {
 
 /**
  * 크루 함께 달리기 모집: 열기(create)·참여(join)·색 고르기(color)·준비(ready)·나가기(leave)·시작(start),
- * 출발한 뒤 각자 끝내기(finish)·팀장의 팀 끝내기(end).
+ * 출발한 뒤 각자 끝내기(finish)·팀장의 팀 끝내기(end)·앱을 꺼서 중간에 빠지기(quit).
  * 한 사람이 모집 하나만 열고 하나에만 참여하기, 20명 제한, 팀장이 나가면 닫기처럼 여러 사람이 동시에 눌러도
  * 지켜야 하는 규칙이라 서버가 트랜잭션으로 한 번에 하나씩 처리합니다. 판단은 crew_run.js의 decide를 봅니다.
  * 앱은 모집 문서를 읽기만 하고(보안 규칙에서 쓰기를 막음), 바꾸는 건 모두 이 함수로 합니다.
@@ -176,8 +177,8 @@ exports.crewRun = onCall({ region: REGION, maxInstances: 20 }, async (request) =
           if (mine.exists || theirs.exists) blockedPairs.add(m);
         }
       }
-      // 팀 끝내기·종료 투표는 아직 달리는 사람의 지금 기록(실시간 상태)으로 팀 기록을 남깁니다.
-      const live = action === 'end' || action === 'vote' ? await readLive(runRef.id, run) : {};
+      // 팀 끝내기·종료 투표·중간에 빠지기는 아직 달리는 사람의 지금 기록(실시간 상태)으로 기록을 남깁니다.
+      const live = action === 'end' || action === 'vote' || action === 'quit' ? await readLive(runRef.id, run) : {};
       const result = decide({
         live,
         action,
@@ -401,9 +402,14 @@ async function saveTeamRoutes(db, crewId, runRef, run) {
  * 트랜잭션에 묶이지 않습니다(트랜잭션이 다시 돌면 다시 읽음). 5초마다 바뀌는 값이라 이것으로 충분합니다.
  */
 async function readLive(runId, run) {
-  if (!run || !(run.members || []).length) return {};
-  const snap = await liveDb().ref(`${LIVE_ROOT}/${runId}/state`).get();
-  return liveFromState(snap.val(), run.members);
+  return (await readLiveSeen(runId, run)).live;
+}
+
+/** [readLive]와 함께 각자 마지막으로 소식을 보낸 시각(seen)도 돌려줍니다. 5분마다 하는 확인이 씁니다. */
+async function readLiveSeen(runId, run) {
+  if (!run || !(run.members || []).length) return { live: {}, seen: {} };
+  const state = (await liveDb().ref(`${LIVE_ROOT}/${runId}/state`).get()).val();
+  return { live: liveFromState(state, run.members), seen: seenFromState(state, run.members) };
 }
 
 /**
@@ -441,8 +447,8 @@ exports.crewRunTick = onSchedule({ region: REGION, schedule: 'every 5 minutes', 
       await db.runTransaction(async (t) => {
         endedRun = null;
         const run = runFromDoc((await t.get(runRef)).data());
-        const live = await readLive(runId, run);
-        const result = decideTick(run, live, Date.now());
+        const { live, seen } = await readLiveSeen(runId, run);
+        const result = decideTick(run, live, Date.now(), seen);
         mirrorRun = result.run || run;
         if (result.run && result.run.status === 'ended' && (!run || run.status !== 'ended')) endedRun = result.run;
         const clears = [];

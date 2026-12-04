@@ -79,11 +79,7 @@ class _CrewTabState extends State<CrewTab> {
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: _CrewAction(
-                  label: '크루 만들기',
-                  filled: true,
-                  onPressed: _openNew,
-                ),
+                child: _CrewAction(label: '크루 만들기', onPressed: _openNew),
               ),
             ],
           ),
@@ -331,18 +327,16 @@ class CrewTile extends StatelessWidget {
   }
 }
 
-/// 크루 목록 위쪽 버튼(높이 44, 둥근). [filled]면 흰 바탕, 아니면 테두리만.
+/// 크루 목록 위쪽 버튼(높이 44, 둥근, 주황 바탕).
 class _CrewAction extends StatelessWidget {
   const _CrewAction({
     required this.label,
     required this.onPressed,
-    this.filled = false,
     this.semanticLabel,
   });
 
   final String label;
   final VoidCallback onPressed;
-  final bool filled;
   final String? semanticLabel;
 
   @override
@@ -352,34 +346,23 @@ class _CrewAction extends StatelessWidget {
       fontWeight: FontWeight.w700,
       letterSpacing: -0.18,
     );
-    final shape = const StadiumBorder();
+    // 두 버튼 모두 함께 달리기 탭의 '함께 달리기 약속 잡기' 카드와 같은 주황 바탕·검정 글자입니다(2026-12-03).
     return Semantics(
       label: semanticLabel,
       excludeSemantics: semanticLabel != null,
       button: true,
       child: SizedBox(
         height: 44,
-        child: filled
-            ? FilledButton(
-                onPressed: onPressed,
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.textPrimary,
-                  foregroundColor: AppColors.background,
-                  shape: shape,
-                  textStyle: text,
-                ),
-                child: Text(label),
-              )
-            : OutlinedButton(
-                onPressed: onPressed,
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.textPrimary,
-                  side: BorderSide(color: AppColors.borderDefault),
-                  shape: shape,
-                  textStyle: text,
-                ),
-                child: Text(label),
-              ),
+        child: FilledButton(
+          onPressed: onPressed,
+          style: FilledButton.styleFrom(
+            backgroundColor: AppColors.primary,
+            foregroundColor: const Color(0xFF0B0B0B),
+            shape: const StadiumBorder(),
+            textStyle: text,
+          ),
+          child: Text(label),
+        ),
       ),
     );
   }

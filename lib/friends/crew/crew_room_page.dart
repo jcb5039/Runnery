@@ -707,7 +707,8 @@ class _BubbleText extends StatelessWidget {
     child: Container(
       padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
       decoration: BoxDecoration(
-        color: mine ? AppColors.textPrimary : AppColors.card,
+        // 내 말풍선도 다른 사람 말풍선과 같은 색입니다(2026-12-03). 내 말은 오른쪽에 붙어 구분됩니다.
+        color: AppColors.card,
         borderRadius: mine
             ? const BorderRadius.only(
                 topLeft: Radius.circular(16),
@@ -729,11 +730,7 @@ class _BubbleText extends StatelessWidget {
           height: 1.4,
           letterSpacing: -0.15,
           fontStyle: hidden ? FontStyle.italic : null,
-          color: hidden
-              ? AppColors.textTertiary
-              : mine
-              ? AppColors.background
-              : AppColors.textPrimary,
+          color: hidden ? AppColors.textTertiary : AppColors.textPrimary,
         ),
       ),
     ),

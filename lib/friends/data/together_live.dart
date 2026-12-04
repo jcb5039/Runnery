@@ -169,7 +169,7 @@ class TogetherLive extends ChangeNotifier {
     if (_started || _closed) return;
     _started = true;
     _membersSub = _channel.watchMembers().listen((_) {
-      if (!_closed) notifyListeners();
+      if (!_closed && !_disposed) notifyListeners();
     }, onError: (Object _) {});
     _liveSub = _channel.watchLive().listen(_onLive, onError: (Object _) {});
     _timer = Timer.periodic(interval, (_) => _publish());
@@ -237,7 +237,8 @@ class TogetherLive extends ChangeNotifier {
       a.position == b.position;
 
   void _onLive(List<LiveRun> runs) {
-    if (_closed) return;
+    // 크루는 닫을 때 마지막 상태를 한 번 더 올리느라 바로 닫히지 않아, 그 사이에 온 소식은 버립니다.
+    if (_closed || _disposed) return;
     final now = _clock();
     final next = {for (final r in runs) r.uid: r};
     // 친구가 올릴 때마다 서버 시각(updatedAt)이 바뀝니다. 멈춰 있어도 [heartbeat]마다 새 소식이 옵니다.
@@ -301,8 +302,12 @@ class TogetherLive extends ChangeNotifier {
     }
   }
 
+  /// 화면이 닫혀 [dispose]됐으면 true. 그 뒤로는 화면에 알리지 않습니다.
+  bool _disposed = false;
+
   @override
   void dispose() {
+    _disposed = true;
     unawaited(close());
     super.dispose();
   }

@@ -189,5 +189,54 @@ void main() {
       await tester.pump();
       expect(find.text('기록을 찾을 수 없어요'), findsOneWidget);
     });
+
+    testWidgets('이름을 누르면 경로가 없는 사람은 안내, 크게 보기는 열고 닫으면 고른 사람이 이어져요', (
+      tester,
+    ) async {
+      await tester.runAsync(() async {
+        await setUpRun(done);
+        // 이서준만 경로가 남았고, 김민지·박하은은 짧게 달려 경로가 없어요.
+        crews.routesByRun['$crewId/r1'] = {
+          'u3': const CrewRunRoute(
+            uid: 'u3',
+            color: 2,
+            points: [(37.52, 126.93), (37.53, 126.94)],
+          ),
+        };
+      });
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CrewTeamResultPage(crewId: crewId, runId: 'r1'),
+        ),
+      );
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump();
+
+      // 지도 아래 칩(앞쪽)을 눌러요.
+      await tester.tap(find.text('박하은').first);
+      await tester.pump();
+      expect(find.text('짧게 달려서 경로가 남지 않았어요'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 3));
+      expect(find.text('짧게 달려서 경로가 남지 않았어요'), findsNothing);
+
+      await tester.tap(find.byTooltip('지도 크게 보기'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CrewRouteMapPage), findsOneWidget);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(CrewRouteMapPage),
+          matching: find.text('이서준'),
+        ),
+      );
+      await tester.pump();
+      await tester.tap(find.byTooltip('닫기'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CrewRouteMapPage), findsNothing);
+      // 큰 지도에서 고른 이서준이 작은 지도 칩에서도 골라져 있어요.
+      final chip = tester.widget<TeamRouteChip>(
+        find.widgetWithText(TeamRouteChip, '이서준'),
+      );
+      expect(chip.selected, isTrue);
+    });
   });
 }

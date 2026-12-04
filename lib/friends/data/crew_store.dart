@@ -148,6 +148,8 @@ class CrewStore extends ChangeNotifier {
             notifyListeners();
           },
         );
+    // 앱을 꺼서 러닝 화면이 사라진 함께 달리기가 있으면 빠져나옵니다.
+    unawaited(quitAbandonedRun());
     _inviteSub ??= backend.watchInvites(me.uid).listen((invites) {
       if (me.uid != _owner) return;
       _invites = invites;
@@ -482,6 +484,37 @@ class CrewStore extends ChangeNotifier {
   Future<void> leaveRun(CrewRun run) async {
     _require();
     await backend.runAction(run.crewId, 'leave', runId: run.id);
+  }
+
+  /// 앱을 다시 켤 때 이미 확인한 계정. 앱을 켜 둔 동안 한 계정에 한 번만 확인합니다.
+  final Set<String> _abandonChecked = {};
+
+  /// 앱을 완전히 꺼서 러닝 화면이 사라진 함께 달리기에서 빠집니다. 출발한 모집에 들어가 있는데 내 기록이
+  /// 없으면 그때까지 달린 기록으로 끝내고 모집에서 완전히 빠져, 새 모집을 열거나 다른 모집에 들어갈 수
+  /// 있게 합니다. 앱을 켠 직후(러닝을 시작하기 전)에 [start]가 한 번 부릅니다.
+  Future<void> quitAbandonedRun() async {
+    final PublicProfile me;
+    try {
+      me = _require();
+    } on FriendException {
+      return;
+    }
+    if (!_abandonChecked.add(me.uid)) return;
+    try {
+      final lock = await backend.myRunLock(me.uid);
+      if (lock == null) return;
+      final run = await backend.watchRun(lock.crewId, lock.runId).first;
+      if (run == null ||
+          !run.isStarted ||
+          !run.members.contains(me.uid) ||
+          run.results.containsKey(me.uid)) {
+        return;
+      }
+      await backend.runAction(lock.crewId, 'quit', runId: lock.runId);
+    } on FriendException {
+      // 인터넷이 없으면 다음에 앱을 켤 때 다시 확인합니다.
+      _abandonChecked.remove(me.uid);
+    }
   }
 
   /// 팀장이 러닝 시작을 누릅니다. 모두 준비돼 있어야 합니다.

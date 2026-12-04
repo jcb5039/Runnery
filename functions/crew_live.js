@@ -42,6 +42,20 @@ function liveFromState(state, members) {
 }
 
 /**
+ * 각자 마지막으로 소식(위치)을 보낸 시각(밀리초, 명단 [members]에 있는 사람 중 보낸 적 있는 사람만).
+ * 팀 끝내기를 맡은 사람의 앱이 꺼졌는지 볼 때 씁니다(crew_run.js decideTick).
+ */
+function seenFromState(state, members) {
+  const seen = {};
+  if (!state || typeof state !== 'object') return seen;
+  for (const m of members || []) {
+    const s = state[m];
+    if (s && typeof s === 'object' && typeof s.at === 'number' && Number.isFinite(s.at)) seen[m] = s.at;
+  }
+  return seen;
+}
+
+/**
  * 한 사람의 RTDB 길(목록 또는 표 모양)을 기존 팀 기록 경로 처리(crew_route.js)가 읽는 '순서,위도,경도' 글자로.
  * 번호가 0부터 이어지면 RTDB는 목록(빈칸은 null)으로, 아니면 표로 줍니다.
  */
@@ -83,6 +97,7 @@ module.exports = {
   ROOT,
   mirrorUpdates,
   liveFromState,
+  seenFromState,
   routePoints,
   livesFromState,
   accountPaths,

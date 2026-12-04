@@ -93,8 +93,12 @@ abstract class CrewBackend {
   /// 모집 하나를 계속 지켜봅니다. 없으면 null.
   Stream<CrewRun?> watchRun(String crewId, String runId);
 
+  /// 내가 지금 들어가 있는 모집(크루 번호, 모집 번호). 서버 `crewRunners/{uid}`이고, 없으면 null.
+  Future<({String crewId, String runId})?> myRunLock(String uid);
+
   /// 모집 일을 서버 함수에 맡깁니다: create(title) · join · color(color) · ready(ready) · leave · start ·
-  /// finish(result: 내 기록) · end(팀장의 팀 끝내기) · vote(voteEnd: 종료 투표에 종료/끝내지 않기).
+  /// finish(result: 내 기록) · end(팀장의 팀 끝내기) · vote(voteEnd: 종료 투표에 종료/끝내지 않기) ·
+  /// quit(앱을 꺼서 러닝 화면이 사라졌을 때 그때까지의 기록으로 끝내고 모집에서 빠지기).
   /// 모집 번호를 돌려줍니다. 규칙에 맞지 않으면 그 이유를 담은 [FriendException]을 던집니다.
   Future<String> runAction(
     String crewId,
@@ -546,10 +550,12 @@ class FirebaseCrewBackend implements CrewBackend {
     if (d == null || host is! String || title is! String) return null;
     final colors = d['colors'], ready = d['ready'];
     final results = d['results'], team = d['team'], vote = d['vote'];
+    final lead = d['lead'];
     return CrewRun(
       id: id,
       crewId: crewId,
       host: host,
+      lead: lead is String && lead.isNotEmpty ? lead : null,
       title: title,
       members: [for (final m in d['members'] as List? ?? const []) '$m'],
       colors: {
@@ -762,6 +768,15 @@ class FirebaseCrewBackend implements CrewBackend {
       .doc(runId)
       .snapshots()
       .map((doc) => _toRun(crewId, doc.id, doc.data()));
+
+  @override
+  Future<({String crewId, String runId})?> myRunLock(String uid) =>
+      _run(() async {
+        final d = (await _db.collection('crewRunners').doc(uid).get()).data();
+        final crewId = d?['crewId'], runId = d?['runId'];
+        if (crewId is! String || runId is! String) return null;
+        return (crewId: crewId, runId: runId);
+      }, '함께 달리기를 확인하지 못했어요');
 
   @override
   Future<String> runAction(

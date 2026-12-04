@@ -4,6 +4,8 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart'
+    show EagerGestureRecognizer, OneSequenceGestureRecognizer;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:geocoding/geocoding.dart';
@@ -1854,6 +1856,12 @@ class RunneryMapController extends ValueNotifier<MapViewport?> {
     await moveTo(target);
   }
 
+  /// 지도가 [_fit]을 맡겨 둡니다(지도가 만들어진 뒤에만 있음).
+  Future<void> Function(List<LatLng> points)? _fitter;
+
+  /// [points]가 모두 보이게 지도를 옮깁니다(부드럽게 움직임). 지도가 아직 없으면 아무것도 하지 않습니다.
+  Future<void> fitTo(List<LatLng> points) async => _fitter?.call(points);
+
   Future<void> moveTo(LatLng target, {double? zoom}) async {
     _followed = target;
     await _map?.animateCamera(
@@ -1868,6 +1876,7 @@ class RunneryMapController extends ValueNotifier<MapViewport?> {
   void dispose() {
     _disposed = true;
     _map = null;
+    _fitter = null;
     super.dispose();
   }
 }
@@ -1892,7 +1901,11 @@ class RunneryMap extends StatefulWidget {
     this.fitPadding = EdgeInsets.zero,
     this.onUserGesture,
     this.routeUpdateInterval = Duration.zero,
+    this.claimGestures = false,
   });
+
+  /// 위아래로 밀리는 목록 안에 둔 지도에서, 지도 위의 손가락 움직임을 목록 대신 지도가 먼저 받게 합니다.
+  final bool claimGestures;
 
   /// 경로를 지도에 다시 보내는 최소 간격. 지도 데이터를 바꿀 때마다 지도 엔진이 글자 배치를 다시 해서
   /// 지명·도로명이 깜빡이므로, 러닝 중처럼 경로가 계속 늘어날 때는 간격을 둡니다.
@@ -2169,9 +2182,9 @@ class _RunneryMapState extends State<RunneryMap> {
     );
   }
 
-  Future<void> _fit() async {
+  Future<void> _fit({List<LatLng>? only, bool animate = false}) async {
     final map = _map;
-    final points = widget.fitPoints;
+    final points = only ?? widget.fitPoints;
     if (map == null || points.length < 2) return;
     var minLat = points.map((p) => p.latitude).reduce(math.min);
     var maxLat = points.map((p) => p.latitude).reduce(math.max);
@@ -2220,12 +2233,18 @@ class _RunneryMapState extends State<RunneryMap> {
         (x(minLng) + x(maxLng)) / 2 + (p.right - p.left) / 2 / world;
     final centerY =
         (y(minLat) + y(maxLat)) / 2 + (p.bottom - p.top) / 2 / world;
-    await map.moveCamera(
-      CameraUpdate.newLatLngZoom(
-        LatLng(lat(centerY), centerX * 360 - 180),
-        zoom,
-      ),
+    final update = CameraUpdate.newLatLngZoom(
+      LatLng(lat(centerY), centerX * 360 - 180),
+      zoom,
     );
+    if (animate) {
+      await map.animateCamera(
+        update,
+        duration: const Duration(milliseconds: 400),
+      );
+    } else {
+      await map.moveCamera(update);
+    }
     widget.controller._update(map.cameraPosition);
   }
 
@@ -2255,7 +2274,12 @@ class _RunneryMapState extends State<RunneryMap> {
       onMapCreated: (controller) {
         _map = controller;
         widget.controller._map = controller;
+        widget.controller._fitter = (points) =>
+            _fit(only: points, animate: true);
       },
+      gestureRecognizers: widget.claimGestures && widget.interactive
+          ? {Factory<OneSequenceGestureRecognizer>(EagerGestureRecognizer.new)}
+          : null,
       onStyleLoadedCallback: _onStyleLoaded,
       // 내 위치는 지도 데이터가 아니라 지도 엔진의 기본 위치 표시(지도 위에 따로 얹는 점)로 그립니다.
       // 위치가 바뀔 때마다 지도 데이터를 바꾸면 화면의 모든 지명·도로명이 다시 배치되며 깜빡였습니다.
