@@ -616,6 +616,40 @@ class CrewStore extends ChangeNotifier {
   Future<Map<String, CrewRunRoute>> runRoutes(String crewId, String runId) =>
       backend.runRoutes(crewId, runId);
 
+  /// 채팅방 카드의 경로 그림용. 끝난 모집의 경로는 바뀌지 않으므로 한 번 받은 것을 앱을 끌 때까지
+  /// 다시 씁니다(채팅을 위아래로 움직여도 서버에서 다시 읽지 않게). 아직 비어 있으면 기억하지 않아요
+  /// (팀이 끝난 직후에는 서버가 경로를 옮겨 적기 전일 수 있어서).
+  Future<Map<String, CrewRunRoute>> cachedRunRoutes(
+    String crewId,
+    String runId,
+  ) async {
+    final key = '$crewId/$runId';
+    final kept = _routeCache[key];
+    if (kept != null) return kept;
+    final routes = await backend.runRoutes(crewId, runId);
+    if (routes.values.any((r) => r.points.length >= 2)) {
+      _routeCache[key] = routes;
+    }
+    return routes;
+  }
+
+  final _routeCache = <String, Map<String, CrewRunRoute>>{};
+
+  /// 끝난 모집을 채팅방에 카드로 올립니다(2026-12-05, 시안 E). [text]는 예전 앱이 카드 대신
+  /// 보여 줄 글이자 크루 목록의 마지막 메시지 미리보기입니다.
+  Future<void> shareRun(String crewId, String runId, String text) async {
+    final me = _require();
+    final body = text.trim();
+    await backend.shareRun(
+      crewId,
+      me.uid,
+      runId,
+      body.length > CrewMessage.maxText
+          ? body.substring(0, CrewMessage.maxText)
+          : body,
+    );
+  }
+
   /// 러닝 화면이 같은 모집 사람들과 실시간 상태를 주고받을 곳.
   LiveChannel liveChannel(String crewId, String runId) =>
       _CrewRunChannel(this, crewId, runId);

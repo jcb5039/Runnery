@@ -570,6 +570,16 @@ service cloud.firestore {
               && crewDoc(crewId).data.owner == request.auth.uid
               && request.resource.data.target in crewDoc(crewId).data.members
               && !(request.resource.data.target in crewAfter(crewId).data.members))
+            // 끝난 크루 모집을 채팅방에 카드로 공유(2026-12-05). 이 크루의 끝난 모집만 올릴 수 있습니다.
+            || (request.resource.data.kind == 'share'
+              && request.resource.data.keys().hasOnly(['uid', 'kind', 'text', 'runId', 'createdAt'])
+              && request.resource.data.text is string
+              && request.resource.data.text.size() >= 1
+              && request.resource.data.text.size() <= 1000
+              && request.resource.data.runId is string
+              && request.resource.data.runId.size() <= 100
+              && request.auth.uid in crewDoc(crewId).data.members
+              && get(/databases/$(database)/documents/crews/$(crewId)/runs/$(request.resource.data.runId)).data.status == 'ended')
           );
         allow update, delete: if false;
       }

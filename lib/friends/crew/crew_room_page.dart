@@ -351,7 +351,11 @@ class _CrewRoomPageState extends State<CrewRoomPage> {
         items.add(_DayLine(day: day));
         lastDay = day;
       }
-      if (m.kind == CrewMessageKind.run && m.runId != null) {
+      // 모집 카드(run)와, 끝난 모집을 공유한 카드(share)는 같은 카드를 씁니다. 공유 카드는 끝난
+      // 모집이라 시안 E 카드로 보입니다(2026-12-05).
+      if ((m.kind == CrewMessageKind.run || m.kind == CrewMessageKind.share) &&
+          m.runId != null &&
+          !(m.kind == CrewMessageKind.share && blocked.contains(m.uid))) {
         // 17-10: 연 사람의 말풍선 자리에 카드가 붙습니다. 참여하지 못하면 카드 바로 아래에 이유가 보입니다.
         items.add(
           Column(
@@ -394,7 +398,8 @@ class _CrewRoomPageState extends State<CrewRoomPage> {
         continue;
       }
       items.add(
-        m.kind == CrewMessageKind.text
+        // 차단한 사람이 공유한 카드도 글과 똑같이 가립니다.
+        m.kind == CrewMessageKind.text || m.kind == CrewMessageKind.share
             ? _Sender(
                 mine: m.uid == me,
                 name: _store.nameOf(m.uid),
@@ -446,7 +451,9 @@ class _CrewRoomPageState extends State<CrewRoomPage> {
     CrewMessageKind.join => '${_store.nameOf(m.uid)} 님이 들어왔어요',
     CrewMessageKind.leave => '${_store.nameOf(m.uid)} 님이 나갔어요',
     CrewMessageKind.kick => '${_store.nameOf(m.target ?? '')} 님을 크루장이 내보냈어요',
-    CrewMessageKind.text || CrewMessageKind.run => m.text,
+    CrewMessageKind.text ||
+    CrewMessageKind.run ||
+    CrewMessageKind.share => m.text,
   };
 
   /// 17-8 아래 입력 줄: 주황 '함께 시작', 테두리 입력 칸(높이 44), 둥근 보내기 버튼.

@@ -77,15 +77,35 @@ class RouteThumbnails {
   Future<File?> forSession(String key, List<List<(double, double)>> segments) =>
       _temporary('running_maps', key, segments);
 
+  /// 크루 채팅방의 끝난 모집 카드 지도 사진(2026-12-05). 사람마다 고른 색으로 경로를 겹쳐 그립니다.
+  /// [lines]는 (색, 경로) 목록이고, 앞사람이 아래에 그려집니다. 폰의 임시 폴더에 둡니다.
+  Future<File?> forCrewRun(
+    String key,
+    List<(Color, List<(double, double)>)> lines, {
+    double size = 84,
+  }) => _temporary(
+    'crew_maps',
+    key,
+    [for (final (_, route) in lines) route],
+    colors: [for (final (color, _) in lines) color],
+    side: size,
+  );
+
   Future<File?> _temporary(
     String folderName,
     String key,
-    List<List<(double, double)>> segments,
-  ) async {
-    final drawn = [
-      for (final s in segments)
-        if (s.length >= 2) s,
-    ];
+    List<List<(double, double)>> segments, {
+    List<Color>? colors,
+    double side = size,
+  }) async {
+    // 점이 둘 이상인 구간만 그립니다. 색이 있으면 남은 구간의 색만 함께 남깁니다.
+    final drawn = <List<(double, double)>>[];
+    final drawnColors = <Color>[];
+    for (final (i, s) in segments.indexed) {
+      if (s.length < 2) continue;
+      drawn.add(s);
+      if (colors != null) drawnColors.add(colors[i]);
+    }
     if (!_supported || drawn.isEmpty) return null;
     final folder = await Directory(
       '${(await getTemporaryDirectory()).path}/$folderName',
@@ -99,11 +119,17 @@ class RouteThumbnails {
       return null;
     }
     return _making[file.path] ??=
-        _make(key, file, [
-          for (final segment in drawn)
-            for (final (i, (lat, lng)) in smoothRoute(segment).indexed)
-              (lat, lng, i == 0),
-        ]).whenComplete(() {
+        _make(
+          key,
+          file,
+          [
+            for (final segment in drawn)
+              for (final (i, (lat, lng)) in smoothRoute(segment).indexed)
+                (lat, lng, i == 0),
+          ],
+          colors: colors == null ? null : drawnColors,
+          side: side,
+        ).whenComplete(() {
           _making.remove(file.path);
         });
   }
@@ -112,8 +138,10 @@ class RouteThumbnails {
   Future<File?> _make(
     String id,
     File file,
-    List<(double, double, bool)> points,
-  ) {
+    List<(double, double, bool)> points, {
+    List<Color>? colors,
+    double side = size,
+  }) {
     final made = _queue.then((_) async {
       try {
         final ok = await _channel.invokeMethod<bool>('snapshot', {
@@ -122,7 +150,9 @@ class RouteThumbnails {
           'lat': [for (final p in points) p.$1],
           'lng': [for (final p in points) p.$2],
           'starts': [for (final p in points) p.$3],
-          'size': size,
+          // 구간마다의 색(ARGB 정수). 없으면 주황 경로 하나로 그립니다.
+          'colors': ?colors?.map((c) => c.toARGB32()).toList(),
+          'size': side,
           'output': file.path,
         });
         if (ok == true && await file.exists()) return file;
