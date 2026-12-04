@@ -400,7 +400,7 @@ class FriendSheetButton extends StatelessWidget {
   }
 }
 
-/// 친구 고르기 칩: 고르면 흰 바탕에 체크. 함께 달리기 약속과 크루 초대가 같이 씁니다.
+/// 친구 고르기 칩: 고르면 주황 바탕에 검정 글자·체크(2026-12-05 사용자 결정). 함께 달리기 약속과 크루 초대가 같이 씁니다.
 class FriendChoice extends StatelessWidget {
   const FriendChoice({
     super.key,
@@ -413,15 +413,18 @@ class FriendChoice extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
 
+  /// 주황 위 글자·기호는 두 모드 모두 검정(디자인 가이드).
+  static const _onPrimary = Color(0xFF0B0B0B);
+
   @override
   Widget build(BuildContext context) => Semantics(
     selected: selected,
     button: true,
     child: Material(
-      color: selected ? AppColors.textPrimary : Colors.transparent,
+      color: selected ? AppColors.primary : Colors.transparent,
       shape: StadiumBorder(
         side: BorderSide(
-          color: selected ? AppColors.textPrimary : AppColors.borderDefault,
+          color: selected ? AppColors.primary : AppColors.borderDefault,
         ),
       ),
       clipBehavior: Clip.antiAlias,
@@ -437,8 +440,8 @@ class FriendChoice extends StatelessWidget {
                 initial: person.initial,
                 photo: person.photo,
                 size: 28,
-                borderColor: selected ? AppColors.background : null,
-                textColor: selected ? AppColors.background : null,
+                borderColor: selected ? _onPrimary : null,
+                textColor: selected ? _onPrimary : null,
               ),
               const SizedBox(width: 8),
               Text(
@@ -446,14 +449,12 @@ class FriendChoice extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  color: selected
-                      ? AppColors.background
-                      : AppColors.textSecondary,
+                  color: selected ? _onPrimary : AppColors.textSecondary,
                 ),
               ),
               if (selected) ...[
                 const SizedBox(width: 4),
-                Icon(Icons.check, size: 16, color: AppColors.background),
+                const Icon(Icons.check, size: 16, color: _onPrimary),
               ],
             ],
           ),

@@ -241,7 +241,7 @@ class _CrewNewPageState extends State<CrewNewPage> {
     ),
   );
 
-  /// 친구 한 줄: 얼굴, 닉네임, 오른쪽 동그라미(고르면 흰 바탕에 ✓).
+  /// 친구 한 줄: 얼굴, 닉네임, 오른쪽 동그라미(고르면 주황 바탕에 검정 ✓, 2026-12-05 사용자 결정).
   Widget _pick(PublicProfile f, {required bool first}) {
     final on = _selected.contains(f.uid);
     return Semantics(
@@ -288,16 +288,17 @@ class _CrewNewPageState extends State<CrewNewPage> {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: on ? AppColors.textPrimary : Colors.transparent,
+                  color: on ? AppColors.primary : Colors.transparent,
                   border: on
                       ? null
                       : Border.all(color: AppColors.borderControl, width: 1.5),
                 ),
                 child: on
-                    ? FriendIcon(
+                    ? const FriendIcon(
                         FriendIconKind.check,
                         size: 14,
-                        color: AppColors.background,
+                        // 주황 위 글자·기호는 두 모드 모두 검정(디자인 가이드).
+                        color: Color(0xFF0B0B0B),
                       )
                     : null,
               ),
