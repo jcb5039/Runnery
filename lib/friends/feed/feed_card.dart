@@ -67,7 +67,10 @@ class FeedCard extends StatelessWidget {
                       onTap: onOpenFriend,
                       child: Row(
                         children: [
-                          FriendAvatar(initial: item.friend.initial),
+                          FriendAvatar(
+                            initial: item.friend.initial,
+                            photo: item.friend.photo,
+                          ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Column(

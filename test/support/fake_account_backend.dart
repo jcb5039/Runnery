@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:runnery_new/account/account_store.dart';
 
 class _FakeUser {
@@ -183,6 +184,30 @@ class FakeAccountBackend implements AccountBackend {
     }
     _profiles[uid] = {...?_profiles[uid], ...profile};
   }
+
+  /// 서버 공개 정보에 올라간 작은 프로필 사진(uid별).
+  final Map<String, Uint8List> publicPhotos = {};
+
+  /// [publishPhoto]를 부른 횟수.
+  int photoPublishes = 0;
+
+  @override
+  Future<void> publishPhoto(
+    String uid, {
+    required String name,
+    required String id,
+    required Uint8List? photo,
+  }) async {
+    photoPublishes++;
+    if (photo == null) {
+      publicPhotos.remove(uid);
+    } else {
+      publicPhotos[uid] = photo;
+    }
+  }
+
+  @override
+  Future<Uint8List?> readPublicPhoto(String uid) async => publicPhotos[uid];
 
   @override
   Future<void> deleteUser() async {

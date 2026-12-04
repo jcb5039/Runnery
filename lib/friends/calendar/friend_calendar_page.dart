@@ -138,7 +138,10 @@ class _FriendCalendarPageState extends State<FriendCalendarPage> {
               onPressed: () => Navigator.maybePop(context),
             ),
             const SizedBox(width: 2),
-            FriendAvatar(initial: widget.friend.initial),
+            FriendAvatar(
+              initial: widget.friend.initial,
+              photo: widget.friend.photo,
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(

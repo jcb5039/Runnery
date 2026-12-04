@@ -75,7 +75,8 @@ class _TogetherInviteListenerState extends State<TogetherInviteListener> {
   }
 
   Future<bool?> _ask(Together t) {
-    final host = _store.person(t.host)?.name ?? '친구';
+    final hostPerson = _store.person(t.host);
+    final host = hostPerson?.name ?? '친구';
     final others = [
       for (final m in t.members)
         if (m != t.host && m != _store.me?.uid) _store.person(m)?.name ?? '친구',
@@ -85,6 +86,11 @@ class _TogetherInviteListenerState extends State<TogetherInviteListener> {
       backgroundColor: AppColors.sheet,
       showDragHandle: true,
       builder: (context) => _InviteSheet(
+        avatar: FriendAvatar(
+          initial: hostPerson?.initial ?? '친',
+          photo: hostPerson?.photo,
+          size: 48,
+        ),
         title: t.isQuick ? '$host 님이 지금 같이 뛰자고 해요' : '$host 님이 함께 달리자고 해요',
         body: [
           if (!t.isQuick)
@@ -113,12 +119,15 @@ class _TogetherInviteListenerState extends State<TogetherInviteListener> {
 /// 안 되면 창 안의 버튼 바로 위에 빨간 글씨로 이유를 보여 줍니다.
 class _InviteSheet extends StatefulWidget {
   const _InviteSheet({
+    required this.avatar,
     required this.title,
     required this.body,
     required this.action,
     required this.onAccept,
   });
 
+  /// 보낸 사람 얼굴(사진이 없으면 첫 글자).
+  final Widget avatar;
   final String title, body, action;
   final Future<void> Function() onAccept;
 
@@ -157,6 +166,8 @@ class _InviteSheetState extends State<_InviteSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Align(alignment: Alignment.centerLeft, child: widget.avatar),
+          const SizedBox(height: 14),
           Text(
             widget.title,
             style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),

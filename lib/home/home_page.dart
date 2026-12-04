@@ -348,22 +348,41 @@ class _QuestSummary extends StatelessWidget {
               ),
             ),
             const Spacer(),
-            SizedBox(
-              width: 36,
-              height: 36,
-              child: OutlinedButton(
-                onPressed: onProfile,
-                style: OutlinedButton.styleFrom(
-                  padding: EdgeInsets.zero,
-                  foregroundColor: AppColors.textPrimary,
-                  side: BorderSide(color: AppColors.borderControl),
-                  shape: const CircleBorder(),
-                ),
-                child: Text(
-                  AccountStore.instance.current?.initial ?? '러',
+            // 내 정보 버튼: 프로필 사진이 있으면 사진, 없으면 이름 첫 글자. 사진을 바꾸면 바로 바뀝니다.
+            ListenableBuilder(
+              listenable: AccountStore.instance,
+              builder: (context, _) {
+                final account = AccountStore.instance;
+                final initial = Text(
+                  account.current?.initial ?? '러',
                   style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-              ),
+                );
+                final photo = account.photoFile;
+                return SizedBox(
+                  width: 36,
+                  height: 36,
+                  child: OutlinedButton(
+                    onPressed: onProfile,
+                    style: OutlinedButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      foregroundColor: AppColors.textPrimary,
+                      side: BorderSide(color: AppColors.borderControl),
+                      shape: const CircleBorder(),
+                    ),
+                    child: photo == null
+                        ? initial
+                        : ClipOval(
+                            child: Image.file(
+                              photo,
+                              width: 36,
+                              height: 36,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => initial,
+                            ),
+                          ),
+                  ),
+                );
+              },
             ),
           ],
         ),

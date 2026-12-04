@@ -369,6 +369,7 @@ class _TogetherRow extends StatelessWidget {
                           alignment: Alignment.centerLeft,
                           child: FriendAvatar(
                             initial: store.person(m)?.initial ?? '친',
+                            photo: store.person(m)?.photo,
                             size: 24,
                           ),
                         ),
@@ -452,7 +453,7 @@ class TogetherRequestCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              FriendAvatar(initial: host?.initial ?? '친'),
+              FriendAvatar(initial: host?.initial ?? '친', photo: host?.photo),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(

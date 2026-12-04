@@ -303,6 +303,7 @@ class _PersonResult extends StatelessWidget {
             children: [
               FriendAvatar(
                 initial: person.initial,
+                photo: person.photo,
                 borderColor: me ? AppColors.primary : null,
               ),
               const SizedBox(width: 12),

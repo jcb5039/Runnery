@@ -5,9 +5,11 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../friends/data/friend_models.dart' show PublicProfile;
 import '../login/auth_ui/auth_ui.dart' show RegistrationData;
 import '../record/data/running_record_store.dart';
 import 'account_backend.dart';
+import 'profile_thumbnail.dart';
 
 export 'account_backend.dart'
     show AccountBackend, AuthException, BackendUser, LoginMethod;
@@ -42,15 +44,18 @@ class Account {
 }
 
 /// 서버(Firebase)에 있는 계정과 로그인 상태.
-/// 비밀번호는 서버만 알고 이 기기에는 저장하지 않습니다. 프로필 사진만 이 기기에 둡니다.
+/// 비밀번호는 서버만 알고 이 기기에는 저장하지 않습니다. 프로필 사진 원본은 이 기기에 두고,
+/// 다른 사람에게 보일 작은 사진만 서버 공개 정보(`profiles/{uid}`)에 올립니다.
 class AccountStore extends ChangeNotifier {
   AccountStore({
     Future<Directory> Function()? directory,
     RunningRecordStore? records,
     AccountBackend? backend,
+    Future<Uint8List?> Function(File photo)? thumbnail,
   }) : _directory = directory ?? getApplicationDocumentsDirectory,
        _records = records,
-       _backend = backend;
+       _backend = backend,
+       _thumbnail = thumbnail ?? makeProfileThumbnail;
 
   /// 앱 전체가 쓰는 저장소. 테스트에서만 교체합니다.
   static AccountStore instance = AccountStore();
@@ -58,6 +63,13 @@ class AccountStore extends ChangeNotifier {
   final Future<Directory> Function() _directory;
   final RunningRecordStore? _records;
   AccountBackend? _backend;
+
+  /// 프로필 사진으로 서버에 올릴 작은 사진을 만듭니다. 테스트는 이미지 처리 없이 가짜를 넣습니다.
+  final Future<Uint8List?> Function(File photo) _thumbnail;
+
+  /// 지금 프로필 사진의 작은 사진과, 그 사진의 파일 이름.
+  Uint8List? _photoThumb;
+  String? _photoThumbOf;
 
   /// 처음 쓸 때 실제 서버 연결을 만듭니다(테스트는 가짜를 넣어 두므로 만들지 않습니다).
   AccountBackend get backend => _backend ??= FirebaseAccountBackend();
@@ -110,6 +122,50 @@ class AccountStore extends ChangeNotifier {
     return photo == null || folder == null ? null : File('$folder/$photo');
   }
 
+  /// 다른 사람에게 보이는 작은 프로필 사진(서버 공개 정보에 올리는 것). 사진이 없거나 아직 만들지 못했으면 null.
+  Uint8List? get photoThumbnail {
+    final photo = current?.photo;
+    return photo != null && photo == _photoThumbOf ? _photoThumb : null;
+  }
+
+  /// 지금 사진의 작은 사진을 만들어 둡니다(이미 만들었으면 그대로).
+  Future<Uint8List?> _makeThumbnail() async {
+    final photo = current?.photo, file = photoFile;
+    if (photo == null || file == null) return null;
+    if (photo == _photoThumbOf) return _photoThumb;
+    final thumb = await _thumbnail(file);
+    if (thumb == null || thumb.length > PublicProfile.maxPhotoBytes) {
+      return null;
+    }
+    _photoThumb = thumb;
+    _photoThumbOf = photo;
+    return thumb;
+  }
+
+  /// 앱을 켜거나 로그인할 때: 이 폰에 프로필 사진이 있는데 서버의 공개 사진과 다르면 올립니다.
+  /// 사진을 서버에 올리기 전에 정해 둔 사진도 이렇게 올라갑니다. 이 폰에 사진이 없으면 서버 사진은 건드리지 않습니다
+  /// (다른 폰에서 고른 사진일 수 있어서). 기다리지 않고 뒤에서 하며, 실패하면 다음에 다시 합니다.
+  void _syncPublicPhoto(BackendUser user) {
+    unawaited(() async {
+      try {
+        final thumb = await _makeThumbnail();
+        final account = current;
+        if (thumb == null || account == null || uid != user.uid) return;
+        notifyListeners();
+        final onServer = await backend.readPublicPhoto(user.uid);
+        if (listEquals(onServer, thumb)) return;
+        await backend.publishPhoto(
+          user.uid,
+          name: account.name,
+          id: account.id,
+          photo: thumb,
+        );
+      } catch (_) {
+        // 다음에 앱을 켤 때 다시 올립니다.
+      }
+    }());
+  }
+
   Future<File> _file() async {
     _folderPath = (await _directory()).path;
     return File('$_folderPath/account_local.json');
@@ -128,6 +184,7 @@ class AccountStore extends ChangeNotifier {
       if (user != null && user.verified) {
         await _loadProfile(user);
         _startRecordSync(user);
+        _syncPublicPhoto(user);
       }
     } catch (_) {
       _user = null;
@@ -293,6 +350,7 @@ class AccountStore extends ChangeNotifier {
         rethrow;
       }
       _startRecordSync(user);
+      _syncPublicPhoto(user);
     }
     notifyListeners();
   }
@@ -332,6 +390,7 @@ class AccountStore extends ChangeNotifier {
     _profiles[user.uid] = _plain(data);
     await _writeLocal();
     _startRecordSync(user);
+    _syncPublicPhoto(user);
     notifyListeners();
     return SocialLoginResult.loggedIn;
   }
@@ -395,6 +454,7 @@ class AccountStore extends ChangeNotifier {
     if (fresh.emailVerified) {
       if (_account == null) await _loadProfile(fresh);
       _startRecordSync(fresh);
+      _syncPublicPhoto(fresh);
     }
     notifyListeners();
     return fresh.emailVerified;
@@ -418,7 +478,7 @@ class AccountStore extends ChangeNotifier {
 
   /// 프로필 수정 화면에서 바꾼 정보를 저장합니다. 이메일과 러닝 기록은 그대로입니다.
   /// [newPhoto]가 있으면 앱 폴더로 복사해 프로필 사진으로 쓰고, [removePhoto]면 사진을 지웁니다.
-  /// 사진은 이 기기에만 저장하고 서버에는 올리지 않습니다.
+  /// 원본 사진은 이 기기에만 두고, 다른 사람에게 보일 작은 사진만 서버 공개 정보에 올립니다(사진을 지우면 서버 것도 지움).
   Future<void> updateProfile({
     required String name,
     required String id,
@@ -490,6 +550,28 @@ class AccountStore extends ChangeNotifier {
       }
     }
     notifyListeners();
+    if (newPhoto != null || removePhoto) _publishChangedPhoto(user.uid);
+  }
+
+  /// 사진을 바꾸거나 지운 뒤: 서버의 공개 사진도 바꿉니다. 기다리지 않고 뒤에서 하며,
+  /// 올리지 못한 새 사진은 다음에 앱을 켤 때 [_syncPublicPhoto]가 다시 올립니다.
+  void _publishChangedPhoto(String userId) {
+    unawaited(() async {
+      try {
+        final thumb = await _makeThumbnail();
+        final account = current;
+        if (account == null || uid != userId) return;
+        notifyListeners();
+        await backend.publishPhoto(
+          userId,
+          name: account.name,
+          id: account.id,
+          photo: thumb,
+        );
+      } catch (_) {
+        // 프로필 저장은 이미 끝났습니다.
+      }
+    }());
   }
 
   /// 로그아웃합니다. 서버와 맞추던 러닝 기록은 서버에 있으므로 이 폰에서는 지워 다른 계정의 기록과

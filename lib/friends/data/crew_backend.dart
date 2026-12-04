@@ -7,7 +7,7 @@ import 'package:firebase_database/firebase_database.dart';
 
 import 'crew_models.dart';
 import 'dev_functions.dart';
-import 'friend_backend.dart' show FriendException;
+import 'friend_backend.dart' show FirebaseFriendBackend, FriendException;
 import 'friend_models.dart' show LiveRun, PublicProfile, TogetherResult;
 import 'rtdb_live.dart';
 
@@ -278,7 +278,12 @@ class FirebaseCrewBackend implements CrewBackend {
               'name': final String name,
               'id': final String id,
             })
-              doc.id: PublicProfile(uid: doc.id, name: name, id: id),
+              doc.id: PublicProfile(
+                uid: doc.id,
+                name: name,
+                id: id,
+                photo: FirebaseFriendBackend.photoOf(doc.data()),
+              ),
         };
       }, '멤버 정보를 불러오지 못했어요');
 

@@ -2,15 +2,22 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
-/// 친구 찾기·목록에 보이는 다른 사람의 정보. 이름과 아이디만 담고, 이메일·나이·체중은 담지 않습니다.
+/// 친구 찾기·목록에 보이는 다른 사람의 정보. 이름·아이디·작은 프로필 사진만 담고, 이메일·나이·체중은 담지 않습니다.
 @immutable
 class PublicProfile {
   const PublicProfile({
     required this.uid,
     required this.name,
     required this.id,
+    this.photo,
   });
   final String uid, name, id;
+
+  /// 아바타에 쓰는 작은 프로필 사진(PNG, [maxPhotoBytes] 이하). 사진을 안 정했으면 null이고 첫 글자를 보여 줍니다.
+  final Uint8List? photo;
+
+  /// 서버 규칙(firestore.rules)과 같은 사진 크기 한도.
+  static const maxPhotoBytes = 50000;
 
   /// 아바타에 쓰는 이름 첫 글자.
   String get initial =>
@@ -21,10 +28,11 @@ class PublicProfile {
       other is PublicProfile &&
       other.uid == uid &&
       other.name == name &&
-      other.id == id;
+      other.id == id &&
+      listEquals(other.photo, photo);
 
   @override
-  int get hashCode => Object.hash(uid, name, id);
+  int get hashCode => Object.hash(uid, name, id, photo?.length);
 }
 
 /// 나와 다른 사람의 관계. 친구 찾기 결과의 버튼 모양을 정합니다.

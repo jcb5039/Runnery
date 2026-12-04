@@ -311,15 +311,18 @@ class CrewTile extends StatelessWidget {
                 shape: BoxShape.circle,
                 color: AppColors.background,
                 border: Border.all(color: AppColors.borderControl),
+                image: avatarPhoto(store.person(uid)?.photo),
               ),
-              child: Text(
-                store.person(uid)?.initial ?? '·',
-                style: const TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                  height: 1,
-                ),
-              ),
+              child: store.person(uid)?.photo != null
+                  ? null
+                  : Text(
+                      store.person(uid)?.initial ?? '·',
+                      style: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        height: 1,
+                      ),
+                    ),
             ),
         ],
       ),

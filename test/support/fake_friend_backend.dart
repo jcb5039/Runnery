@@ -51,7 +51,14 @@ class FakeFriendBackend implements FriendBackend {
   @override
   Future<void> publishProfile(PublicProfile me) async {
     _check();
-    profilesByUid[me.uid] = me;
+    // 서버처럼 사진 없이 올리면 있던 사진을 그대로 둡니다.
+    final photo = me.photo ?? profilesByUid[me.uid]?.photo;
+    profilesByUid[me.uid] = PublicProfile(
+      uid: me.uid,
+      name: me.name,
+      id: me.id,
+      photo: photo,
+    );
   }
 
   @override

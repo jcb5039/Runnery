@@ -87,6 +87,18 @@ abstract class AccountBackend {
     String? newId,
   });
 
+  /// 다른 사람에게 보이는 작은 프로필 사진(공개 정보 `profiles/{uid}`)을 올립니다.
+  /// [photo]가 null이면 서버의 사진을 지웁니다.
+  Future<void> publishPhoto(
+    String uid, {
+    required String name,
+    required String id,
+    required Uint8List? photo,
+  });
+
+  /// 서버에 올라가 있는 내 작은 프로필 사진. 없으면 null.
+  Future<Uint8List?> readPublicPhoto(String uid);
+
   /// 방금 만든 계정을 지우고 로그아웃합니다(가입 도중 실패했을 때 뒷정리).
   Future<void> deleteUser();
 
@@ -493,6 +505,36 @@ class FirebaseAccountBackend implements AccountBackend {
       } catch (_) {
         // 프로필 저장은 이미 끝났습니다.
       }
+    }
+  }
+
+  @override
+  Future<void> publishPhoto(
+    String uid, {
+    required String name,
+    required String id,
+    required Uint8List? photo,
+  }) async {
+    final friends = FirebaseFriendBackend();
+    try {
+      if (photo == null) {
+        await friends.deletePhoto(uid);
+      } else {
+        await friends.publishProfile(
+          PublicProfile(uid: uid, name: name, id: id, photo: photo),
+        );
+      }
+    } on FriendException catch (e) {
+      throw AuthException(e.message);
+    }
+  }
+
+  @override
+  Future<Uint8List?> readPublicPhoto(String uid) async {
+    try {
+      return await FirebaseFriendBackend().readPhoto(uid);
+    } on FriendException catch (e) {
+      throw AuthException(e.message);
     }
   }
 

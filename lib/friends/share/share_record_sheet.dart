@@ -148,7 +148,11 @@ class _ShareSheetState extends State<_ShareSheet> {
         children: [
           Row(
             children: [
-              FriendAvatar(initial: me?.initial ?? '나', size: 32),
+              FriendAvatar(
+                initial: me?.initial ?? '나',
+                photo: me?.photo,
+                size: 32,
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
