@@ -3,7 +3,8 @@
 //
 // 모집 문서 crews/{크루}/runs/{번호}: host(팀장), title, members(참여자, 20명까지), colors(uid → 색 번호),
 // ready(uid → 준비 완료), status('open' 모집 중 · 'started' 출발함 · 'ended' 팀 기록 끝 · 'closed' 닫힘),
-// createdAt, startedAt, endedAt, results(uid → 각자 끝낸 기록), team(uid → 팀 기록: 팀장이 끝낸 때의 거리·시간).
+// createdAt, startedAt, endedAt, results(uid → 각자 끝낸 기록), team(uid → 팀 기록: 팀장이 끝낸 때의 거리·시간),
+// lead(팀장이 나가 팀 끝내기를 넘겨받은 사람. 없으면 팀장이 맡음).
 // 한 사람이 지금 들어가 있는 모집은 crewRunners/{uid}({crewId, runId})에 적어, 한 사람이 모집 하나만 열고
 // 하나에만 참여하게 합니다.
 
@@ -27,6 +28,26 @@ const VOTE_AFTER_MS = 2 * 60 * 60 * 1000;
 
 /** 투표를 연 뒤 이만큼 기다립니다. 그동안 '끝내지 않기'가 없으면 끝내고, 있으면 다시 묻습니다. */
 const VOTE_WAIT_MS = 30 * 60 * 1000;
+
+/**
+ * 팀 끝내기를 맡은 사람이 이만큼 소식(위치)이 없으면 앱이 꺼진 것으로 보고, 다음 사람에게 넘깁니다(2026-12-03).
+ * 앱은 달리는 동안 멈춰 있어도 15초마다 소식을 보냅니다.
+ */
+const LEAD_LOST_MS = 10 * 60 * 1000;
+
+/** 지금 팀 끝내기를 맡은 사람. 처음엔 팀장이고, 팀장이 나가면 넘겨받은 사람(lead)입니다. */
+function teamLead(run) {
+  return run.lead || run.host;
+}
+
+/**
+ * 팀 끝내기를 넘겨받을 사람: 아직 달리는(내 기록이 없는) 사람 중 가장 먼저 들어온 사람.
+ * [skip]은 빼고, [ok]를 통과한 사람만 봅니다. 없으면 null.
+ */
+function nextLead(run, skip, ok = () => true) {
+  const results = run.results || {};
+  return (run.members || []).find((m) => m !== skip && !results[m] && ok(m)) || null;
+}
 
 /** 팀을 끝내는 데 필요한 '종료' 수: 참가자의 20%(올림), 최소 1명. */
 function votesNeeded(memberCount) {
@@ -58,10 +79,31 @@ function ended(run, live, now) {
 
 /**
  * 서버가 5분마다 출발한 모집을 살펴봅니다(앱이 꺼져 있어도 지키기 위해).
+ * 팀 끝내기를 맡은 사람이 아직 달리는데 10분 넘게 소식이 없으면(앱이 꺼짐) 다음 사람에게 넘기고,
+ * 넘겨받을 사람이 없으면(나머지가 모두 끝냈거나 소식이 없음) 팀을 끝냅니다. 팀 끝내기를 맡은 사람이 이미 끝냈어도
+ * 아직 안 끝낸 사람이 모두 10분 넘게 소식이 없으면 팀을 끝냅니다.
  * 2시간이 지나면 투표를 열고, 30분 동안 '끝내지 않기'가 없으면 끝내며, 있으면 투표를 다시 엽니다.
+ * [seen]은 각자 마지막으로 소식을 보낸 시각(밀리초)입니다.
  */
-function decideTick(run, live, now) {
+function decideTick(run, live, now, seen = {}) {
   if (!run || run.status !== 'started') return { activeClear: true };
+  const lead = teamLead(run);
+  const lost = (m) => now - (seen[m] ?? run.startedAt ?? now) >= LEAD_LOST_MS;
+  // 아직 끝내지 않은 사람이 모두 10분 넘게 소식이 없으면(모두 앱이 꺼짐) 팀을 끝냅니다.
+  const running = (run.members || []).filter((m) => !(run.results || {})[m]);
+  if (running.length && running.every(lost)) return ended(run, live, now);
+  if (!(run.results || {})[lead] && lost(lead)) {
+    const next = nextLead(run, lead, (m) => !lost(m));
+    if (!next) return ended(run, live, now);
+    const handed = { ...run, lead: next };
+    const rest = voteTick(handed, live, now);
+    return rest.run ? rest : { ...rest, run: handed };
+  }
+  return voteTick(run, live, now);
+}
+
+/** 종료 투표 살피기(decideTick의 뒷부분). */
+function voteTick(run, live, now) {
   const vote = run.vote;
   if (!vote) {
     if (now - (run.startedAt || now) < VOTE_AFTER_MS) return {};
@@ -102,7 +144,7 @@ function firstFreeColor(colors) {
  * 할 일 하나를 판단해 바뀔 내용을 돌려줍니다. 고칠 수 없는 요청이면 RunError(화면에 보여 줄 한국어)를 던집니다.
  *
  * @param {object} p
- * @param {string} p.action create · join · color · ready · leave · start
+ * @param {string} p.action create · join · color · ready · leave · start · finish · end · vote · quit
  * @param {string} p.uid 요청한 사람
  * @param {{members: string[]}} p.crew 크루
  * @param {object|null} p.run 대상 모집(create면 null)
@@ -171,8 +213,29 @@ function decide(p) {
     return { run: next, lockClear: [uid] };
   }
 
+  // 앱을 완전히 꺼서 러닝 화면이 사라진 사람: 다시 켠 앱이 부릅니다. 그때까지 달린 거리·시간(실시간 상태)으로
+  // 내 기록을 끝내고(quit 표시) 이 모집에서 완전히 빠져, 바로 새 모집을 열거나 다른 모집에 들어갈 수 있습니다.
+  if (action === 'quit') {
+    if (!inRun || run.status !== 'started' || (run.results || {})[uid]) return {};
+    const mine = (p.live || {})[uid];
+    const result = {
+      recordId: '',
+      distanceKm: mine ? mine.distanceKm : 0,
+      movingSeconds: mine ? mine.movingSeconds : 0,
+      kcal: 0,
+      finishedAt: now,
+      quit: true,
+    };
+    const results = { ...(run.results || {}), [uid]: result };
+    const next = { ...run, results };
+    if (members.every((m) => results[m])) return ended(next, p.live, now);
+    // 팀 끝내기를 맡은 사람이 빠지면 아직 달리는 사람 중 가장 먼저 들어온 사람에게 넘깁니다.
+    if (teamLead(run) === uid) next.lead = nextLead(next, uid);
+    return { run: next, lockClear: [uid] };
+  }
+
   if (action === 'end') {
-    if (run.host !== uid) throw new RunError('팀장만 팀을 끝낼 수 있어요');
+    if (teamLead(run) !== uid) throw new RunError('팀장만 팀을 끝낼 수 있어요');
     if (run.status === 'ended') return {};
     if (run.status !== 'started') throw new RunError('출발하지 않은 모집이에요');
     return ended(run, p.live, now);
@@ -272,4 +335,6 @@ module.exports = {
   isActive,
   firstFreeColor,
   teamRecord,
+  teamLead,
+  LEAD_LOST_MS,
 };

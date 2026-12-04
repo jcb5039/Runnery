@@ -20,6 +20,25 @@ void main() {
   };
 
   group('순위', () {
+    test('종합은 세 순위를 더해 합이 작은 사람부터, 합이 같으면 같은 순위예요', () {
+      // 페이스순 u3·u1·u2, 거리순 u3·u2·u1, 시간순 u2·u1·u3
+      // → 합 u3: 1+1+3=5, u1: 2+3+2=7, u2: 3+2+1=6
+      final rows = rankTeam(done, TeamSort.overall);
+      expect([for (final r in rows) r.uid], ['u3', 'u2', 'u1']);
+      expect([for (final r in rows) r.rank], [1, 2, 3]);
+      expect(TeamSort.values.first, TeamSort.overall);
+      expect(TeamSort.overall.label, '종합');
+
+      const tie = {
+        'a': CrewTeamEntry(distanceKm: 5, movingSeconds: 1800),
+        'b': CrewTeamEntry(distanceKm: 4, movingSeconds: 1200),
+        'z': CrewTeamEntry(distanceKm: 0, movingSeconds: 0),
+      };
+      // a: 페이스 2위·거리 1위·시간 1위 = 4, b: 1위·2위·2위 = 5. 거의 안 달린 z는 맨 뒤예요.
+      final t = rankTeam(tie, TeamSort.overall);
+      expect(t.last.uid, 'z');
+    });
+
     test('페이스순은 빠른 사람부터, 거리순·시간순은 큰 값부터', () {
       List<String> order(TeamSort s) => [
         for (final r in rankTeam(done, s)) r.uid,
@@ -138,10 +157,18 @@ void main() {
       expect(find.text('오후 8:02 함께 출발 · 오후 8:37 팀 종료'), findsOneWidget);
       expect(find.text('팀 종료 시점까지의 기록이에요'), findsNothing);
 
-      // 페이스순: 이서준(5'24") 1위. 이름은 지도 아래 칩에도 있어서, 목록(뒤쪽) 것을 봅니다.
+      // 처음은 '종합': 이서준(합 5) → 박하은(6) → 김민지(7).
+      // 이름은 지도 아래 칩에도 있어서, 목록(뒤쪽) 것을 봅니다.
       await tester.scrollUntilVisible(find.text('완료'), 200);
       Offset at(String text) => tester.getTopLeft(find.text(text).last);
-      expect(at('이서준').dy, lessThan(at('김민지').dy));
+      expect(at('이서준').dy, lessThan(at('박하은').dy));
+      expect(at('박하은').dy, lessThan(at('김민지').dy));
+      expect(find.textContaining('종합은 페이스·거리·시간 순위를 더해'), findsOneWidget);
+
+      // 페이스순: 이서준(5'24") 1위, 김민지가 박하은보다 앞.
+      await tester.tap(find.text('페이스순'));
+      await tester.pump();
+      expect(at('김민지').dy, lessThan(at('박하은').dy));
       expect(find.text("5'24\""), findsOneWidget);
 
       // 시간순: 박하은(32:46) 1위.
@@ -188,6 +215,55 @@ void main() {
       await tester.runAsync(() => Future<void>.delayed(Duration.zero));
       await tester.pump();
       expect(find.text('기록을 찾을 수 없어요'), findsOneWidget);
+    });
+
+    testWidgets('이름을 누르면 경로가 없는 사람은 안내, 크게 보기는 열고 닫으면 고른 사람이 이어져요', (
+      tester,
+    ) async {
+      await tester.runAsync(() async {
+        await setUpRun(done);
+        // 이서준만 경로가 남았고, 김민지·박하은은 짧게 달려 경로가 없어요.
+        crews.routesByRun['$crewId/r1'] = {
+          'u3': const CrewRunRoute(
+            uid: 'u3',
+            color: 2,
+            points: [(37.52, 126.93), (37.53, 126.94)],
+          ),
+        };
+      });
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CrewTeamResultPage(crewId: crewId, runId: 'r1'),
+        ),
+      );
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump();
+
+      // 지도 아래 칩(앞쪽)을 눌러요.
+      await tester.tap(find.text('박하은').first);
+      await tester.pump();
+      expect(find.text('짧게 달려서 경로가 남지 않았어요'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 3));
+      expect(find.text('짧게 달려서 경로가 남지 않았어요'), findsNothing);
+
+      await tester.tap(find.byTooltip('지도 크게 보기'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CrewRouteMapPage), findsOneWidget);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(CrewRouteMapPage),
+          matching: find.text('이서준'),
+        ),
+      );
+      await tester.pump();
+      await tester.tap(find.byTooltip('닫기'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CrewRouteMapPage), findsNothing);
+      // 큰 지도에서 고른 이서준이 작은 지도 칩에서도 골라져 있어요.
+      final chip = tester.widget<TeamRouteChip>(
+        find.widgetWithText(TeamRouteChip, '이서준'),
+      );
+      expect(chip.selected, isTrue);
     });
   });
 }

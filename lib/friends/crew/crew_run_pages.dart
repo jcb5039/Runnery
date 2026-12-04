@@ -1636,7 +1636,7 @@ class _ColorSheetState extends State<_ColorSheet> {
 }
 
 /// 결과 화면 기록 카드 맨 위 줄의 크루 팀 기록 안내(지도를 가리지 않게 카드 안에 둡니다).
-/// 팀장은 아직 달리는 사람이 있으면 줄 오른쪽 끝의 '팀 끝내기'를 누를 수 있습니다.
+/// 팀장(팀장이 나갔으면 넘겨받은 사람)은 아직 달리는 사람이 있으면 줄 오른쪽 끝의 '팀 끝내기'를 누를 수 있습니다.
 class CrewTeamBanner extends StatefulWidget {
   const CrewTeamBanner({super.key, required this.link, this.store});
 
@@ -1715,7 +1715,8 @@ class _CrewTeamBannerState extends State<CrewTeamBanner> {
         for (final m in run.stillRunning)
           if (m != me) m,
       ];
-      final host = run.host == me;
+      // 팀장이 나가면 팀 끝내기를 넘겨받은 사람(가장 먼저 들어온, 아직 달리는 사람)이 팀을 끝냅니다.
+      final lead = run.teamLead == me;
       final String text;
       Widget? action;
       if (run.isEnded) {
@@ -1724,14 +1725,16 @@ class _CrewTeamBannerState extends State<CrewTeamBanner> {
             '크루방 서랍에서 볼 수 있어요';
       } else if (running.isEmpty) {
         text = '${link.crewName} 크루와 함께 달렸어요';
-      } else if (host) {
-        text = '팀원 ${running.length}명이 아직 달리고 있어요';
+      } else if (lead) {
+        text = run.host == me
+            ? '팀원 ${running.length}명이 아직 달리고 있어요'
+            : '팀장이 나가서 팀 끝내기를 맡았어요 · 팀원 ${running.length}명이 달리는 중';
         action = FriendPillButton(
           label: '팀 끝내기',
           onPressed: () => _end(context, run, running.length),
         );
       } else {
-        text = '${_store.nameOf(run.host)} 님이 팀을 끝내면 팀 기록이 정리돼요';
+        text = '${_store.nameOf(run.teamLead)} 님이 팀을 끝내면 팀 기록이 정리돼요';
       }
       return Padding(
         padding: const EdgeInsets.only(bottom: 14),
@@ -1769,6 +1772,7 @@ class _CrewTeamBannerState extends State<CrewTeamBanner> {
 }
 
 /// 크루로 함께 달리는 동안, 서버가 종료 투표를 열면 "팀을 종료할까요?"를 묻습니다.
+/// 팀장이 나가서 팀 끝내기가 나에게 넘어오면 '팀 끝내기를 맡았어요'를 한 번 알려 줍니다.
 /// 한 번 연 투표마다 한 번만 묻고, 이미 끝낸 사람에게는 묻지 않습니다.
 class CrewVoteListener extends StatefulWidget {
   const CrewVoteListener({
@@ -1795,6 +1799,9 @@ class _CrewVoteListenerState extends State<CrewVoteListener> {
   DateTime? _asked;
   bool _open = false;
 
+  /// '팀 끝내기를 맡았어요' 안내를 이미 띄웠으면 true.
+  bool _leadShown = false;
+
   @override
   void initState() {
     super.initState();
@@ -1812,6 +1819,19 @@ class _CrewVoteListenerState extends State<CrewVoteListener> {
   void _onRun(CrewRun? run) {
     final me = _store.me?.uid;
     final vote = run?.vote;
+    // 팀장이 나가서 팀 끝내기가 나에게 넘어오면 한 번 알려 줍니다.
+    if (mounted &&
+        run != null &&
+        run.isStarted &&
+        run.lead != null &&
+        run.lead == me &&
+        !run.results.containsKey(me) &&
+        !_leadShown &&
+        !_open) {
+      _leadShown = true;
+      unawaited(_showLead());
+      return;
+    }
     if (!mounted || run == null || vote == null || me == null) return;
     if (!run.isStarted || run.results.containsKey(me) || vote.answered(me)) {
       return;
@@ -1819,6 +1839,46 @@ class _CrewVoteListenerState extends State<CrewVoteListener> {
     if (_open || _asked == vote.askedAt) return;
     _asked = vote.askedAt;
     unawaited(_ask(run));
+  }
+
+  Future<void> _showLead() async {
+    _open = true;
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.sheet,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 10, 24, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                '팀 끝내기를 맡았어요',
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                '팀장이 나가서 이제 내가 팀을 끝낼 수 있어요. 러닝을 끝낸 뒤 결과 화면에서 \'팀 끝내기\'를 누르면 돼요.',
+                style: TextStyle(
+                  fontSize: 15,
+                  height: 1.5,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 26),
+              FriendSheetButton(
+                label: '확인',
+                filled: true,
+                onPressed: () => Navigator.pop(context),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    _open = false;
   }
 
   Future<void> _ask(CrewRun run) async {
