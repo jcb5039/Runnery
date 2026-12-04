@@ -149,7 +149,7 @@ class _DeleteAccountPageState extends State<DeleteAccountPage> {
                 const SizedBox(height: 16),
                 for (final item in const [
                   '러닝 기록 전부 (이 폰과 서버 모두)',
-                  '프로필(이름·아이디·나이·성별·체중)과 프로필 사진',
+                  '프로필(이름·닉네임·나이·성별·체중)과 프로필 사진',
                   '로그인 계정',
                 ])
                   _Bullet(item),

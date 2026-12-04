@@ -84,7 +84,7 @@ void main() {
     expect(await backend.restore(), isNull);
   });
 
-  testWidgets('카카오로 시작하기: 이메일·비밀번호 없이 이름과 아이디만 받아요', (tester) async {
+  testWidgets('카카오로 시작하기: 이메일·비밀번호 없이 이름과 닉네임만 받아요', (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -96,14 +96,14 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(BasicInfoPage), findsOneWidget);
-    expect(find.text('러너리에서 사용할 이름을 알려주세요'), findsOneWidget);
+    expect(find.text('이름을 알려주세요. 이름은 나만 볼 수 있어요'), findsOneWidget);
     expect(find.text('EMAIL'), findsNothing);
     await tester.enterText(find.byType(TextFormField).at(0), '김민지');
     await tester.tap(find.text('다음'));
     await tester.pumpAndSettle();
 
     expect(find.byType(AccountPage), findsOneWidget);
-    expect(find.text('앱에서 쓸 아이디를 만들어주세요'), findsOneWidget);
+    expect(find.text('친구와 크루에게 보일 닉네임을 정해주세요'), findsOneWidget);
     expect(find.text('PASSWORD'), findsNothing);
     expect(find.byType(TextFormField), findsOneWidget);
 

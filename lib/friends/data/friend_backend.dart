@@ -17,7 +17,7 @@ class FriendException implements Exception {
 /// 친구 서버와 주고받는 부분. 앱은 Firestore 구현을 쓰고, 테스트는 가짜로 바꿔 씁니다.
 ///
 /// 서버 구조:
-/// - `profiles/{uid}`: 친구 찾기용 공개 정보(이름·아이디·검색어·작은 프로필 사진). 인증을 마친 사람은 누구나 읽습니다.
+/// - `profiles/{uid}`: 친구 찾기용 공개 정보(닉네임·검색어·작은 프로필 사진). 인증을 마친 사람은 누구나 읽습니다.
 /// - `friendRequests/{보낸 uid}_{받는 uid}`: 친구 요청. 보낸 사람과 받는 사람만 봅니다.
 /// - `users/{uid}/friends/{친구 uid}`: 친구 목록. 수락할 때 양쪽에 함께 적고, 삭제할 때 함께 지웁니다.
 /// - `users/{uid}/blocks/{차단한 uid}`: 내가 차단한 사람. 나만 봅니다. 차단한 사람과는 친구 요청을 주고받지 못합니다.
@@ -25,11 +25,11 @@ class FriendException implements Exception {
 /// - `together/{번호}/live/{uid}`: 함께 달리는 동안의 거리·시간·위치와 최근 길, 그 아래 `route/{번호}`에
 ///   지나간 길 조각([LiveRoute]). 그 약속의 참여자만 보고, 달리기가 끝나면 본인이 지웁니다.
 abstract class FriendBackend {
-  /// 내 공개 정보를 올립니다(이름·아이디가 바뀌면 덮어씁니다).
+  /// 내 공개 정보를 올립니다(닉네임·사진이 바뀌면 덮어씁니다).
   Future<void> publishProfile(PublicProfile me);
 
-  /// 아이디 앞부분으로 찾습니다(이름으로는 찾지 않음). [query]는 소문자로 바꾼 검색어이고,
-  /// 아이디 순서로 [limit]명까지 돌려줍니다.
+  /// 닉네임 앞부분으로 찾습니다(이름으로는 찾지 않음). [query]는 소문자로 바꾼 검색어이고,
+  /// 닉네임 순서로 [limit]명까지 돌려줍니다.
   Future<List<PublicProfile>> search(String query, {int limit = 10});
 
   /// 여러 사람의 공개 정보. 서버에 없는 사람은 빠집니다.
@@ -209,7 +209,13 @@ class FirebaseFriendBackend implements FriendBackend {
   static PublicProfile? _toProfile(String uid, Map<String, dynamic>? data) {
     final name = data?['name'], id = data?['id'];
     if (name is! String || id is! String) return null;
-    return PublicProfile(uid: uid, name: name, id: id, photo: photoOf(data));
+    // 다른 사람에게는 이름 대신 닉네임을 보여 줍니다(예전 앱이 이름을 올려 둔 경우에도).
+    return PublicProfile(
+      uid: uid,
+      name: id.isEmpty ? name : id,
+      id: id,
+      photo: photoOf(data),
+    );
   }
 
   /// 공개 정보 문서의 작은 프로필 사진. 없거나 형식이 다르면 null.
@@ -219,15 +225,15 @@ class FirebaseFriendBackend implements FriendBackend {
         _ => null,
       };
 
-  /// 이름·아이디·검색어를 올립니다. 사진은 [PublicProfile.photo]가 있을 때만 함께 올리고,
+  /// 닉네임·검색어를 올립니다. `name` 칸에도 닉네임을 넣어, 예전 앱에서도 이름 대신 닉네임이 보이게 합니다. 사진은 [PublicProfile.photo]가 있을 때만 함께 올리고,
   /// 없으면 서버에 있던 사진을 그대로 둡니다(사진은 처음 고른 폰에만 있어서, 다른 폰이 지우지 않게).
   /// 사진을 지우는 건 [deletePhoto]입니다.
   @override
   Future<void> publishProfile(PublicProfile me) => _run(
     () => _profile(me.uid).set({
-      'name': me.name,
+      'name': me.id.isEmpty ? me.name : me.id,
       'id': me.id,
-      'keywords': searchKeywords(me.name, me.id),
+      'keywords': searchKeywords(me.id),
       if (me.photo case final photo?) 'photo': Blob(photo),
     }, SetOptions(merge: true)),
     '친구 정보를 올리지 못했어요',
@@ -249,20 +255,22 @@ class FirebaseFriendBackend implements FriendBackend {
   );
 
   @override
-  Future<List<PublicProfile>> search(String query, {int limit = 10}) => _run(
-    () async {
-      // 아이디가 query로 시작하는 사람: query 이상, query 뒤에 가장 큰 글자를 붙인 것 미만.
-      final snapshot = await _db
-          .collection('profiles')
-          .where('id', isGreaterThanOrEqualTo: query)
-          .where('id', isLessThan: '$query\uf8ff')
-          .orderBy('id')
-          .limit(limit)
-          .get();
-      return [for (final doc in snapshot.docs) ?_toProfile(doc.id, doc.data())];
-    },
-    '찾지 못했어요. 다시 시도해주세요',
-  );
+  Future<List<PublicProfile>> search(String query, {int limit = 10}) =>
+      _run(() async {
+        // 닉네임이 query로 시작하는 사람. 닉네임은 대소문자가 섞여 있어 소문자로 만든 검색어(앞부분)로 찾고,
+        // 예전 앱이 이름 글자도 검색어에 넣어 두었으므로 닉네임 앞부분이 맞는 사람만 남깁니다.
+        final snapshot = await _db
+            .collection('profiles')
+            .where('keywords', arrayContains: query)
+            .limit(limit)
+            .get();
+        return [
+          for (final doc in snapshot.docs)
+            if (_toProfile(doc.id, doc.data()) case final p?
+                when p.id.toLowerCase().startsWith(query))
+              p,
+        ]..sort((a, b) => a.id.toLowerCase().compareTo(b.id.toLowerCase()));
+      }, '찾지 못했어요. 다시 시도해주세요');
 
   @override
   Future<Map<String, PublicProfile>> profiles(List<String> uids) => _run(

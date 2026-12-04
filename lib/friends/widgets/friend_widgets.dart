@@ -69,7 +69,7 @@ class FriendAvatar extends StatelessWidget {
   );
 }
 
-/// 친구 한 사람의 줄: 아바타, 이름, @아이디, 오른쪽 버튼.
+/// 친구 한 사람의 줄: 아바타, 닉네임, (있으면) 아래 글자, 오른쪽 버튼.
 class FriendRow extends StatelessWidget {
   const FriendRow({
     super.key,
@@ -84,10 +84,10 @@ class FriendRow extends StatelessWidget {
   final PublicProfile person;
   final Widget? trailing;
 
-  /// 이름 아래 글자. 없으면 '@아이디'입니다(알 수도 있는 사람은 '@아이디 · 크루 크루원').
+  /// 닉네임 아래 글자(알 수도 있는 사람은 'OO 크루원'). 없으면 닉네임 한 줄만 보여 줍니다.
   final String? subtitle;
 
-  /// 얼굴·이름·아이디 부분을 눌렀을 때(내 친구 목록에서는 친구 달력). 없으면 누를 수 없습니다.
+  /// 얼굴·닉네임 부분을 눌렀을 때(내 친구 목록에서는 친구 달력). 없으면 누를 수 없습니다.
   final VoidCallback? onTap;
 
   /// [onTap]이 있을 때 화면 읽기 프로그램이 읽어 주는 이름.
@@ -136,17 +136,19 @@ class FriendRow extends StatelessWidget {
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              const SizedBox(height: 6),
-              Text(
-                subtitle ?? '@${person.id}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.textTertiary,
+              if (subtitle case final subtitle?) ...[
+                const SizedBox(height: 6),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textTertiary,
+                  ),
                 ),
-              ),
+              ],
             ],
           ),
         ),

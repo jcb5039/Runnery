@@ -13,8 +13,15 @@ service cloud.firestore {
       return signedIn() && request.auth.uid == uid;
     }
 
+    // 닉네임(예전 이름 '아이디'). 한글·영문 대소문자·숫자·_ 2~12자, 예전 아이디(영문 소문자 4~16자)도 인정합니다.
+    // 앱 lib/account/nickname.dart와 같은 규칙입니다. 중복 확인 문서 usernames/{...}의 이름은 소문자로 바꾼 닉네임입니다.
     function validId(id) {
-      return id.matches('^[a-z0-9_]{4,16}$');
+      return id.matches('^[가-힣a-zA-Z0-9_]{2,12}$') || id.matches('^[a-z0-9_]{4,16}$');
+    }
+
+    // 중복 확인 문서 이름으로 쓰는 닉네임(대소문자를 가리지 않도록 소문자).
+    function idKey(id) {
+      return id.lower();
     }
 
     // 이메일 인증을 마친 계정이거나 소셜(카카오) 계정인지(로그인 증표에 적혀 있습니다).
@@ -102,18 +109,19 @@ service cloud.firestore {
       allow get: if isOwner(uid);
       allow list: if false;
 
-      // 가입할 때: 프로필의 아이디는 같은 요청에서 차지한 아이디여야 합니다.
+      // 가입할 때: 프로필의 닉네임은 같은 요청에서 차지한 닉네임이어야 합니다.
       allow create: if isOwner(uid)
         && validProfile(request.resource.data)
         && request.resource.data.createdAt == request.time
-        && getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.id)).data.uid == uid;
+        && getAfter(/databases/$(database)/documents/usernames/$(idKey(request.resource.data.id))).data.uid == uid;
 
-      // 수정할 때: 가입일과 이메일은 바꿀 수 없고, 새 아이디도 같은 요청에서 차지해야 합니다.
+      // 수정할 때: 가입일과 이메일은 바꿀 수 없고, 새 닉네임도 같은 요청에서 차지해야 합니다
+      // (대소문자만 바꾸면 이미 내 것이라 그대로 통과).
       allow update: if isOwner(uid)
         && validProfile(request.resource.data)
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.email == resource.data.email
-        && getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.id)).data.uid == uid;
+        && getAfter(/databases/$(database)/documents/usernames/$(idKey(request.resource.data.id))).data.uid == uid;
 
       allow delete: if false;
 
@@ -198,8 +206,8 @@ service cloud.firestore {
       }
     }
 
-    // 친구 찾기용 공개 정보. 이름·아이디·검색어와 작은 프로필 사진(photo, 있을 때만)이 있고 이메일·나이·체중은 없습니다.
-    // 인증을 마친 사람은 읽고 찾을 수 있고(한 번에 20명까지), 본인 것만 자기 아이디로 쓸 수 있습니다.
+    // 친구 찾기용 공개 정보. 닉네임(name 칸에도 닉네임, 예전 앱은 이름)·검색어와 작은 프로필 사진(photo, 있을 때만)이 있고
+    // 이메일·나이·체중은 없습니다. 인증을 마친 사람은 읽고 찾을 수 있고(한 번에 20명까지), 본인 것만 자기 닉네임으로 쓸 수 있습니다.
     // 사진은 목록을 느리게 만들지 않게 50,000바이트까지입니다(앱 PublicProfile.maxPhotoBytes와 같음).
     function validPublicProfile(uid, d) {
       return d.keys().hasOnly(['name', 'id', 'keywords', 'photo'])
@@ -208,7 +216,7 @@ service cloud.firestore {
         && d.id is string && validId(d.id)
         && d.keywords is list && d.keywords.size() <= 300
         && (!('photo' in d) || (d.photo is bytes && d.photo.size() <= 50000))
-        && get(/databases/$(database)/documents/usernames/$(d.id)).data.uid == uid;
+        && get(/databases/$(database)/documents/usernames/$(idKey(d.id))).data.uid == uid;
     }
 
     match /profiles/{uid} {
@@ -647,25 +655,26 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time;
     }
 
-    // 아이디 중복 확인용. 아이디 하나당 문서 하나이고 주인(uid)만 적혀 있습니다.
+    // 닉네임 중복 확인용. 닉네임 하나당 문서 하나(문서 이름은 소문자로 바꾼 닉네임)이고 주인(uid)만 적혀 있습니다.
     match /usernames/{id} {
-      // 가입 전에도 '이미 쓰는 아이디인지' 물어볼 수 있어야 하므로 한 건씩 읽는 것만 열어 둡니다.
-      allow get: if validId(id);
+      // 가입 전에도 '이미 쓰는 닉네임인지' 물어볼 수 있어야 하므로 한 건씩 읽는 것만 열어 둡니다.
+      allow get: if validId(id) && id == idKey(id);
       allow list: if false;
 
-      // 자기 프로필의 아이디로 정한 것만 차지할 수 있습니다(아이디 선점 방지).
+      // 자기 프로필의 닉네임으로 정한 것만 차지할 수 있습니다(닉네임 선점 방지).
       allow create: if signedIn()
         && validId(id)
+        && id == idKey(id)
         && request.resource.data.keys().hasOnly(['uid'])
         && request.resource.data.uid == request.auth.uid
-        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.id == id;
+        && idKey(getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.id) == id;
 
       allow update: if false;
 
-      // 내 프로필이 더 이상 이 아이디를 쓰지 않을 때만 놓을 수 있습니다.
+      // 내 프로필이 더 이상 이 닉네임을 쓰지 않을 때만 놓을 수 있습니다.
       allow delete: if signedIn()
         && resource.data.uid == request.auth.uid
-        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.id != id;
+        && idKey(getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.id) != id;
     }
   }
 }

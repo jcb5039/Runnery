@@ -59,7 +59,7 @@ class _ProfileMailPageState extends State<ProfileMailPage> {
     super.initState();
     _store.addListener(_reload);
     settings.load();
-    // 프로필 수정에서 저장하면 이름·아이디·사진을 바로 다시 그립니다.
+    // 프로필 수정에서 저장하면 닉네임·사진을 바로 다시 그립니다.
     _account.addListener(_onAccountChanged);
     _reload();
   }
@@ -292,21 +292,12 @@ class _ProfileMailPageState extends State<ProfileMailPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        // 마이 탭에는 친구에게 보이는 닉네임을 보여 줍니다(이름은 프로필 수정에서만).
                         Text(
-                          _account.current?.name ?? '러너',
+                          _account.current?.id ?? '러너',
                           style: const TextStyle(
                             fontSize: 22,
                             fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          _account.current == null
-                              ? ''
-                              : '@${_account.current!.id}',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: AppColors.textSecondary,
                           ),
                         ),
                       ],

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../account/account_store.dart';
+import '../../account/nickname.dart';
 import '../../design_system/app_colors.dart';
 import '../../design_system/inline_notice.dart';
 
@@ -34,7 +35,6 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
 
   /// 눈금자 1kg = 34px (0.2kg마다 눈금 하나).
   static const _pxPerKg = 34.0;
-  static final _idPattern = RegExp(r'^[a-z0-9_]{4,16}$');
 
   late final AccountStore _store = widget.store ?? AccountStore.instance;
   late final Account _original = _store.current!;
@@ -88,10 +88,17 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
 
   bool get _idChanged => _id.text.trim() != _original.id;
 
-  /// 원래 아이디는 가입 때 규칙이 달랐을 수 있어, 바꿨을 때만 검사합니다.
-  String? get _idError => !_idChanged || _idPattern.hasMatch(_id.text.trim())
-      ? null
-      : '영문 소문자, 숫자, _ 로 4~16자를 입력해 주세요';
+  /// 저장하려 했더니 서버가 이미 쓰고 있다고 한 닉네임(대소문자는 가리지 않음).
+  String? _takenId;
+
+  /// 원래 닉네임(예전 아이디)은 규칙이 달랐을 수 있어, 바꿨을 때만 검사합니다.
+  String? get _idError {
+    if (!_idChanged) return null;
+    final value = _id.text.trim();
+    if (!Nickname.isValid(value)) return '한글, 영문, 숫자, _ 로 2~12자를 입력해 주세요';
+    if (Nickname.key(value) == _takenId) return '이미 사용 중인 닉네임이에요';
+    return null;
+  }
 
   int? get _ageValue => int.tryParse(_age.text.trim());
 
@@ -111,7 +118,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
   List<(String, String, String)> get _textChanges => [
     if (_name.text.trim() != _original.name)
       ('이름', _original.name, _name.text.trim()),
-    if (_idChanged) ('아이디', '@${_original.id}', '@${_id.text.trim()}'),
+    if (_idChanged) ('닉네임', _original.id, _id.text.trim()),
     if (_ageValue != _original.age)
       ('나이', '${_original.age}세', '${_age.text.trim()}세'),
     if (_gender != _original.gender) ('성별', _original.gender, _gender),
@@ -196,7 +203,13 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
       );
       return true;
     } on AuthException catch (e) {
-      if (mounted) _notices.show('save', e.message);
+      if (!mounted) return false;
+      if (e.message == '이미 사용 중인 닉네임이에요') {
+        // 닉네임 칸 바로 아래에 알립니다.
+        setState(() => _takenId = Nickname.key(_id.text));
+      } else {
+        _notices.show('save', e.message);
+      }
       return false;
     } catch (_) {
       if (mounted) _notices.show('save', '저장하지 못했어요. 다시 시도해 주세요');
@@ -456,9 +469,24 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
                 const SizedBox(height: 24),
                 const _Section('기본 정보'),
                 _Field(
+                  label: '닉네임',
+                  controller: _id,
+                  error: _idError,
+                  success: _idChanged && _idError == null
+                      ? '사용할 수 있는 형식이에요'
+                      : null,
+                  helper: '친구와 크루에게 보여요 · 한글, 영문, 숫자, _, 2~12자',
+                  action: TextInputAction.done,
+                  formatters: [
+                    FilteringTextInputFormatter.deny(RegExp(r'\s')),
+                    LengthLimitingTextInputFormatter(16),
+                  ],
+                ),
+                _Field(
                   label: '이름',
                   controller: _name,
                   error: _nameError,
+                  helper: '나만 볼 수 있어요',
                   action: TextInputAction.done,
                 ),
                 _Field(
@@ -466,21 +494,6 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
                   controller: _email,
                   enabled: false,
                   helper: '로그인에 쓰는 이메일은 바꿀 수 없어요',
-                ),
-                _Field(
-                  label: '아이디',
-                  controller: _id,
-                  prefix: '@',
-                  error: _idError,
-                  success: _idChanged && _idError == null
-                      ? '사용할 수 있는 형식이에요'
-                      : null,
-                  helper: '앱에서 보이는 이름 · 영문 소문자, 숫자, _, 4~16자',
-                  action: TextInputAction.done,
-                  formatters: [
-                    FilteringTextInputFormatter.deny(RegExp(r'\s')),
-                    LengthLimitingTextInputFormatter(16),
-                  ],
                 ),
                 const SizedBox(height: 8),
                 const _Section('신체 정보', caption: '칼로리 계산에 사용돼요'),
@@ -644,7 +657,6 @@ class _Field extends StatelessWidget {
     this.error,
     this.success,
     this.helper,
-    this.prefix,
     this.suffix,
     this.keyboard,
     this.action,
@@ -655,7 +667,7 @@ class _Field extends StatelessWidget {
   final String label;
   final TextEditingController controller;
   final bool enabled;
-  final String? error, success, helper, prefix, suffix;
+  final String? error, success, helper, suffix;
   final TextInputType? keyboard;
   final TextInputAction? action;
   final List<TextInputFormatter>? formatters;
@@ -684,11 +696,6 @@ class _Field extends StatelessWidget {
             decoration: InputDecoration(
               isDense: true,
               contentPadding: const EdgeInsets.symmetric(vertical: 12),
-              prefixText: prefix,
-              prefixStyle: TextStyle(
-                fontSize: 16,
-                color: AppColors.textSecondary,
-              ),
               suffixText: suffix,
               suffixStyle: TextStyle(
                 fontSize: 13,

@@ -1454,7 +1454,7 @@ class _CrewLobbyPageState extends State<CrewLobbyPage> {
               if (run.isOpen && !(ready && !host)) ...[
                 const SizedBox(height: 14),
                 Text(
-                  '내 이름을 눌러 색을 고를 수 있어요',
+                  '내 닉네임을 눌러 색을 고를 수 있어요',
                   textAlign: TextAlign.center,
                   style: note,
                 ),

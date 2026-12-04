@@ -7,7 +7,7 @@ import 'account.dart';
 class BasicInfoPage extends StatefulWidget {
   const BasicInfoPage({super.key, this.store, this.social = false});
 
-  /// 기본값은 AccountStore.instance. 다음 화면(아이디 확인)에 그대로 넘깁니다.
+  /// 기본값은 AccountStore.instance. 다음 화면(닉네임 확인)에 그대로 넘깁니다.
   final AccountStore? store;
 
   /// 카카오처럼 소셜 로그인으로 가입하는 중이면 이메일을 받지 않습니다.
@@ -54,8 +54,8 @@ class _BasicInfoPageState extends State<BasicInfoPage> {
             step: 1,
             title: 'BASIC\nINFORMATION',
             description: widget.social
-                ? '러너리에서 사용할 이름을 알려주세요'
-                : '러너리에서 사용할 이름과 이메일을 알려주세요',
+                ? '이름을 알려주세요. 이름은 나만 볼 수 있어요'
+                : '이름과 이메일을 알려주세요. 이름은 나만 볼 수 있어요',
           ),
           const SizedBox(height: 40),
           AuthField(

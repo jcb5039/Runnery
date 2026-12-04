@@ -68,8 +68,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('인터넷 연결을 확인해주세요'), findsOneWidget);
     expect(find.byType(SnackBar), findsNothing);
-    // 이유는 누른 줄(@seojun_k) 바로 아래에 있어요.
-    final row = tester.getBottomLeft(find.text('@seojun_k'));
+    // 이유는 누른 줄(이서준) 바로 아래에 있어요.
+    final row = tester.getBottomLeft(find.text('이서준'));
     final note = tester.getTopLeft(find.text('인터넷 연결을 확인해주세요'));
     expect(note.dy, greaterThan(row.dy));
     expect(note.dy - row.dy, lessThan(60));
@@ -85,7 +85,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
     expect(find.text('검색 결과'), findsOneWidget);
-    expect(find.text('@seojun_k'), findsOneWidget);
+    expect(find.text('이서준'), findsOneWidget);
 
     await tester.tap(find.text('친구 요청'));
     await tester.pumpAndSettle();
@@ -171,7 +171,7 @@ void main() {
 
     await tester.tap(find.byTooltip('박하은 님 관리'));
     await tester.pumpAndSettle();
-    expect(find.text('@haeun_run'), findsNWidgets(2)); // 목록과 더보기 창
+    expect(find.text('박하은'), findsNWidgets(2)); // 목록과 더보기 창
     await tester.tap(find.text('차단하기'));
     await tester.pumpAndSettle();
     expect(find.text('박하은 님을 차단할까요?'), findsOneWidget);

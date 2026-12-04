@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../account/account_store.dart';
+import '../../account/nickname.dart';
 import 'friend_backend.dart';
 import 'friend_models.dart';
 
@@ -40,9 +41,10 @@ class FriendStore extends ChangeNotifier {
     final account = AccountStore.instance;
     final uid = account.uid, current = account.current;
     if (uid == null || current == null) return null;
+    // 다른 사람에게는 이름 대신 닉네임을 보여 줍니다(이름은 내 프로필 수정에서만).
     return PublicProfile(
       uid: uid,
-      name: current.name,
+      name: current.id,
       id: current.id,
       photo: account.photoThumbnail,
     );
@@ -141,7 +143,7 @@ class FriendStore extends ChangeNotifier {
     _loading = true;
     notifyListeners();
     try {
-      // 다른 사람이 나를 찾을 수 있게 내 공개 정보부터 올립니다(이름·아이디가 바뀌었을 때만).
+      // 다른 사람이 나를 찾을 수 있게 내 공개 정보부터 올립니다(닉네임·사진이 바뀌었을 때만).
       if (_published != me) {
         await backend.publishProfile(me);
         _published = me;
@@ -260,13 +262,14 @@ class FriendStore extends ChangeNotifier {
   /// 검색 결과로 보여 주는 최대 인원.
   static const searchLimit = 5;
 
-  /// 아이디 앞부분으로 찾습니다(이름으로는 찾지 않음). 예: 'qwe'를 치면 qwer·qwet가 모두 나옵니다.
-  /// 아이디 순서로 [searchLimit]명까지이고, 나 자신도 결과에 들어갈 수 있습니다([relation]이 me).
+  /// 닉네임 앞부분으로 찾습니다(이름으로는 찾지 않음, 영문 대소문자는 가리지 않음).
+  /// 예: 'run'을 치면 RunKing·runner가 모두 나옵니다.
+  /// 닉네임 순서로 [searchLimit]명까지이고, 나 자신도 결과에 들어갈 수 있습니다([relation]이 me).
   Future<List<PublicProfile>> search(String query) async {
     var text = query.trim().toLowerCase().replaceAll(RegExp(r'\s'), '');
     if (text.startsWith('@')) text = text.substring(1);
-    // 아이디에 쓸 수 없는 글자가 있으면 찾을 사람이 없습니다.
-    if (text.isEmpty || !RegExp(r'^[a-z0-9_]+$').hasMatch(text)) {
+    // 닉네임에 쓸 수 없는 글자가 있으면 찾을 사람이 없습니다.
+    if (text.isEmpty || !Nickname.isSearchable(text)) {
       return const [];
     }
     _require();

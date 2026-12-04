@@ -71,15 +71,12 @@ class _FriendListPageState extends State<FriendListPage> {
     ),
   );
 
-  /// 이번 주 거리가 많은 순, 같으면 이름순. 검색어가 있으면 이름·아이디에 든 사람만.
+  /// 이번 주 거리가 많은 순, 같으면 닉네임순. 검색어가 있으면 닉네임에 든 사람만.
   List<PublicProfile> _shown() {
     final q = _search.text.trim().toLowerCase();
     return [
       for (final f in _store.friends)
-        if (q.isEmpty ||
-            f.name.toLowerCase().contains(q) ||
-            f.id.toLowerCase().contains(q))
-          f,
+        if (q.isEmpty || f.name.toLowerCase().contains(q)) f,
     ]..sort((a, b) {
       final byKm = (_week[b.uid] ?? 0).compareTo(_week[a.uid] ?? 0);
       return byKm != 0 ? byKm : a.name.compareTo(b.name);
@@ -261,7 +258,7 @@ class _FriendListPageState extends State<FriendListPage> {
             decoration: InputDecoration(
               isCollapsed: true,
               border: InputBorder.none,
-              hintText: '친구 이름 검색',
+              hintText: '친구 닉네임 검색',
               hintStyle: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w500,
@@ -274,7 +271,7 @@ class _FriendListPageState extends State<FriendListPage> {
     ),
   );
 
-  /// 친구 한 줄: 얼굴 40, 이름·@아이디, 이번 주 거리, 더보기.
+  /// 친구 한 줄: 얼굴 40, 닉네임, 이번 주 거리, 더보기.
   Widget _row(PublicProfile person, {required bool first}) => Container(
     padding: const EdgeInsets.symmetric(vertical: 10),
     decoration: BoxDecoration(
@@ -309,19 +306,6 @@ class _FriendListPageState extends State<FriendListPage> {
                             fontWeight: FontWeight.w700,
                             height: 1,
                             letterSpacing: -0.22,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          '@${person.id}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            height: 1,
-                            letterSpacing: -0.12,
-                            color: AppColors.textTertiary,
                           ),
                         ),
                       ],
@@ -390,7 +374,7 @@ class _FriendListPageState extends State<FriendListPage> {
   }
 }
 
-/// 18-1 더보기: 친구 얼굴·이름·아이디, 함께 달리기 약속(시안에 없는 기능), 친구 삭제, 차단하기, 닫기.
+/// 18-1 더보기: 친구 얼굴·닉네임, 함께 달리기 약속(시안에 없는 기능), 친구 삭제, 차단하기, 닫기.
 class _MenuSheet extends StatelessWidget {
   const _MenuSheet({required this.person});
 
@@ -415,16 +399,6 @@ class _MenuSheet extends StatelessWidget {
                     fontWeight: FontWeight.w700,
                     height: 1,
                     letterSpacing: -0.255,
-                  ),
-                ),
-                const SizedBox(height: 7),
-                Text(
-                  '@${person.id}',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    height: 1,
-                    color: AppColors.textTertiary,
                   ),
                 ),
               ],

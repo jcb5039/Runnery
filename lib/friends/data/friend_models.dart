@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 
-/// 친구 찾기·목록에 보이는 다른 사람의 정보. 이름·아이디·작은 프로필 사진만 담고, 이메일·나이·체중은 담지 않습니다.
+/// 친구 찾기·목록에 보이는 다른 사람의 정보. 닉네임(name·id 둘 다 닉네임, 2026-12-05부터 이름은 보이지 않음)·작은 프로필 사진만 담고, 이메일·나이·체중은 담지 않습니다.
 @immutable
 class PublicProfile {
   const PublicProfile({
@@ -38,27 +38,14 @@ class PublicProfile {
 /// 나와 다른 사람의 관계. 친구 찾기 결과의 버튼 모양을 정합니다.
 enum FriendRelation { me, friend, requested, incoming, none }
 
-/// 이름 일부나 아이디 앞부분으로 찾을 수 있게 미리 만들어 두는 검색어 목록.
-/// 서버는 글자 일부 검색을 못 하므로, 이름은 띄어쓰기를 뺀 모든 부분 글자(10자까지),
-/// 아이디는 모든 앞부분을 넣어 둡니다. 예: '박하은' → 박, 하, 은, 박하, 하은, 박하은.
-List<String> searchKeywords(String name, String id) {
-  final words = <String>{};
-  final plain = name.toLowerCase().replaceAll(RegExp(r'\s'), '');
-  final letters = plain.runes.map(String.fromCharCode).toList();
-  for (var start = 0; start < letters.length; start++) {
-    for (
-      var end = start + 1;
-      end <= letters.length && end - start <= 10;
-      end++
-    ) {
-      words.add(letters.sublist(start, end).join());
-    }
-  }
-  final lowerId = id.toLowerCase();
-  for (var end = 1; end <= lowerId.length; end++) {
-    words.add(lowerId.substring(0, end));
-  }
-  return words.toList();
+/// 닉네임 앞부분으로 찾을 수 있게 미리 만들어 두는 검색어 목록.
+/// 서버는 글자 일부 검색을 못 하므로, 소문자로 바꾼 닉네임의 모든 앞부분을 넣어 둡니다.
+/// 예: 'RunKing' → r, ru, run, runk, runki, runkin, runking. 이름은 다른 사람이 찾을 수 없게 넣지 않습니다.
+List<String> searchKeywords(String id) {
+  final lower = id.toLowerCase();
+  return [
+    for (var end = 1; end <= lower.length; end++) lower.substring(0, end),
+  ];
 }
 
 /// 친구 피드에 보여 줄 항목. 지금은 공유하면 항상 전부(지도 포함) 보여 줍니다(2026-11-28 사용자 결정).

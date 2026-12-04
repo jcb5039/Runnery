@@ -13,8 +13,8 @@ import '../data/friend_store.dart';
 import '../list/friend_list_page.dart';
 import '../widgets/friend_widgets.dart';
 
-/// 18 친구 추가(수정본): 아이디 앞부분으로 찾아(최대 5명, 이름 검색은 하지 않기로 함 — MEMORY.md) 친구 요청을 보내고, 받은 요청을 수락·거절합니다.
-/// 내 친구 바로가기, 같은 크루인데 아직 친구가 아닌 '알 수도 있는 사람', 내 아이디 복사도 있습니다.
+/// 18 친구 추가(수정본): 닉네임 앞부분으로 찾아(최대 5명, 이름 검색은 하지 않기로 함 — MEMORY.md) 친구 요청을 보내고, 받은 요청을 수락·거절합니다.
+/// 내 친구 바로가기, 같은 크루인데 아직 친구가 아닌 '알 수도 있는 사람', 내 닉네임 복사도 있습니다.
 class FriendAddPage extends StatefulWidget {
   const FriendAddPage({super.key, this.store, this.crew});
 
@@ -32,7 +32,7 @@ class _FriendAddPageState extends State<FriendAddPage> {
   FriendStore get _store => widget.store ?? FriendStore.instance;
   CrewStore get _crew => widget.crew ?? CrewStore.instance;
 
-  /// 아이디를 복사했는지('복사했어요' 표시).
+  /// 닉네임을 복사했는지('복사했어요' 표시).
   bool _copied = false;
 
   final _query = TextEditingController();
@@ -58,7 +58,7 @@ class _FriendAddPageState extends State<FriendAddPage> {
     _store.addListener(_syncRequests);
     _syncRequests();
     unawaited(_store.refresh());
-    // 크루원 이름·아이디를 알아야 '알 수도 있는 사람'에 보여 줄 수 있습니다.
+    // 크루원 닉네임을 알아야 '알 수도 있는 사람'에 보여 줄 수 있습니다.
     final members = {for (final c in _crew.crews) ...c.members};
     if (members.isNotEmpty) unawaited(_loadCrewPeople(members));
   }
@@ -98,7 +98,7 @@ class _FriendAddPageState extends State<FriendAddPage> {
     final id = _store.me?.id;
     if (id == null) return;
     await Clipboard.setData(
-      ClipboardData(text: '러너리에서 나를 친구로 추가해 주세요. 내 아이디: @$id'),
+      ClipboardData(text: '러너리에서 나를 친구로 추가해 주세요. 내 닉네임: $id'),
     );
     if (mounted) setState(() => _copied = true);
   }
@@ -214,7 +214,7 @@ class _FriendAddPageState extends State<FriendAddPage> {
           ),
           children: [
             Text(
-              '아이디로 찾기',
+              '닉네임으로 찾기',
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
@@ -248,7 +248,7 @@ class _FriendAddPageState extends State<FriendAddPage> {
     style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w500),
     cursorColor: AppColors.textPrimary,
     decoration: InputDecoration(
-      hintText: '아이디',
+      hintText: '닉네임',
       hintStyle: TextStyle(color: AppColors.textTertiary),
       prefixIcon: Icon(Icons.search, color: AppColors.textSecondary),
       prefixIconConstraints: const BoxConstraints(minWidth: 34),
@@ -290,7 +290,7 @@ class _FriendAddPageState extends State<FriendAddPage> {
           ),
         )
       else if (results.isEmpty)
-        _note('찾는 친구가 없어요. 아이디를 다시 확인해 주세요')
+        _note('찾는 친구가 없어요. 닉네임을 다시 확인해 주세요')
       else
         for (final (i, person) in results.indexed) ...[
           FriendRow(
@@ -500,7 +500,7 @@ class _FriendAddPageState extends State<FriendAddPage> {
         FriendRow(
           person: person,
           divider: i > 0,
-          subtitle: '@${person.id} · $crewName 크루원',
+          subtitle: '$crewName 크루원',
           trailing: _searchAction(person, at: 'suggest'),
         ),
         NoticeSlot(notices: _notices, id: 'suggest:${person.uid}'),
@@ -508,7 +508,7 @@ class _FriendAddPageState extends State<FriendAddPage> {
     ];
   }
 
-  /// 아이디로 초대하기: 내 아이디를 알려 줄 글을 복사합니다.
+  /// 닉네임으로 초대하기: 내 닉네임을 알려 줄 글을 복사합니다.
   Widget _inviteCard() {
     final id = _store.me?.id ?? '';
     return Container(
@@ -524,7 +524,7 @@ class _FriendAddPageState extends State<FriendAddPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  '아이디로 초대하기',
+                  '닉네임으로 초대하기',
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
@@ -534,7 +534,7 @@ class _FriendAddPageState extends State<FriendAddPage> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  '내 아이디 @$id 를 알려 주세요',
+                  '내 닉네임 $id 를 알려 주세요',
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w500,
@@ -567,7 +567,7 @@ class _FriendAddPageState extends State<FriendAddPage> {
             )
           else
             FriendPillButton(
-              label: '아이디 복사',
+              label: '닉네임 복사',
               filled: false,
               onPressed: id.isEmpty ? null : _copyId,
             ),

@@ -36,7 +36,7 @@ async function deleteRefs(db, refs) {
 /**
  * 한 계정의 서버 데이터를 모두 지웁니다. 중간에 실패해도 다시 부르면 남은 것부터 이어 지웁니다.
  * 다른 사람 문서에 걸친 것(친구 목록, 응원, 친구 요청, 함께 달리기, 크루, 크루 초대)을 먼저 정리하고,
- * 내 문서(`users/{uid}` 아래 전부, 공개 프로필, 아이디)를 지웁니다. 로그인 계정은 부르는 쪽이 마지막에 지웁니다.
+ * 내 문서(`users/{uid}` 아래 전부, 공개 프로필, 닉네임)를 지웁니다. 로그인 계정은 부르는 쪽이 마지막에 지웁니다.
  * [rtdb]는 크루 함께 달리기 실시간 상태를 둔 Realtime Database(crew_live.js)입니다.
  */
 async function deleteUserData(db, uid, FieldValue, rtdb) {
@@ -135,11 +135,11 @@ async function deleteUserData(db, uid, FieldValue, rtdb) {
   ]);
   await deleteRefs(db, [...invitesSent.docs, ...invitesReceived.docs].map((d) => d.ref));
 
-  // 5. 아이디(내 것일 때만)와 공개 프로필.
+  // 5. 닉네임 중복 확인 문서(내 것일 때만, 문서 이름은 소문자로 바꾼 닉네임)와 공개 프로필.
   const profile = await userRef.get();
   const id = profile.exists ? profile.get('id') : null;
   if (typeof id === 'string' && id) {
-    const idRef = db.collection('usernames').doc(id);
+    const idRef = db.collection('usernames').doc(id.toLowerCase());
     const owner = await idRef.get();
     if (owner.exists && owner.get('uid') === uid) await idRef.delete();
   }

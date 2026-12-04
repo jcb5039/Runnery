@@ -15,10 +15,27 @@ void main() {
 
   setUp(() => server = FakeFriendBackend());
 
-  test('keywords find names by any part and ids by prefix', () {
-    final words = searchKeywords('박 하은', 'Haeun_Run');
-    expect(words, containsAll(['박', '하은', '박하은', 'h', 'haeun_run']));
+  test('검색어는 닉네임 앞부분(소문자)만이고 이름은 넣지 않아요', () {
+    final words = searchKeywords('Haeun_Run');
+    expect(words, containsAll(['h', 'haeun', 'haeun_run']));
     expect(words, isNot(contains('run')));
+    expect(words, isNot(contains('Haeun')));
+    expect(searchKeywords('달리는하은'), ['달', '달리', '달리는', '달리는하', '달리는하은']);
+  });
+
+  test('한글 닉네임과 대소문자 섞인 닉네임도 앞부분으로 찾아요', () async {
+    const korean = PublicProfile(uid: 'k1', name: '달리는하은', id: '달리는하은');
+    const mixed = PublicProfile(uid: 'k2', name: 'RunKing', id: 'RunKing');
+    server.profilesByUid
+      ..[korean.uid] = korean
+      ..[mixed.uid] = mixed;
+    final store = storeFor(minji);
+    expect(await store.search('달리'), [korean]);
+    expect(await store.search('run'), [mixed]);
+    expect(await store.search('RUNK'), [mixed]);
+    // 닉네임에 쓸 수 없는 글자(자음만, 기호)로는 아무도 안 나와요.
+    expect(await store.search('ㄷ'), isEmpty);
+    expect(await store.search('run!'), isEmpty);
   });
 
   test('refresh publishes my profile so others can find me', () async {
@@ -29,7 +46,7 @@ void main() {
     expect(await storeFor(minji).search('  '), isEmpty);
   });
 
-  test('아이디 앞부분으로만 찾고, 이름으로는 찾지 않아요', () async {
+  test('닉네임 앞부분으로만 찾고, 이름으로는 찾지 않아요', () async {
     const qwer = PublicProfile(uid: 'q1', name: '가', id: 'qwer');
     const qwet = PublicProfile(uid: 'q2', name: '나', id: 'qwet');
     server.profilesByUid
@@ -38,12 +55,12 @@ void main() {
     final store = storeFor(minji);
     expect(await store.search('qwe'), [qwer, qwet]);
     expect(await store.search('qwer'), [qwer]);
-    // 아이디 중간 글자나 이름으로는 안 나와요.
+    // 닉네임 중간 글자나 이름으로는 안 나와요.
     expect(await store.search('wer'), isEmpty);
     expect(await store.search('가'), isEmpty);
   });
 
-  test('검색 결과는 아이디 순서로 5명까지만 보여요', () async {
+  test('검색 결과는 닉네임 순서로 5명까지만 보여요', () async {
     for (var i = 1; i <= 8; i++) {
       server.profilesByUid['r$i'] = PublicProfile(
         uid: 'r$i',

@@ -219,13 +219,14 @@ void main() {
       await tester.pump();
     }
 
-    await fill('Ab');
-    expect(find.text('영문 소문자, 숫자, _ 로 4~16자를 입력해주세요'), findsOneWidget);
+    await fill('A');
+    expect(find.text('한글, 영문, 숫자, _ 로 2~12자를 입력해주세요'), findsOneWidget);
 
-    await fill('minji_run');
+    // 대소문자만 다른 닉네임도 이미 쓰는 것으로 봐요.
+    await fill('Minji_Run');
     await tester.tap(find.text('다음'));
     await tester.pumpAndSettle();
-    expect(find.text('이미 사용 중인 아이디예요'), findsOneWidget);
+    expect(find.text('이미 사용 중인 닉네임이에요'), findsOneWidget);
   });
 
   testWidgets('changing the password asks for the current one', (tester) async {

@@ -148,7 +148,9 @@ class FakeAccountBackend implements AccountBackend {
   }
 
   @override
-  Future<bool> isIdAvailable(String id) async => !_ids.containsKey(id);
+  // 서버처럼 닉네임은 대소문자를 가리지 않습니다.
+  Future<bool> isIdAvailable(String id) async =>
+      !_ids.containsKey(id.toLowerCase());
 
   @override
   Future<void> createProfile(
@@ -156,8 +158,10 @@ class FakeAccountBackend implements AccountBackend {
     String id,
     Map<String, Object?> profile,
   ) async {
-    if (_ids.containsKey(id)) throw const AuthException('이미 사용 중인 아이디예요');
-    _ids[id] = uid;
+    if (_ids.containsKey(id.toLowerCase())) {
+      throw const AuthException('이미 사용 중인 닉네임이에요');
+    }
+    _ids[id.toLowerCase()] = uid;
     _profiles[uid] = {...profile, 'id': id};
   }
 
@@ -175,12 +179,13 @@ class FakeAccountBackend implements AccountBackend {
     String? oldId,
     String? newId,
   }) async {
-    if (newId != null && newId != oldId) {
-      if (_ids.containsKey(newId)) {
-        throw const AuthException('이미 사용 중인 아이디예요');
+    final newKey = newId?.toLowerCase(), oldKey = oldId?.toLowerCase();
+    if (newKey != null && newKey != oldKey) {
+      if (_ids.containsKey(newKey)) {
+        throw const AuthException('이미 사용 중인 닉네임이에요');
       }
-      _ids[newId] = uid;
-      if (oldId != null) _ids.remove(oldId);
+      _ids[newKey] = uid;
+      if (oldKey != null) _ids.remove(oldKey);
     }
     _profiles[uid] = {...?_profiles[uid], ...profile};
   }

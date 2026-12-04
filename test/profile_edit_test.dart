@@ -58,7 +58,7 @@ void main() {
     expect(reopened.photoFile?.path, first.path);
     await reopened.logout();
     await reopened.login('minji@example.com', 'runner123');
-    // 서버에는 바뀐 아이디가 저장돼 있고, 옛 아이디는 다시 쓸 수 있습니다.
+    // 서버에는 바뀐 닉네임이 저장돼 있고, 옛 닉네임은 다시 쓸 수 있습니다.
     expect(reopened.current?.id, 'minji_runs');
     expect(await reopened.isIdAvailable('minji_run'), isTrue);
     expect(await reopened.isIdAvailable('minji_runs'), isFalse);
@@ -224,11 +224,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('바뀐 내용을 저장할까요?'), findsNothing);
 
-    // 규칙에 맞지 않는 아이디는 저장할 수 없습니다.
-    await tester.enterText(find.widgetWithText(TextField, 'minji_runs'), 'Ab');
-    await tester.pump();
-    expect(find.text('영문 소문자, 숫자, _ 로 4~16자를 입력해 주세요'), findsOneWidget);
-    expect(saveButton(tester).onPressed, isNull);
+    // 규칙에 맞지 않는 닉네임은 저장할 수 없습니다(한 글자, 자음만, 기호).
+    for (final bad in ['A', 'ㅋㅋ', 'run!']) {
+      await tester.enterText(find.byType(TextField).first, bad);
+      await tester.pump();
+      expect(find.text('한글, 영문, 숫자, _ 로 2~12자를 입력해 주세요'), findsOneWidget);
+      expect(saveButton(tester).onPressed, isNull);
+    }
+
+    // 한글과 영문 대문자도 쓸 수 있습니다.
+    for (final good in ['달리는민지', 'RunKing']) {
+      await tester.enterText(find.byType(TextField).first, good);
+      await tester.pump();
+      expect(find.text('사용할 수 있는 형식이에요'), findsOneWidget);
+      expect(saveButton(tester).onPressed, isNotNull);
+    }
   });
 
   testWidgets('the email is shown but cannot be edited', (tester) async {
@@ -252,7 +262,7 @@ void main() {
     await tester.tap(find.byTooltip('뒤로'));
     await tester.pumpAndSettle();
     expect(find.text('바뀐 내용을 저장할까요?'), findsOneWidget);
-    expect(find.text('@minji_runs'), findsOneWidget);
+    expect(find.text('minji_runs'), findsWidgets);
 
     await tester.tap(find.text('저장하고 나가기'));
     // 파일 저장은 실제 I/O라서 가짜 시간 밖에서 끝날 때까지 기다립니다.

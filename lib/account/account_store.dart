@@ -14,7 +14,7 @@ import 'profile_thumbnail.dart';
 export 'account_backend.dart'
     show AccountBackend, AuthException, BackendUser, LoginMethod;
 
-/// 소셜 로그인 결과. [needsProfile]이면 가입 단계(이름·아이디·나이·성별·체중)를 이어서 받습니다.
+/// 소셜 로그인 결과. [needsProfile]이면 가입 단계(이름·닉네임·나이·성별·체중)를 이어서 받습니다.
 enum SocialLoginResult { cancelled, loggedIn, needsProfile }
 
 /// 가입할 때 입력한 정보. 비밀번호는 담지 않습니다.
@@ -38,9 +38,11 @@ class Account {
   /// 앱을 다시 설치하면 폴더 경로가 바뀌므로 전체 경로가 아닌 파일 이름만 저장합니다.
   final String? photo;
 
-  /// 아바타에 쓰는 이름 첫 글자.
-  String get initial =>
-      name.isEmpty ? '러' : String.fromCharCode(name.runes.first);
+  /// 아바타에 쓰는 닉네임 첫 글자(다른 사람에게 보이는 얼굴과 같게).
+  String get initial {
+    final shown = id.isEmpty ? name : id;
+    return shown.isEmpty ? '러' : String.fromCharCode(shown.runes.first);
+  }
 }
 
 /// 서버(Firebase)에 있는 계정과 로그인 상태.
@@ -287,7 +289,7 @@ class AccountStore extends ChangeNotifier {
   /// 돌려줍니다. 0이 아니면 지금 로그아웃할 때 그 기록이 사라집니다.
   Future<int> unsyncedRecordCount() => records.flushSync();
 
-  /// 서버 계정을 만들고, 아이디를 차지하고, 프로필을 저장한 뒤 인증 메일을 보냅니다.
+  /// 서버 계정을 만들고, 닉네임를 차지하고, 프로필을 저장한 뒤 인증 메일을 보냅니다.
   /// 이 기기에 있던 예전 러닝 기록은 지웁니다. 이메일 인증을 마쳐야 로그인 상태가 됩니다.
   Future<void> register(RegistrationData data) async {
     final email = data.email.trim(), id = data.id.trim();
@@ -601,7 +603,7 @@ class AccountStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// 회원 탈퇴. 본인 확인 뒤 서버의 계정과 데이터(러닝 기록, 프로필, 아이디 등)를 지우고, 이 기기의
+  /// 회원 탈퇴. 본인 확인 뒤 서버의 계정과 데이터(러닝 기록, 프로필, 닉네임 등)를 지우고, 이 기기의
   /// 러닝 기록·서버에 올릴 일 목록·프로필 복사본·프로필 사진을 지운 뒤 로그아웃 상태가 됩니다.
   /// 이메일 계정은 [password]로, 소셜 계정은 그 로그인을 한 번 더 해서 본인 확인을 합니다.
   /// 로그인 화면을 닫으면 아무것도 지우지 않고 false. 실패하면 [AuthException]이고 이 기기 데이터는 그대로입니다.
