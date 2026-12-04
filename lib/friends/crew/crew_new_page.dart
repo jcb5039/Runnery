@@ -133,7 +133,7 @@ class _CrewNewPageState extends State<CrewNewPage> {
             children: [
               _label('크루 이름'),
               const SizedBox(height: 10),
-              _lineField(_name, hint: '예: 여의도 퇴근런', max: Crew.maxName),
+              _lineField(_name, hint: '', max: Crew.maxName),
               const SizedBox(height: 26),
               _label('소개'),
               const SizedBox(height: 10),
@@ -150,7 +150,7 @@ class _CrewNewPageState extends State<CrewNewPage> {
               const SizedBox(height: 18),
               _label('주로 달리는 곳'),
               const SizedBox(height: 10),
-              _boxField(_place, hint: '예: 여의도 한강공원', max: CrewInfo.maxPlace),
+              _boxField(_place, hint: '', max: CrewInfo.maxPlace),
               const SizedBox(height: 24),
               _label('정기 모임'),
               const SizedBox(height: 10),

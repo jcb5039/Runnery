@@ -857,8 +857,6 @@ class _NoticeSheetState extends State<_NoticeSheet> {
               minLines: 3,
               maxLines: 5,
               decoration: InputDecoration(
-                hintText: '예: 매주 화·목 오후 8시, 여의도 물빛광장에서 모여요',
-                hintStyle: TextStyle(color: AppColors.textTertiary),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
                   borderSide: BorderSide(color: AppColors.borderDefault),
