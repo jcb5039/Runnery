@@ -53,7 +53,8 @@ void main() {
     await store.register(data());
     expect(store.isLoggedIn, isTrue);
     expect(store.current?.name, '김민지');
-    expect(store.current?.initial, '김');
+    // 사진이 없을 때 얼굴에는 닉네임 첫 글자를 보여 줘요.
+    expect(store.current?.initial, 'm');
     expect(store.current?.weightKg, 58.5);
     expect(backend.verificationsSent, 1);
 
@@ -105,9 +106,8 @@ void main() {
 
   test('the password is never stored on this device', () async {
     await open().register(data());
-    final raw = await File(
-      '${directory.path}/account_local.json',
-    ).readAsString();
+    final raw = await File('${directory.path}/account_local.json')
+        .readAsString();
     expect(raw.contains('runner123'), isFalse);
   });
 
@@ -174,7 +174,7 @@ void main() {
     );
     expect(store.isLoggedIn, isFalse);
     expect(await records.load(), hasLength(1));
-    // 아이디가 겹쳐 실패한 가입은 서버에 계정이 남지 않아 같은 이메일로 다시 가입할 수 있습니다.
+    // 닉네임이 겹쳐 실패한 가입은 서버에 계정이 남지 않아 같은 이메일로 다시 가입할 수 있습니다.
     await store.register(data(email: 'other@example.com', id: 'other_id'));
     expect(store.current?.id, 'other_id');
   });
@@ -184,25 +184,53 @@ void main() {
     expect(await store.isIdAvailable(' minji_run '), isTrue);
     await store.register(data());
     expect(await store.isIdAvailable('minji_run'), isFalse);
+    // 닉네임은 대소문자를 가리지 않아요.
+    expect(await store.isIdAvailable('MINJI_RUN'), isFalse);
   });
 
-  test('starting without internet uses the profile saved on the device', () async {
-    await open().register(data());
-    backend.offline = true;
-    final reopened = open();
-    await reopened.load();
-    expect(reopened.isLoggedIn, isTrue);
-    expect(reopened.current?.name, '김민지');
+  test('닉네임의 대소문자만 바꿔도 저장되고, 한글 닉네임으로도 바꿀 수 있어요', () async {
+    final store = open();
+    await store.register(data());
+    Future<void> rename(String id) => store.updateProfile(
+      name: '김민지',
+      id: id,
+      age: 27,
+      gender: '여성',
+      weightKg: 58.5,
+    );
+    await rename('Minji_Run');
+    expect(store.current?.id, 'Minji_Run');
+    expect(await store.isIdAvailable('minji_run'), isFalse);
+    await rename('달리는민지');
+    expect(store.current?.id, '달리는민지');
+    // 옛 닉네임은 다른 사람이 쓸 수 있게 놓아줘요.
+    expect(await store.isIdAvailable('minji_run'), isTrue);
+    expect(await store.isIdAvailable('달리는민지'), isFalse);
   });
 
-  test('starting without internet and without a saved copy stays logged out', () async {
-    await open().register(data());
-    await File('${directory.path}/account_local.json').delete();
-    backend.offline = true;
-    final reopened = open();
-    await reopened.load();
-    expect(reopened.isLoggedIn, isFalse);
-  });
+  test(
+    'starting without internet uses the profile saved on the device',
+    () async {
+      await open().register(data());
+      backend.offline = true;
+      final reopened = open();
+      await reopened.load();
+      expect(reopened.isLoggedIn, isTrue);
+      expect(reopened.current?.name, '김민지');
+    },
+  );
+
+  test(
+    'starting without internet and without a saved copy stays logged out',
+    () async {
+      await open().register(data());
+      await File('${directory.path}/account_local.json').delete();
+      backend.offline = true;
+      final reopened = open();
+      await reopened.load();
+      expect(reopened.isLoggedIn, isFalse);
+    },
+  );
 
   test('changing the password needs the current password', () async {
     final store = open();

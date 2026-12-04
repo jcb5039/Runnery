@@ -1,24 +1,17 @@
 import 'dart:async';
 
-import 'package:flutter/cupertino.dart'
-    show
-        CupertinoDatePicker,
-        CupertinoDatePickerMode,
-        CupertinoTheme,
-        CupertinoThemeData;
 import 'package:flutter/material.dart';
 
 import '../../design_system/app_colors.dart';
 import '../../design_system/inline_notice.dart';
 import '../data/crew_store.dart';
 import '../data/friend_store.dart';
-import '../feed/feed_menu.dart' show FriendSheetFrame, showFriendSheet;
 import '../widgets/friend_widgets.dart';
 import 'crew_room_page.dart';
 
-/// 17-7-1 크루 만들기 · 정보(1/2): 이름(20자), 소개(60자), 주로 달리는 곳, 정기 모임(요일·시각),
-/// 공개 설정과 가입 승인. 대표 사진은 사진 서버가 없어 넣지 않고 이름 첫 글자로 보여 줍니다(2026-12-02 결정).
-/// '다음'을 누르면 17-7-2 친구 초대(2/2)로 가고, 거기서 크루를 만듭니다.
+/// 크루 만들기(한 화면): 크루 이름(20자)과 크루원 초대만 받고 바로 만듭니다(2026-12-05 사용자 결정).
+/// 예전의 소개·활동(주로 달리는 곳·정기 모임)·공개 설정 칸은 뺐고, 기본값(비어 있음, 비공개, 가입 승인 켬)으로 만듭니다.
+/// 대표 사진은 사진 서버가 없어 넣지 않고 이름 첫 글자로 보여 줍니다(2026-12-02 결정).
 class CrewNewPage extends StatefulWidget {
   const CrewNewPage({super.key, required this.friends, this.store});
 
@@ -32,509 +25,9 @@ class CrewNewPage extends StatefulWidget {
 }
 
 class _CrewNewPageState extends State<CrewNewPage> {
-  final _name = TextEditingController();
-  final _intro = TextEditingController();
-  final _place = TextEditingController();
-  final Set<int> _days = {};
-  int? _minutes;
-  bool _public = false, _approval = true;
-
-  @override
-  void initState() {
-    super.initState();
-    unawaited(widget.friends.refresh());
-    for (final c in [_name, _intro, _place]) {
-      c.addListener(() => setState(() {}));
-    }
-  }
-
-  @override
-  void dispose() {
-    _name.dispose();
-    _intro.dispose();
-    _place.dispose();
-    super.dispose();
-  }
-
-  CrewInfo get _info => CrewInfo(
-    intro: _intro.text.trim(),
-    place: _place.text.trim(),
-    days: {..._days},
-    minutes: _minutes,
-    isPublic: _public,
-    approval: _approval,
-  );
-
-  void _next() => Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (_) => CrewNewInvitePage(
-        name: _name.text.trim(),
-        info: _info,
-        friends: widget.friends,
-        store: widget.store,
-      ),
-    ),
-  );
-
-  Future<void> _pickTime() async {
-    var picked = _minutes ?? 7 * 60;
-    final ok = await showFriendSheet<bool>(
-      context,
-      (context) => FriendSheetFrame(
-        children: [
-          const SizedBox(height: 22),
-          const Text(
-            '정기 모임 시각',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-              height: 1.3,
-              letterSpacing: -0.4,
-            ),
-          ),
-          SizedBox(
-            height: 200,
-            child: CupertinoTheme(
-              data: CupertinoThemeData(
-                brightness: AppColors.isDark
-                    ? Brightness.dark
-                    : Brightness.light,
-              ),
-              child: CupertinoDatePicker(
-                mode: CupertinoDatePickerMode.time,
-                minuteInterval: 10,
-                initialDateTime: DateTime(2026, 1, 1, 0, picked - picked % 10),
-                onDateTimeChanged: (t) => picked = t.hour * 60 + t.minute,
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-          FriendSheetButton(
-            label: '확인',
-            filled: true,
-            height: 56,
-            onPressed: () => Navigator.pop(context, true),
-          ),
-        ],
-      ),
-    );
-    if (ok == true && mounted) setState(() => _minutes = picked);
-  }
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: AppColors.background,
-    appBar: friendAppBar(context, '크루 만들기', actions: [_StepLabel('1/2')]),
-    body: Column(
-      children: [
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
-            children: [
-              _label('크루 이름'),
-              const SizedBox(height: 10),
-              _lineField(_name, hint: '', max: Crew.maxName),
-              const SizedBox(height: 26),
-              _label('소개'),
-              const SizedBox(height: 10),
-              _boxField(
-                _intro,
-                hint: '어떤 크루인지 짧게 알려 주세요',
-                max: CrewInfo.maxIntro,
-                lines: 3,
-              ),
-              const SizedBox(height: 8),
-              _count(_intro, CrewInfo.maxIntro),
-              const SizedBox(height: 34),
-              const FriendSectionHeader(title: '활동', meta: '나중에 바꿀 수 있어요'),
-              const SizedBox(height: 18),
-              _label('주로 달리는 곳'),
-              const SizedBox(height: 10),
-              _boxField(_place, hint: '', max: CrewInfo.maxPlace),
-              const SizedBox(height: 24),
-              _label('정기 모임'),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  for (final (i, d) in CrewInfo.dayNames.indexed) ...[
-                    if (i > 0) const SizedBox(width: 6),
-                    Expanded(child: _dayChip(i, d)),
-                  ],
-                ],
-              ),
-              const SizedBox(height: 10),
-              _timeButton(),
-              const SizedBox(height: 34),
-              const FriendSectionHeader(title: '공개 설정'),
-              const SizedBox(height: 16),
-              _visibility(
-                public: true,
-                title: '공개 크루',
-                body: '누구나 크루를 찾아보고 가입을 신청할 수 있어요',
-              ),
-              const SizedBox(height: 8),
-              _visibility(
-                public: false,
-                title: '비공개 크루',
-                body: '초대받은 사람만 들어올 수 있어요',
-              ),
-              if (_public) ...[
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            '가입 승인',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w500,
-                              height: 1.2,
-                              letterSpacing: -0.24,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    // 설정 화면의 스위치와 같은 모양(흰 바탕·검은 동그라미).
-                    Switch(
-                      value: _approval,
-                      onChanged: (v) => setState(() => _approval = v),
-                      activeTrackColor: AppColors.textPrimary,
-                      activeThumbColor: AppColors.background,
-                      inactiveTrackColor: AppColors.divider,
-                      inactiveThumbColor: AppColors.textSecondary,
-                      trackOutlineColor: const WidgetStatePropertyAll(
-                        Colors.transparent,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ],
-          ),
-        ),
-        _BottomButton(
-          label: '다음',
-          onPressed: _name.text.trim().isEmpty ? null : _next,
-        ),
-      ],
-    ),
-  );
-
-  Widget _label(String text) => Text(
-    text,
-    style: TextStyle(
-      fontSize: 13,
-      fontWeight: FontWeight.w600,
-      height: 1,
-      letterSpacing: -0.13,
-      color: AppColors.textSecondary,
-    ),
-  );
-
-  Widget _count(TextEditingController c, int max) => Align(
-    alignment: Alignment.centerRight,
-    child: Text(
-      '${c.text.characters.length}/$max',
-      style: TextStyle(fontSize: 12, color: AppColors.textTertiary),
-    ),
-  );
-
-  /// 크루 이름: 아래 선만 있는 칸, 오른쪽에 글자 수.
-  Widget _lineField(
-    TextEditingController c, {
-    required String hint,
-    required int max,
-  }) => Container(
-    height: 46,
-    decoration: BoxDecoration(
-      border: Border(
-        bottom: BorderSide(
-          color: c.text.isEmpty
-              ? AppColors.borderControl
-              : AppColors.textPrimary,
-          width: c.text.isEmpty ? 1 : 2,
-        ),
-      ),
-    ),
-    child: Row(
-      children: [
-        Expanded(
-          child: TextField(
-            controller: c,
-            maxLength: max,
-            textInputAction: TextInputAction.next,
-            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w500),
-            decoration: InputDecoration(
-              isCollapsed: true,
-              border: InputBorder.none,
-              counterText: '',
-              hintText: hint,
-              hintStyle: TextStyle(color: AppColors.textTertiary),
-            ),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Text(
-          '${c.text.characters.length}/$max',
-          style: TextStyle(fontSize: 12, color: AppColors.textTertiary),
-        ),
-      ],
-    ),
-  );
-
-  /// 테두리 상자 칸(모서리 16).
-  Widget _boxField(
-    TextEditingController c, {
-    required String hint,
-    required int max,
-    int lines = 1,
-  }) => TextField(
-    controller: c,
-    maxLength: max,
-    minLines: lines,
-    maxLines: lines,
-    style: const TextStyle(fontSize: 15, height: 1.5, letterSpacing: -0.15),
-    decoration: InputDecoration(
-      counterText: '',
-      hintText: hint,
-      hintStyle: TextStyle(color: AppColors.textTertiary),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: AppColors.borderControl),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: AppColors.textPrimary),
-      ),
-    ),
-  );
-
-  /// 요일 동그라미(높이 44). 고르면 흰 바탕.
-  Widget _dayChip(int day, String label) {
-    final on = _days.contains(day);
-    return Semantics(
-      button: true,
-      selected: on,
-      label: '$label요일',
-      excludeSemantics: true,
-      child: GestureDetector(
-        onTap: () => setState(() => _days.remove(day) || _days.add(day)),
-        child: Container(
-          height: 44,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: on ? AppColors.textPrimary : Colors.transparent,
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(
-              color: on ? AppColors.textPrimary : AppColors.borderDefault,
-            ),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 14,
-              height: 1,
-              fontWeight: on ? FontWeight.w700 : FontWeight.w500,
-              color: on ? AppColors.background : AppColors.textSecondary,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// 정기 모임 시각 고르기(높이 52, 테두리 상자).
-  Widget _timeButton() => Semantics(
-    button: true,
-    label: '정기 모임 시각 고르기',
-    excludeSemantics: true,
-    child: GestureDetector(
-      onTap: _pickTime,
-      child: Container(
-        height: 52,
-        padding: const EdgeInsets.only(left: 16, right: 14),
-        decoration: BoxDecoration(
-          border: Border.all(color: AppColors.borderDefault),
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                switch (_minutes) {
-                  final m? => CrewInfo.clockWords(m, dropZero: false),
-                  null => '시각 고르기',
-                },
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w500,
-                  height: 1,
-                  color: _minutes == null
-                      ? AppColors.textTertiary
-                      : AppColors.textPrimary,
-                ),
-              ),
-            ),
-            FriendIcon(
-              FriendIconKind.chevronRight,
-              size: 18,
-              color: AppColors.textTertiary,
-              strokeWidth: 1.5,
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-
-  /// 공개·비공개 고르기 카드. 고르면 흰 테두리와 채운 동그라미.
-  Widget _visibility({
-    required bool public,
-    required String title,
-    required String body,
-  }) {
-    final on = _public == public;
-    return Semantics(
-      button: true,
-      selected: on,
-      label: title,
-      excludeSemantics: true,
-      child: GestureDetector(
-        onTap: () => setState(() => _public = public),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: on ? AppColors.textPrimary : AppColors.borderDefault,
-              width: on ? 1.5 : 1,
-            ),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        height: 1,
-                        letterSpacing: -0.22,
-                      ),
-                    ),
-                    const SizedBox(height: 7),
-                    Text(
-                      body,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        height: 1.35,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              Container(
-                width: 22,
-                height: 22,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: on ? AppColors.textPrimary : AppColors.borderControl,
-                    width: on ? 7 : 1.5,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// 제목 줄 오른쪽 '1/2'.
-class _StepLabel extends StatelessWidget {
-  const _StepLabel(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: Text(
-      text,
-      style: TextStyle(
-        fontSize: 13,
-        fontWeight: FontWeight.w600,
-        color: AppColors.textTertiary,
-      ),
-    ),
-  );
-}
-
-/// 화면 아래 고정 버튼(높이 60). 실패 이유는 버튼 바로 위에 빨간 글씨로.
-class _BottomButton extends StatelessWidget {
-  const _BottomButton({required this.label, this.onPressed, this.error});
-
-  final String label;
-  final VoidCallback? onPressed;
-  final String? error;
-
-  @override
-  Widget build(BuildContext context) => SafeArea(
-    top: false,
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          InlineNotice(error, textAlign: TextAlign.center),
-          FriendSheetButton(
-            label: label,
-            filled: true,
-            height: 60,
-            onPressed: onPressed,
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
-/// 17-7-2 크루 만들기 · 친구 초대(2/2): 함께할 친구를 고르고 크루를 만듭니다(나중에 채팅방에서도 초대 가능).
-/// 시안의 '초대 링크'는 앱을 여는 링크가 없어, 만든 뒤 채팅방 메뉴의 초대 코드로 안내합니다.
-class CrewNewInvitePage extends StatefulWidget {
-  const CrewNewInvitePage({
-    super.key,
-    required this.name,
-    required this.info,
-    required this.friends,
-    this.store,
-  });
-
-  final String name;
-  final CrewInfo info;
-  final FriendStore friends;
-  final CrewStore? store;
-
-  @override
-  State<CrewNewInvitePage> createState() => _CrewNewInvitePageState();
-}
-
-class _CrewNewInvitePageState extends State<CrewNewInvitePage> {
   CrewStore get _store => widget.store ?? CrewStore.instance;
 
+  final _name = TextEditingController();
   final _search = TextEditingController();
   final Set<String> _selected = {};
   bool _sending = false;
@@ -545,11 +38,15 @@ class _CrewNewInvitePageState extends State<CrewNewInvitePage> {
   @override
   void initState() {
     super.initState();
-    _search.addListener(() => setState(() {}));
+    unawaited(widget.friends.refresh());
+    for (final c in [_name, _search]) {
+      c.addListener(() => setState(() {}));
+    }
   }
 
   @override
   void dispose() {
+    _name.dispose();
     _search.dispose();
     super.dispose();
   }
@@ -565,11 +62,10 @@ class _CrewNewInvitePageState extends State<CrewNewInvitePage> {
         for (final f in widget.friends.friends)
           if (_selected.contains(f.uid)) f,
       ];
-      final id = await _store.create(widget.name, chosen, info: widget.info);
+      final id = await _store.create(_name.text.trim(), chosen);
       if (!mounted) return;
-      // 1단계 화면까지 닫고 채팅방을 엽니다.
-      final nav = Navigator.of(context)..pop();
-      await nav.pushReplacement(
+      // 만들기 화면을 닫고 채팅방을 엽니다.
+      await Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(
           builder: (_) => CrewRoomPage(
             id: id,
@@ -593,11 +89,7 @@ class _CrewNewInvitePageState extends State<CrewNewInvitePage> {
     final n = _selected.length;
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: friendAppBar(
-        context,
-        '친구 초대',
-        actions: [const _StepLabel('2/2')],
-      ),
+      appBar: friendAppBar(context, '크루 만들기'),
       body: Column(
         children: [
           Expanded(
@@ -615,8 +107,12 @@ class _CrewNewInvitePageState extends State<CrewNewInvitePage> {
                 return ListView(
                   padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
                   children: [
+                    _label('크루 이름'),
+                    const SizedBox(height: 10),
+                    _nameField(),
+                    const SizedBox(height: 36),
                     const Text(
-                      '함께할 친구를 골라 주세요',
+                      '크루원 초대하기',
                       style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w700,
@@ -625,41 +121,7 @@ class _CrewNewInvitePageState extends State<CrewNewInvitePage> {
                       ),
                     ),
                     const SizedBox(height: 18),
-                    Container(
-                      height: 46,
-                      decoration: BoxDecoration(
-                        border: Border(
-                          bottom: BorderSide(color: AppColors.borderControl),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          FriendIcon(
-                            FriendIconKind.search,
-                            size: 20,
-                            color: AppColors.textSecondary,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: TextField(
-                              controller: _search,
-                              style: const TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.w500,
-                              ),
-                              decoration: InputDecoration(
-                                isCollapsed: true,
-                                border: InputBorder.none,
-                                hintText: '친구 이름 검색',
-                                hintStyle: TextStyle(
-                                  color: AppColors.textTertiary,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                    _searchField(),
                     const SizedBox(height: 26),
                     FriendSectionHeader(
                       title: '내 친구',
@@ -670,9 +132,7 @@ class _CrewNewInvitePageState extends State<CrewNewInvitePage> {
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 20),
                         child: Text(
-                          widget.friends.loading
-                              ? '불러오는 중이에요'
-                              : '아직 친구가 없어요. 크루를 먼저 만들고 초대 코드로 불러도 돼요.',
+                          widget.friends.loading ? '불러오는 중이에요' : '아직 친구가 없어요',
                           style: TextStyle(color: AppColors.textSecondary),
                         ),
                       )
@@ -690,15 +150,98 @@ class _CrewNewInvitePageState extends State<CrewNewInvitePage> {
                 : n > 0
                 ? '$n명 초대하고 크루 만들기'
                 : '초대 없이 크루 만들기',
+            note: '크루를 만든 뒤 초대 코드로도 참여할 수 있어요',
             error: _error,
-            onPressed: _sending ? null : _create,
+            onPressed: _sending || _name.text.trim().isEmpty ? null : _create,
           ),
         ],
       ),
     );
   }
 
-  /// 친구 한 줄: 얼굴, 이름·@아이디, 오른쪽 동그라미(고르면 흰 바탕에 ✓).
+  Widget _label(String text) => Text(
+    text,
+    style: TextStyle(
+      fontSize: 13,
+      fontWeight: FontWeight.w600,
+      height: 1,
+      letterSpacing: -0.13,
+      color: AppColors.textSecondary,
+    ),
+  );
+
+  /// 크루 이름: 아래 선만 있는 칸, 오른쪽에 글자 수.
+  Widget _nameField() {
+    final c = _name;
+    const max = Crew.maxName;
+    return Container(
+      height: 46,
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(
+            color: c.text.isEmpty
+                ? AppColors.borderControl
+                : AppColors.textPrimary,
+            width: c.text.isEmpty ? 1 : 2,
+          ),
+        ),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: TextField(
+              controller: c,
+              maxLength: max,
+              textInputAction: TextInputAction.done,
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w500),
+              decoration: const InputDecoration(
+                isCollapsed: true,
+                border: InputBorder.none,
+                counterText: '',
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Text(
+            '${c.text.characters.length}/$max',
+            style: TextStyle(fontSize: 12, color: AppColors.textTertiary),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 친구 닉네임 검색칸(아래 선, 돋보기).
+  Widget _searchField() => Container(
+    height: 46,
+    decoration: BoxDecoration(
+      border: Border(bottom: BorderSide(color: AppColors.borderControl)),
+    ),
+    child: Row(
+      children: [
+        FriendIcon(
+          FriendIconKind.search,
+          size: 20,
+          color: AppColors.textSecondary,
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: TextField(
+            controller: _search,
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w500),
+            decoration: InputDecoration(
+              isCollapsed: true,
+              border: InputBorder.none,
+              hintText: '친구 닉네임 검색',
+              hintStyle: TextStyle(color: AppColors.textTertiary),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  /// 친구 한 줄: 얼굴, 닉네임, 오른쪽 동그라미(고르면 주황 바탕에 검정 ✓, 2026-12-05 사용자 결정).
   Widget _pick(PublicProfile f, {required bool first}) {
     final on = _selected.contains(f.uid);
     return Semantics(
@@ -736,16 +279,6 @@ class _CrewNewInvitePageState extends State<CrewNewInvitePage> {
                         letterSpacing: -0.22,
                       ),
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      '@${f.id}',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        height: 1,
-                        color: AppColors.textTertiary,
-                      ),
-                    ),
                   ],
                 ),
               ),
@@ -755,16 +288,17 @@ class _CrewNewInvitePageState extends State<CrewNewInvitePage> {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: on ? AppColors.textPrimary : Colors.transparent,
+                  color: on ? AppColors.primary : Colors.transparent,
                   border: on
                       ? null
                       : Border.all(color: AppColors.borderControl, width: 1.5),
                 ),
                 child: on
-                    ? FriendIcon(
+                    ? const FriendIcon(
                         FriendIconKind.check,
                         size: 14,
-                        color: AppColors.background,
+                        // 주황 위 글자·기호는 두 모드 모두 검정(디자인 가이드).
+                        color: Color(0xFF0B0B0B),
                       )
                     : null,
               ),
@@ -774,6 +308,54 @@ class _CrewNewInvitePageState extends State<CrewNewInvitePage> {
       ),
     );
   }
+}
+
+/// 화면 아래 고정 버튼(높이 60). 실패 이유는 버튼 위에 빨간 글씨로, [note]는 버튼 바로 위에 회색 작은 글씨로.
+class _BottomButton extends StatelessWidget {
+  const _BottomButton({
+    required this.label,
+    this.onPressed,
+    this.error,
+    this.note,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final String? error, note;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    top: false,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InlineNotice(error, textAlign: TextAlign.center),
+          if (note case final note?)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text(
+                note,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.textTertiary,
+                ),
+              ),
+            ),
+          FriendSheetButton(
+            label: label,
+            filled: true,
+            height: 60,
+            onPressed: onPressed,
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 /// 크루에 초대할 친구 고르기. [members]는 이미 멤버라 빼고, [invited]는 '초대함'으로 막아 둡니다.

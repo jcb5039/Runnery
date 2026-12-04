@@ -376,8 +376,8 @@ class _CrewTeamResultPageState extends State<CrewTeamResultPage> {
         const SizedBox(height: 10),
         Text(
           early
-              ? '이름을 누르면 그 팀원의 경로만 진하게 보여요 · 빈 점은 팀 종료 시점 위치예요'
-              : '이름을 누르면 그 팀원의 경로만 진하게 보여요',
+              ? '닉네임을 누르면 그 팀원의 경로만 진하게 보여요 · 빈 점은 팀 종료 시점 위치예요'
+              : '닉네임을 누르면 그 팀원의 경로만 진하게 보여요',
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w500,

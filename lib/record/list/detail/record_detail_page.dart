@@ -848,7 +848,7 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
                       if (r.crewName case final crew?) ...[
                         const SizedBox(height: 6),
                         Text(
-                          '$crew 크루와 함께 달렸어요',
+                          '$crew 크루',
                           style: recordText(12, color: recordOrangeText),
                         ),
                       ],

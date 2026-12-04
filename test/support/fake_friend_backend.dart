@@ -64,11 +64,13 @@ class FakeFriendBackend implements FriendBackend {
   @override
   Future<List<PublicProfile>> search(String query, {int limit = 10}) async {
     _check();
-    // 서버처럼 아이디 앞부분으로, 아이디 순서대로 [limit]명까지.
+    // 서버처럼 닉네임 앞부분으로(대소문자 가리지 않음), 닉네임 순서대로 [limit]명까지.
     return ([
-      for (final p in profilesByUid.values)
-        if (p.id.startsWith(query)) p,
-    ]..sort((a, b) => a.id.compareTo(b.id))).take(limit).toList();
+          for (final p in profilesByUid.values)
+            if (p.id.toLowerCase().startsWith(query)) p,
+        ]..sort((a, b) => a.id.toLowerCase().compareTo(b.id.toLowerCase())))
+        .take(limit)
+        .toList();
   }
 
   @override

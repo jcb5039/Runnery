@@ -10,6 +10,7 @@ import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart'
     show OAuthToken, UserApi, isKakaoTalkInstalled;
 
 import '../friends/data/friend_backend.dart';
+import 'nickname.dart';
 import '../friends/data/friend_models.dart';
 
 /// 로그인·가입 같은 계정 작업이 맞지 않을 때. [message]는 화면에 그대로 보여 줍니다.
@@ -66,10 +67,10 @@ abstract class AccountBackend {
   Future<void> sendPasswordReset(String email);
   Future<void> changePassword(String current, String next);
 
-  /// 아이디가 비어 있는지. 인터넷이 없으면 [AuthException]을 던집니다.
+  /// 닉네임가 비어 있는지. 인터넷이 없으면 [AuthException]을 던집니다.
   Future<bool> isIdAvailable(String id);
 
-  /// 아이디를 차지하고 프로필을 만듭니다. 이미 쓰는 아이디면 [AuthException].
+  /// 닉네임를 차지하고 프로필을 만듭니다. 이미 쓰는 닉네임면 [AuthException].
   Future<void> createProfile(
     String uid,
     String id,
@@ -79,7 +80,7 @@ abstract class AccountBackend {
   /// 프로필이 서버에 없으면 null. 서버에 닿지 못하면 [AuthException].
   Future<Map<String, Object?>?> readProfile(String uid);
 
-  /// 프로필을 고칩니다. 아이디가 바뀌면 새 아이디를 차지하고 옛 아이디를 놓습니다.
+  /// 프로필을 고칩니다. 닉네임가 바뀌면 새 닉네임를 차지하고 옛 닉네임를 놓습니다.
   Future<void> updateProfile(
     String uid,
     Map<String, Object?> profile, {
@@ -111,7 +112,7 @@ abstract class AccountBackend {
   Future<bool> deleteAccount({String? password});
 }
 
-/// Firebase(로그인) + Firestore(프로필·아이디)를 쓰는 실제 구현.
+/// Firebase(로그인) + Firestore(프로필·닉네임)를 쓰는 실제 구현.
 class FirebaseAccountBackend implements AccountBackend {
   static const _timeout = Duration(seconds: 15);
 
@@ -121,9 +122,10 @@ class FirebaseAccountBackend implements AccountBackend {
   DocumentReference<Map<String, dynamic>> _userDoc(String uid) =>
       _db.collection('users').doc(uid);
 
-  /// 아이디 하나당 문서 하나. 같은 아이디를 둘이 쓰지 못하게 막는 데 씁니다.
+  /// 닉네임 하나당 문서 하나. 같은 닉네임을 둘이 쓰지 못하게 막는 데 씁니다.
+  /// 대소문자를 가리지 않도록 문서 이름은 소문자로 바꾼 닉네임입니다([Nickname.key]).
   DocumentReference<Map<String, dynamic>> _idDoc(String id) =>
-      _db.collection('usernames').doc(id);
+      _db.collection('usernames').doc(Nickname.key(id));
 
   /// 소셜 계정의 uid는 서버 함수가 `kakao:회원번호`처럼 만듭니다.
   static bool _isSocialUid(String uid) => uid.startsWith('kakao:');
@@ -431,7 +433,7 @@ class FirebaseAccountBackend implements AccountBackend {
           .timeout(_timeout);
       return !snapshot.exists;
     } catch (e) {
-      throw _error(e, fallback: '아이디를 확인하지 못했어요. 다시 시도해주세요');
+      throw _error(e, fallback: '닉네임을 확인하지 못했어요. 다시 시도해주세요');
     }
   }
 
@@ -445,7 +447,7 @@ class FirebaseAccountBackend implements AccountBackend {
       await _db
           .runTransaction((transaction) async {
             if ((await transaction.get(_idDoc(id))).exists) {
-              throw const AuthException('이미 사용 중인 아이디예요');
+              throw const AuthException('이미 사용 중인 닉네임이에요');
             }
             transaction.set(_idDoc(id), {'uid': uid});
             transaction.set(_userDoc(uid), {
@@ -482,9 +484,11 @@ class FirebaseAccountBackend implements AccountBackend {
     try {
       await _db
           .runTransaction((transaction) async {
-            if (newId != null && newId != oldId) {
+            // 대소문자만 바꾼 닉네임은 이미 내 것이라 새로 차지하지 않습니다.
+            if (newId != null &&
+                (oldId == null || Nickname.key(newId) != Nickname.key(oldId))) {
               if ((await transaction.get(_idDoc(newId))).exists) {
-                throw const AuthException('이미 사용 중인 아이디예요');
+                throw const AuthException('이미 사용 중인 닉네임이에요');
               }
               transaction.set(_idDoc(newId), {'uid': uid});
               if (oldId != null) transaction.delete(_idDoc(oldId));
@@ -495,12 +499,13 @@ class FirebaseAccountBackend implements AccountBackend {
     } catch (e) {
       throw _error(e, fallback: '저장하지 못했어요. 다시 시도해주세요');
     }
-    // 친구 찾기에 바뀐 이름·아이디가 보이게 합니다. 실패해도 친구 탭을 열 때 다시 올립니다.
-    final name = profile['name'], id = profile['id'];
-    if (name is String && id is String) {
+    // 친구 찾기에 바뀐 닉네임이 보이게 합니다. 다른 사람에게는 이름 대신 닉네임을 보여 줍니다.
+    // 실패해도 친구 탭을 열 때 다시 올립니다.
+    final id = profile['id'];
+    if (id is String) {
       try {
         await FirebaseFriendBackend().publishProfile(
-          PublicProfile(uid: uid, name: name, id: id),
+          PublicProfile(uid: uid, name: id, id: id),
         );
       } catch (_) {
         // 프로필 저장은 이미 끝났습니다.
@@ -521,7 +526,8 @@ class FirebaseAccountBackend implements AccountBackend {
         await friends.deletePhoto(uid);
       } else {
         await friends.publishProfile(
-          PublicProfile(uid: uid, name: name, id: id, photo: photo),
+          // 다른 사람에게는 이름 대신 닉네임을 보여 줍니다.
+          PublicProfile(uid: uid, name: id, id: id, photo: photo),
         );
       }
     } on FriendException catch (e) {

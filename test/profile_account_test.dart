@@ -87,8 +87,9 @@ void main() {
       );
       await tester.pump();
     }
-    expect(find.text('김민지'), findsOneWidget);
-    expect(find.text('@minji_run'), findsOneWidget);
+    // 마이 탭에는 이름 대신 닉네임이 보여요.
+    expect(find.text('minji_run'), findsOneWidget);
+    expect(find.text('김민지'), findsNothing);
     expect(find.textContaining('8.5 km', findRichText: true), findsOneWidget);
     expect(find.textContaining('0 개의 경로', findRichText: true), findsNothing);
     expect(find.textContaining('2 개의 경로', findRichText: true), findsOneWidget);

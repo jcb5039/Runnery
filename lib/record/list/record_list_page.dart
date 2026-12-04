@@ -593,7 +593,10 @@ class _RecordListPageV2State extends State<RecordListPageV2> {
                       _selected.contains(r.id)
                           ? Icons.check_circle
                           : Icons.radio_button_unchecked,
-                      color: AppColors.textPrimary,
+                      // 고른 기록은 주황(2026-12-05 사용자 결정).
+                      color: _selected.contains(r.id)
+                          ? AppColors.primary
+                          : AppColors.textPrimary,
                       size: 24,
                       semanticLabel: _selected.contains(r.id)
                           ? '선택됨'
@@ -645,7 +648,7 @@ class _RecordListPageV2State extends State<RecordListPageV2> {
                 if (r.crewName case final crew?) ...[
                   const SizedBox(height: 4),
                   Text(
-                    '$crew 크루와 함께',
+                    '$crew 크루',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: recordText(11, color: recordOrangeText),

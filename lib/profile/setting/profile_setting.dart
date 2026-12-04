@@ -186,7 +186,8 @@ class ProfileSettingPage extends StatelessWidget {
                   contentPadding: EdgeInsets.zero,
                   title: Text(option),
                   trailing: option == current
-                      ? Icon(Icons.check, color: AppColors.textPrimary)
+                      // 고른 항목 표시는 주황(2026-12-05 사용자 결정).
+                      ? Icon(Icons.check, color: AppColors.primary)
                       : null,
                   onTap: () => Navigator.pop(context, option),
                 ),

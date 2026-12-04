@@ -281,9 +281,10 @@ class FirebaseCrewBackend implements CrewBackend {
               'name': final String name,
               'id': final String id,
             })
+              // 다른 사람에게는 이름 대신 닉네임을 보여 줍니다.
               doc.id: PublicProfile(
                 uid: doc.id,
-                name: name,
+                name: id.isEmpty ? name : id,
                 id: id,
                 photo: FirebaseFriendBackend.photoOf(doc.data()),
               ),

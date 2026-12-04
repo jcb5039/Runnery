@@ -227,7 +227,7 @@ class _FriendNotificationsPageState extends State<FriendNotificationsPage> {
             label: '친구 요청',
             name: p.name,
             text: '님이 친구 요청을 보냈어요',
-            meta: '@${p.id} · ${_when(at)}',
+            meta: _when(at),
             noticeId: p.uid,
             actions: switch (answered) {
               (_, final accepted) => [_result(accepted)],

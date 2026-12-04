@@ -111,7 +111,7 @@ class _SignUpChoicePageState extends State<SignUpChoicePage> {
 }
 
 /// Apple·카카오·Google 버튼(Apple은 아이폰에서만). 로그인 화면('~로 로그인')과 회원가입 화면('~로 시작하기')이 함께 씁니다.
-/// 이미 가입한 계정이면 바로 로그인하고, 처음이면 이름·아이디·신체 정보를 받아 가입한 뒤 [onSignedIn]을 부릅니다.
+/// 이미 가입한 계정이면 바로 로그인하고, 처음이면 이름·닉네임·신체 정보를 받아 가입한 뒤 [onSignedIn]을 부릅니다.
 class SocialLoginButtons extends StatefulWidget {
   const SocialLoginButtons({
     super.key,
@@ -183,7 +183,7 @@ class _SocialLoginButtonsState extends State<SocialLoginButtons> {
     }
   }
 
-  /// 소셜 로그인으로 처음 들어온 사람: 이름 → 아이디 → 나이·성별·체중을 받고 프로필을 만듭니다.
+  /// 소셜 로그인으로 처음 들어온 사람: 이름 → 닉네임 → 나이·성별·체중을 받고 프로필을 만듭니다.
   /// 중간에 나가거나 저장하지 못하면 로그인을 풀어 처음 상태로 돌립니다.
   /// [name]은 누른 소셜 버튼입니다(가입하지 못하면 그 버튼 아래에 알립니다).
   Future<void> _socialProfile(String name) async {
