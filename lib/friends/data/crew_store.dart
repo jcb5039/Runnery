@@ -455,14 +455,31 @@ class CrewStore extends ChangeNotifier {
       backend.watchRun(crewId, runId);
 
   /// 모집을 열고 모집 번호를 돌려줍니다. 연 사람이 팀장입니다.
-  Future<String> openRun(String crewId, String title) {
+  /// [groups]를 주면 20명 넘는 큰 모집(조 이름, 2~5개)이고, 조 이름은 크루에 기억돼 다음에 미리 채워집니다.
+  Future<String> openRun(String crewId, String title, {List<String>? groups}) {
     _require();
     final text = title.trim();
     if (text.isEmpty) throw const FriendException('제목을 정해 주세요');
     if (text.characters.length > CrewRun.maxTitle) {
       throw const FriendException('제목은 20자까지예요');
     }
-    return backend.runAction(crewId, 'create', title: text);
+    final names = groups?.map((g) => g.trim()).toList();
+    if (names != null) {
+      if (names.length < CrewRun.minGroups ||
+          names.length > CrewRun.maxGroups) {
+        throw const FriendException('조는 2~5개로 정해 주세요');
+      }
+      if (names.any((n) => n.isEmpty)) {
+        throw const FriendException('조 이름을 정해 주세요');
+      }
+      if (names.any((n) => n.characters.length > CrewRun.maxGroupName)) {
+        throw const FriendException('조 이름은 10자까지예요');
+      }
+      if (names.toSet().length != names.length) {
+        throw const FriendException('조 이름이 겹쳐요');
+      }
+    }
+    return backend.runAction(crewId, 'create', title: text, groups: names);
   }
 
   Future<void> joinRun(CrewRun run) async {
@@ -475,9 +492,10 @@ class CrewStore extends ChangeNotifier {
     await backend.runAction(run.crewId, 'color', runId: run.id, color: color);
   }
 
-  Future<void> setRunReady(CrewRun run, {required bool ready}) async {
+  /// 큰 모집에서 [group]번 조에 들어가거나 옮깁니다.
+  Future<void> setRunGroup(CrewRun run, int group) async {
     _require();
-    await backend.runAction(run.crewId, 'ready', runId: run.id, ready: ready);
+    await backend.runAction(run.crewId, 'group', runId: run.id, group: group);
   }
 
   /// 대기실을 나갑니다. 팀장이면 모집이 없어집니다.
@@ -517,7 +535,7 @@ class CrewStore extends ChangeNotifier {
     }
   }
 
-  /// 팀장이 러닝 시작을 누릅니다. 모두 준비돼 있어야 합니다.
+  /// 팀장이 러닝 시작을 누릅니다. 큰 모집은 조를 안 고른 사람을 서버가 사람이 적은 조에 넣습니다.
   Future<void> startRun(CrewRun run) async {
     _require();
     await backend.runAction(run.crewId, 'start', runId: run.id);
@@ -675,12 +693,13 @@ class _CrewRunChannel implements LiveChannel {
   @override
   String nameOf(String uid) => store.nameOf(uid);
 
+  /// 큰 모집은 내 조 사람만 함께 달리는 사람으로 봅니다(지도·목록에 내 조만 보임).
   @override
   List<(String, TogetherResult?)> others() {
     final run = _run, me = myUid;
     if (run == null || me == null) return const [];
     return [
-      for (final uid in run.members)
+      for (final uid in run.sameGroup(me))
         if (uid != me) (uid, run.results[uid]),
     ];
   }
@@ -692,9 +711,23 @@ class _CrewRunChannel implements LiveChannel {
         unawaited(store.loadPeople(r!.members));
       });
 
+  /// 큰 모집은 내 조 사람의 실시간 상태만 받습니다. 조는 출발할 때 정해지고 그 뒤로 바뀌지 않습니다.
   @override
-  Stream<List<LiveRun>> watchLive() =>
-      store.backend.watchRunLive(crewId, runId);
+  Stream<List<LiveRun>> watchLive() async* {
+    final run = await store
+        .watchRun(crewId, runId)
+        .firstWhere((r) => r != null, orElse: () => null);
+    final me = myUid;
+    if (run != null && run.isBig && me != null) {
+      yield* store.backend.watchRunLive(
+        crewId,
+        runId,
+        only: run.sameGroup(me).toSet(),
+      );
+    } else {
+      yield* store.backend.watchRunLive(crewId, runId);
+    }
+  }
 
   @override
   Future<void> send(LiveRun run, {required int sentPoints}) =>

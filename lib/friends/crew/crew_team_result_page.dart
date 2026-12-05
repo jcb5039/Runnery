@@ -21,7 +21,7 @@ import '../../record/models/running_record.dart' show clockText, paceText;
 import '../data/crew_store.dart';
 import '../data/friend_backend.dart' show FriendException;
 import '../widgets/friend_widgets.dart';
-import 'crew_run_pages.dart' show crewRunColor;
+import 'crew_run_pages.dart' show CrewPillTabs, crewRunColor;
 
 /// 팀원별 기록을 늘어놓는 기준(시안 17-6).
 enum TeamSort {
@@ -158,6 +158,9 @@ class _CrewTeamResultPageState extends State<CrewTeamResultPage> {
 
   /// 지도에서 진하게 볼 사람. null이면 전체.
   String? _focus;
+
+  /// 큰 모집에서 고른 조 번호. null이면 전체(2026-12-05).
+  int? _group;
   TeamSort _sort = TeamSort.overall;
   bool _sharing = false, _shared = false;
   final _notices = Notices();
@@ -223,6 +226,17 @@ class _CrewTeamResultPageState extends State<CrewTeamResultPage> {
       return;
     }
     unawaited(_map.fitTo(points));
+  }
+
+  /// 큰 모집의 조 고르기. 진하게 보던 사람은 풀고, 지도는 그 조(또는 전체)에 맞춥니다.
+  void _pickGroup(int? group) {
+    if (group == _group) return;
+    _noRouteTimer?.cancel();
+    setState(() {
+      _group = group;
+      _focus = null;
+      _noRoute = false;
+    });
   }
 
   Future<void> _openBigMap(CrewRun run, List<String> members) async {
@@ -297,10 +311,23 @@ class _CrewTeamResultPageState extends State<CrewTeamResultPage> {
     final early = teamEndedEarly(run);
     final started = run.startedAt, ended = run.endedAt;
     final endClock = ended == null ? '' : clockText(ended);
-    final members = [
+    final everyone = [
       for (final m in run.members)
         if (run.team.containsKey(m)) m,
     ];
+    // 큰 모집에서 조를 고르면 지도·경로 칩·순위를 그 조만 보여 줍니다.
+    final group = run.isBig && _group != null && _group! < run.groups.length
+        ? _group
+        : null;
+    final members = group == null
+        ? everyone
+        : [
+            for (final m in everyone)
+              if (run.groupOf[m] == group) m,
+          ];
+    // 큰 모집 '전체'는 사람이 많아 경로 칩 대신 조를 고르게 합니다.
+    final legend = !run.isBig || group != null;
+    final team = {for (final m in members) m: run.team[m]!};
     return ListView(
       padding: EdgeInsets.fromLTRB(
         24,
@@ -346,10 +373,10 @@ class _CrewTeamResultPageState extends State<CrewTeamResultPage> {
               Container(width: 1, height: 12, color: AppColors.borderDefault),
               const SizedBox(width: 10),
             ],
-            _faces(run, members),
+            _faces(run, everyone),
             const SizedBox(width: 10),
             Text(
-              '${members.length}명 참여',
+              '${everyone.length}명 참여',
               style: const TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
@@ -361,35 +388,47 @@ class _CrewTeamResultPageState extends State<CrewTeamResultPage> {
         const SizedBox(height: 22),
         _summary(run, early: early, endClock: endClock),
         if (early) ...[const SizedBox(height: 12), _earlyNotice(endClock)],
-        const SizedBox(height: 20),
-        _mapBox(run, members),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: [
-            _legend(null, '전체', members: members),
-            for (final m in members)
-              _legend(m, _store.nameOf(m), run: run, members: members),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Text(
-          early
-              ? '닉네임을 누르면 그 팀원의 경로만 진하게 보여요 · 빈 점은 팀 종료 시점 위치예요'
-              : '닉네임을 누르면 그 팀원의 경로만 진하게 보여요',
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w500,
-            height: 1.45,
-            color: AppColors.textTertiary,
+        if (run.isBig) ...[
+          const SizedBox(height: 20),
+          CrewPillTabs(
+            labels: ['전체', ...run.groups],
+            selected: group == null ? 0 : group + 1,
+            onSelect: (i) => _pickGroup(i == 0 ? null : i - 1),
           ),
-        ),
+          const SizedBox(height: 12),
+        ] else
+          const SizedBox(height: 20),
+        // 조를 바꾸면 지도를 새로 맞춥니다.
+        KeyedSubtree(key: ValueKey(group), child: _mapBox(run, members)),
+        if (legend) ...[
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              _legend(null, '전체', members: members),
+              for (final m in members)
+                _legend(m, _store.nameOf(m), run: run, members: members),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            early
+                ? '닉네임을 누르면 그 팀원의 경로만 진하게 보여요 · 빈 점은 팀 종료 시점 위치예요'
+                : '닉네임을 누르면 그 팀원의 경로만 진하게 보여요',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              height: 1.45,
+              color: AppColors.textTertiary,
+            ),
+          ),
+        ],
         const SizedBox(height: 30),
         Row(
           children: [
-            const Text(
-              '팀원별 기록',
+            Text(
+              group == null ? '팀원별 기록' : '${run.groups[group]} 기록',
               style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
@@ -416,8 +455,16 @@ class _CrewTeamResultPageState extends State<CrewTeamResultPage> {
         const SizedBox(height: 14),
         _sortTabs(),
         const SizedBox(height: 8),
-        for (final (i, row) in rankTeam(run.team, _sort).indexed)
-          _row(run, row, first: i == 0, early: early),
+        for (final (i, row) in rankTeam(team, _sort).indexed)
+          _row(
+            run,
+            row,
+            first: i == 0,
+            early: early,
+            groupName: run.isBig && group == null
+                ? run.groups.elementAtOrNull(run.groupOf[row.uid] ?? -1)
+                : null,
+          ),
         const SizedBox(height: 12),
         Text(
           '${_sort == TeamSort.overall ? '종합은 페이스·거리·시간 순위를 더해 합이 작은 순서예요. ' : ''}'
@@ -736,6 +783,7 @@ class _CrewTeamResultPageState extends State<CrewTeamResultPage> {
     TeamRow row, {
     required bool first,
     required bool early,
+    String? groupName,
   }) {
     final e = row.entry;
     final pace = teamPace(e);
@@ -805,6 +853,28 @@ class _CrewTeamResultPageState extends State<CrewTeamResultPage> {
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
                             height: 1,
+                          ),
+                        ),
+                      ),
+                    ],
+                    // 큰 모집 '전체' 순위에서는 어느 조인지 붙입니다.
+                    if (groupName != null) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        height: 20,
+                        padding: const EdgeInsets.symmetric(horizontal: 7),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: AppColors.card,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          groupName,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            height: 1,
+                            color: AppColors.textSecondary,
                           ),
                         ),
                       ),

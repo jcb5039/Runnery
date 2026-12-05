@@ -5,11 +5,29 @@
 // ready(uid → 준비 완료), status('open' 모집 중 · 'started' 출발함 · 'ended' 팀 기록 끝 · 'closed' 닫힘),
 // createdAt, startedAt, endedAt, results(uid → 각자 끝낸 기록), team(uid → 팀 기록: 팀장이 끝낸 때의 거리·시간),
 // lead(팀장이 나가 팀 끝내기를 넘겨받은 사람. 없으면 팀장이 맡음).
+// 20명 넘는 모집(큰 모집, 2026-12-05)은 groups(조 이름 목록)와 groupOf(uid → 조 번호)가 더 있습니다.
+// 모집 문서는 하나이고 시작·팀 끝내기도 하나라서 모든 조가 함께 출발하고 함께 끝납니다(docs/crew.md).
 // 한 사람이 지금 들어가 있는 모집은 crewRunners/{uid}({crewId, runId})에 적어, 한 사람이 모집 하나만 열고
 // 하나에만 참여하게 합니다.
 
-/** 모집 하나의 최대 인원(2026-12-03, 10명 → 20명). */
+/** 모집 하나의 최대 인원(2026-12-03, 10명 → 20명). 큰 모집은 조 수 × [GROUP_MAX]명입니다. */
 const MAX_RUNNERS = 20;
+
+/** 큰 모집에서 한 조의 최대 인원. */
+const GROUP_MAX = 20;
+
+/** 큰 모집의 조 수(2~5개, 최대 100명). */
+const MIN_GROUPS = 2;
+const MAX_GROUPS = 5;
+
+/** 조 이름 최대 글자 수. */
+const MAX_GROUP_NAME = 10;
+
+/**
+ * 큰 모집에 들어갈 수 있는 앱 버전(앱이 요청마다 client로 보냅니다). 예전 앱은 조를 몰라서
+ * 큰 모집에 들어오면 다른 조 위치까지 모두 받고 조도 고를 수 없어서 막습니다.
+ */
+const BIG_RUN_CLIENT = 2;
 
 /** 고를 수 있는 이름표 색 수(앱의 CrewRun.colors와 같습니다). */
 const COLOR_COUNT = 16;
@@ -55,6 +73,79 @@ function votesNeeded(memberCount) {
 }
 
 class RunError extends Error {}
+
+/** 20명 넘는 모집(조가 있는 모집)인지. */
+function isBig(run) {
+  return Array.isArray(run && run.groups) && run.groups.length > 0;
+}
+
+/** 모집의 최대 인원: 보통 20명, 큰 모집은 조 수 × 20명. */
+function capacity(run) {
+  return isBig(run) ? run.groups.length * GROUP_MAX : MAX_RUNNERS;
+}
+
+/** 큰 모집에서 [g]번 조에 들어가 있는 사람(들어온 순서). */
+function groupMembers(run, g) {
+  const of = run.groupOf || {};
+  return (run.members || []).filter((m) => of[m] === g);
+}
+
+/** 앱이 보낸 조 이름 목록을 다듬습니다. 규칙에 맞지 않으면 RunError. */
+function cleanGroups(raw) {
+  if (!Array.isArray(raw)) throw new RunError('조 이름을 정해 주세요');
+  const names = raw.map((n) => (typeof n === 'string' ? n.trim() : ''));
+  if (names.length < MIN_GROUPS || names.length > MAX_GROUPS) {
+    throw new RunError(`조는 ${MIN_GROUPS}~${MAX_GROUPS}개로 정해 주세요`);
+  }
+  if (names.some((n) => !n)) throw new RunError('조 이름을 정해 주세요');
+  if (names.some((n) => [...n].length > MAX_GROUP_NAME)) {
+    throw new RunError(`조 이름은 ${MAX_GROUP_NAME}자까지예요`);
+  }
+  if (new Set(names).size !== names.length) throw new RunError('조 이름이 겹쳐요');
+  return names;
+}
+
+/** [who]가 [among] 사람들과 색이 겹치지 않게 고른 색(지금 색이 안 겹치면 그대로). */
+function colorAmong(run, who, among) {
+  const colors = run.colors || {};
+  const others = among.filter((m) => m !== who);
+  const mine = colors[who];
+  if (mine != null && !others.some((m) => colors[m] === mine)) return mine;
+  return firstFreeColor(Object.fromEntries(others.map((m) => [m, colors[m]])));
+}
+
+/**
+ * 출발할 때 조를 정리합니다: 조를 안 고른 사람은 들어온 순서대로 사람이 가장 적은 조(같으면 앞 조)에 넣고
+ * 그 조 안에서 색이 겹치지 않게 하며, 아무도 없는 조는 없애고 번호를 다시 매깁니다.
+ */
+function settleGroups(run) {
+  const groupOf = { ...(run.groupOf || {}) };
+  const colors = { ...(run.colors || {}) };
+  const working = { ...run, groupOf, colors };
+  for (const m of run.members || []) {
+    if (Number.isInteger(groupOf[m]) && groupOf[m] >= 0 && groupOf[m] < run.groups.length) continue;
+    let best = 0;
+    for (let g = 1; g < run.groups.length; g += 1) {
+      if (groupMembers(working, g).length < groupMembers(working, best).length) best = g;
+    }
+    groupOf[m] = best;
+    colors[m] = colorAmong(working, m, groupMembers(working, best));
+  }
+  // 그래도 같은 조 안에서 겹친 색이 있으면(조 없이 고른 색 등) 나중에 들어온 사람의 색을 바꿉니다.
+  const used = run.groups.map(() => ({}));
+  for (const m of run.members || []) {
+    const seen = used[groupOf[m]];
+    if (Object.values(seen).includes(colors[m])) colors[m] = firstFreeColor(seen);
+    seen[m] = colors[m];
+  }
+  const kept = run.groups.map((_, g) => g).filter((g) => groupMembers(working, g).length > 0);
+  const renumber = Object.fromEntries(kept.map((g, i) => [g, i]));
+  return {
+    groups: kept.map((g) => run.groups[g]),
+    groupOf: Object.fromEntries(Object.entries(groupOf).map(([m, g]) => [m, renumber[g]])),
+    colors,
+  };
+}
 
 /** [run]이 아직 그 사람을 붙잡고 있는 모집인지(모집 중이거나, 출발한 지 얼마 안 됨). */
 function isActive(run, now) {
@@ -153,9 +244,10 @@ function firstFreeColor(colors) {
  * @param {string|null} p.runId 대상 모집 번호
  * @param {(a: string, b: string) => boolean} p.blocked 두 사람 중 한쪽이 다른 쪽을 차단했는지
  * @param {number} p.now 지금(밀리초)
- * @param {object} p.data 요청 값(title, color, ready)
- * @returns {{run?: object|null, lockSet?: string[], lockClear?: string[], message?: object}}
- *   run: 새 모집 문서 전체(null이면 바꾸지 않음), lockSet/lockClear: 붙잡을·풀 사람, message: 채팅방에 남길 안내
+ * @param {object} p.data 요청 값(title, groups, group, color, ready, client: 앱 버전)
+ * @returns {{run?: object|null, lockSet?: string[], lockClear?: string[], message?: object, crewGroups?: string[]}}
+ *   run: 새 모집 문서 전체(null이면 바꾸지 않음), lockSet/lockClear: 붙잡을·풀 사람, message: 채팅방에 남길 안내,
+ *   crewGroups: 크루에 기억해 둘 조 이름(다음 큰 모집에 미리 채움)
  */
 function decide(p) {
   const { action, uid, crew, run, lockRun, lockId, runId, blocked, now, data = {} } = p;
@@ -168,6 +260,8 @@ function decide(p) {
     const title = typeof data.title === 'string' ? data.title.trim() : '';
     if (!title) throw new RunError('제목을 정해 주세요');
     if ([...title].length > MAX_TITLE) throw new RunError('제목은 20자까지예요');
+    const big = Array.isArray(data.groups) && data.groups.length > 0;
+    const groups = big ? cleanGroups(data.groups) : null;
     if (isActive(lockRun, now)) {
       throw new RunError(lockRun.host === uid ? '이미 연 모집이 있어요' : '이미 다른 모집에 참여하고 있어요');
     }
@@ -180,9 +274,11 @@ function decide(p) {
         ready: {},
         status: 'open',
         createdAt: now,
+        ...(big ? { groups, groupOf: {} } : {}),
       },
       lockSet: [uid],
       message: { kind: 'run', uid, title },
+      ...(big ? { crewGroups: groups } : {}),
     };
   }
 
@@ -259,7 +355,10 @@ function decide(p) {
     if (inRun) return {};
     if (run.status !== 'open') throw new RunError('모집이 닫혔어요');
     if (busyElsewhere) throw new RunError('이미 다른 모집에 참여하고 있어요');
-    if (members.length >= MAX_RUNNERS) throw new RunError('자리가 다 찼어요');
+    if (isBig(run) && !(Number(data.client) >= BIG_RUN_CLIENT)) {
+      throw new RunError('앱을 업데이트해야 이 모집에 들어갈 수 있어요');
+    }
+    if (members.length >= capacity(run)) throw new RunError('자리가 다 찼어요');
     if (members.some((m) => blocked(uid, m))) {
       throw new RunError('이 모집에는 참여할 수 없어요');
     }
@@ -268,6 +367,9 @@ function decide(p) {
         ...run,
         members: [...members, uid],
         colors: { ...run.colors, [uid]: firstFreeColor(run.colors) },
+        // 준비 완료는 없앴어요(2026-12-05). 예전 앱 팀장 화면은 '모두 준비해야 시작'이라, 들어오면 바로
+        // 준비된 것으로 적어 둬 예전 앱 팀장도 시작할 수 있게 합니다.
+        ready: { ...(run.ready || {}), [uid]: true },
       },
       lockSet: [uid],
     };
@@ -278,14 +380,34 @@ function decide(p) {
   const isHost = run.host === uid;
   const ready = { ...(run.ready || {}) };
 
+  // 큰 모집에서 조 고르기·옮기기. 조마다 20명까지이고, 옮긴 조에서 색이 겹치면 남은 색으로 바꿉니다.
+  if (action === 'group') {
+    if (!isBig(run)) throw new RunError('조가 없는 모집이에요');
+    const g = data.group;
+    if (!Number.isInteger(g) || g < 0 || g >= run.groups.length) throw new RunError('조를 다시 골라 주세요');
+    const groupOf = run.groupOf || {};
+    if (groupOf[uid] === g) return {};
+    const there = groupMembers(run, g);
+    if (there.length >= GROUP_MAX) throw new RunError('이 조는 자리가 다 찼어요');
+    const color = colorAmong(run, uid, there);
+    return {
+      run: { ...run, groupOf: { ...groupOf, [uid]: g }, colors: { ...run.colors, [uid]: color } },
+    };
+  }
+
   if (action === 'color') {
     const color = data.color;
     if (!Number.isInteger(color) || color < 0 || color >= COLOR_COUNT) {
       throw new RunError('색을 다시 골라 주세요');
     }
-    if (ready[uid]) throw new RunError('준비 취소를 누른 뒤 색을 바꿀 수 있어요');
-    const takenBy = Object.entries(run.colors || {}).find(([m, c]) => m !== uid && c === color);
-    if (takenBy) throw new RunError('다른 사람이 고른 색이에요');
+    // 큰 모집은 같은 조 사람과만 겹치지 않으면 됩니다(지도에는 내 조만 보여서).
+    const myGroup = (run.groupOf || {})[uid];
+    const rivals = isBig(run)
+      ? myGroup == null ? [] : groupMembers(run, myGroup)
+      : members;
+    if (rivals.some((m) => m !== uid && (run.colors || {})[m] === color)) {
+      throw new RunError('다른 사람이 고른 색이에요');
+    }
     return { run: { ...run, colors: { ...run.colors, [uid]: color } } };
   }
 
@@ -297,25 +419,28 @@ function decide(p) {
   }
 
   if (action === 'leave') {
-    if (ready[uid]) throw new RunError('준비 취소를 누른 뒤 나갈 수 있어요');
     if (isHost) {
       // 팀장이 나가면 모집이 없어집니다.
       return { run: { ...run, status: 'closed' }, lockClear: [...members] };
     }
     const colors = { ...run.colors };
     delete colors[uid];
-    return {
-      run: { ...run, members: members.filter((m) => m !== uid), colors, ready },
-      lockClear: [uid],
-    };
+    delete ready[uid];
+    const next = { ...run, members: members.filter((m) => m !== uid), colors, ready };
+    if (isBig(run)) {
+      const groupOf = { ...(run.groupOf || {}) };
+      delete groupOf[uid];
+      next.groupOf = groupOf;
+    }
+    return { run: next, lockClear: [uid] };
   }
 
+  // 준비 확인 없이 팀장이 언제든 시작합니다(2026-12-05). 큰 모집은 출발할 때 조를 정리합니다.
   if (action === 'start') {
     if (!isHost) throw new RunError('팀장만 러닝을 시작할 수 있어요');
     if (members.length < 2) throw new RunError('함께 달릴 사람이 아직 없어요');
-    const waiting = members.filter((m) => m !== run.host && !ready[m]);
-    if (waiting.length) throw new RunError('아직 준비하지 않은 사람이 있어요');
-    return { run: { ...run, status: 'started', startedAt: now }, activeSet: true };
+    const settled = isBig(run) ? settleGroups(run) : {};
+    return { run: { ...run, ...settled, status: 'started', startedAt: now }, activeSet: true };
   }
 
   throw new RunError('알 수 없는 요청이에요');
@@ -323,6 +448,12 @@ function decide(p) {
 
 module.exports = {
   MAX_RUNNERS,
+  GROUP_MAX,
+  MAX_GROUPS,
+  MAX_GROUP_NAME,
+  BIG_RUN_CLIENT,
+  capacity,
+  isBig,
   COLOR_COUNT,
   MAX_TITLE,
   STARTED_LOCK_MS,

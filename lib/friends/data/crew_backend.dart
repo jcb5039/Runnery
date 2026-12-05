@@ -100,7 +100,8 @@ abstract class CrewBackend {
   /// 내가 지금 들어가 있는 모집(크루 번호, 모집 번호). 서버 `crewRunners/{uid}`이고, 없으면 null.
   Future<({String crewId, String runId})?> myRunLock(String uid);
 
-  /// 모집 일을 서버 함수에 맡깁니다: create(title) · join · color(color) · ready(ready) · leave · start ·
+  /// 모집 일을 서버 함수에 맡깁니다: create(title, groups: 큰 모집의 조 이름) · join · group(group: 조 번호) ·
+  /// color(color) · leave · start ·
   /// finish(result: 내 기록) · end(팀장의 팀 끝내기) · vote(voteEnd: 종료 투표에 종료/끝내지 않기) ·
   /// quit(앱을 꺼서 러닝 화면이 사라졌을 때 그때까지의 기록으로 끝내고 모집에서 빠지기).
   /// 모집 번호를 돌려줍니다. 규칙에 맞지 않으면 그 이유를 담은 [FriendException]을 던집니다.
@@ -109,14 +110,20 @@ abstract class CrewBackend {
     String action, {
     String? runId,
     String? title,
+    List<String>? groups,
+    int? group,
     int? color,
-    bool? ready,
     TogetherResult? result,
     bool? voteEnd,
   });
 
-  /// 같은 모집 사람들의 실시간 상태를 계속 지켜봅니다.
-  Stream<List<LiveRun>> watchRunLive(String crewId, String runId);
+  /// 같은 모집 사람들의 실시간 상태를 계속 지켜봅니다. [only]를 주면 그 사람들 것만 받습니다
+  /// (큰 모집은 내 조만 받아 받는 양을 20명분으로 둡니다).
+  Stream<List<LiveRun>> watchRunLive(
+    String crewId,
+    String runId, {
+    Set<String>? only,
+  });
 
   /// 내 실시간 상태를 올립니다(앞의 [sentPoints]개 점은 이미 올림).
   Future<void> setRunLive(
@@ -216,6 +223,10 @@ class FirebaseCrewBackend implements CrewBackend {
           : null,
       code: d['code'] is String ? d['code'] as String : null,
       info: CrewInfo.fromJson(d['info']),
+      runGroups: [
+        for (final g in d['runGroups'] as List? ?? const [])
+          if (g is String && g.isNotEmpty) g,
+      ],
       lastMessage: last is Map && last['text'] is String
           ? CrewLastMessage(
               uid: '${last['uid']}',
@@ -588,7 +599,7 @@ class FirebaseCrewBackend implements CrewBackend {
     if (d == null || host is! String || title is! String) return null;
     final colors = d['colors'], ready = d['ready'];
     final results = d['results'], team = d['team'], vote = d['vote'];
-    final lead = d['lead'];
+    final lead = d['lead'], groupOf = d['groupOf'];
     return CrewRun(
       id: id,
       crewId: crewId,
@@ -596,6 +607,15 @@ class FirebaseCrewBackend implements CrewBackend {
       lead: lead is String && lead.isNotEmpty ? lead : null,
       title: title,
       members: [for (final m in d['members'] as List? ?? const []) '$m'],
+      groups: [
+        for (final g in d['groups'] as List? ?? const [])
+          if (g is String) g,
+      ],
+      groupOf: {
+        if (groupOf is Map)
+          for (final MapEntry(:key, :value) in groupOf.entries)
+            if (value is num) '$key': value.toInt(),
+      },
       colors: {
         if (colors is Map)
           for (final MapEntry(:key, :value) in colors.entries)
@@ -648,7 +668,12 @@ class FirebaseCrewBackend implements CrewBackend {
   /// 함께 달리는 사람들의 실시간 상태(RTDB `crewLive/{모집}`). 상태(state)와 길(route)을 따로 지켜보고,
   /// 어느 쪽이 바뀌어도 모두의 상태를 다시 알립니다. RTDB는 바뀐 부분만 보내므로 받는 양은 작습니다.
   @override
-  Stream<List<LiveRun>> watchRunLive(String crewId, String runId) {
+  Stream<List<LiveRun>> watchRunLive(
+    String crewId,
+    String runId, {
+    Set<String>? only,
+  }) {
+    if (only != null) return _watchSomeLive(runId, only);
     final ref = liveDatabase.ref(RtdbLive.runPath(runId));
     final cache = RtdbRouteCache();
     Object? state, route;
@@ -677,6 +702,51 @@ class FirebaseCrewBackend implements CrewBackend {
               emit();
             }, onError: out.addError),
           );
+      },
+      onCancel: () async {
+        for (final s in subs) {
+          await s.cancel();
+        }
+        subs.clear();
+      },
+    );
+    return out.stream;
+  }
+
+  /// 큰 모집: [uids] 사람마다 상태와 길을 따로 지켜봅니다. 모집 전체(최대 100명)를 받지 않고 내 조만 받습니다.
+  /// RTDB 규칙은 모집 단위로 읽기를 허락해서 그 아래 한 사람 주소도 읽을 수 있습니다(규칙은 그대로).
+  Stream<List<LiveRun>> _watchSomeLive(String runId, Set<String> uids) {
+    final ref = liveDatabase.ref(RtdbLive.runPath(runId));
+    final cache = RtdbRouteCache();
+    final states = <String, Object?>{}, routes = <String, Object?>{};
+    final subs = <StreamSubscription<DatabaseEvent>>[];
+    late final StreamController<List<LiveRun>> out;
+    void emit() {
+      if (out.isClosed) return;
+      out.add([
+        for (final uid in uids)
+          if (states[uid] != null)
+            RtdbLive.fromState(uid, states[uid], routes[uid], cache: cache),
+      ]);
+    }
+
+    out = StreamController<List<LiveRun>>(
+      onListen: () {
+        for (final uid in uids) {
+          subs
+            ..add(
+              ref.child('state/$uid').onValue.listen((e) {
+                states[uid] = e.snapshot.value;
+                emit();
+              }, onError: out.addError),
+            )
+            ..add(
+              ref.child('route/$uid').onValue.listen((e) {
+                routes[uid] = e.snapshot.value;
+                emit();
+              }, onError: out.addError),
+            );
+        }
       },
       onCancel: () async {
         for (final s in subs) {
@@ -822,8 +892,9 @@ class FirebaseCrewBackend implements CrewBackend {
     String action, {
     String? runId,
     String? title,
+    List<String>? groups,
+    int? group,
     int? color,
-    bool? ready,
     TogetherResult? result,
     bool? voteEnd,
   }) async {
@@ -831,10 +902,13 @@ class FirebaseCrewBackend implements CrewBackend {
       final data = <String, Object?>{
         'crewId': crewId,
         'action': action,
+        // 앱 버전: 서버가 조를 모르는 예전 앱을 큰 모집에 들이지 않으려고 봅니다(functions/crew_run.js).
+        'client': CrewRun.clientVersion,
         'runId': ?runId,
         'title': ?title,
+        'groups': ?groups,
+        'group': ?group,
         'color': ?color,
-        'ready': ?ready,
         'end': ?voteEnd,
         if (result != null)
           'result': {

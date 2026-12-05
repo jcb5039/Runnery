@@ -331,8 +331,7 @@ class _FriendNotificationsPageState extends State<FriendNotificationsPage> {
             label: '크루 · ${_crewName(r.crewId)}',
             name: _crew.nameOf(r.host),
             text: "님이 함께 달리기를 열었어요. ‘${r.title}’",
-            meta:
-                '${_when(at)} · ${r.members.length}/${CrewRun.maxRunners}명 참여 중',
+            meta: '${_when(at)} · ${r.members.length}/${r.capacity}명 참여 중',
             actions: [
               FriendPillButton(
                 label: '참여하러 가기',

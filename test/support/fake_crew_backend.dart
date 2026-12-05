@@ -73,6 +73,7 @@ class FakeCrewBackend implements CrewBackend {
     bool clearNotice = false,
     CrewLastMessage? lastMessage,
     String? code,
+    List<String>? runGroups,
   }) => Crew(
     id: c.id,
     name: c.name,
@@ -83,6 +84,7 @@ class FakeCrewBackend implements CrewBackend {
     lastMessage: lastMessage ?? c.lastMessage,
     code: code ?? c.code,
     info: c.info,
+    runGroups: runGroups ?? c.runGroups,
   );
 
   void _message(
@@ -420,6 +422,8 @@ class FakeCrewBackend implements CrewBackend {
     CrewRunVote? vote,
     bool clearVote = false,
     String? lead,
+    List<String>? groups,
+    Map<String, int>? groupOf,
   }) => CrewRun(
     id: r.id,
     crewId: r.crewId,
@@ -436,6 +440,8 @@ class FakeCrewBackend implements CrewBackend {
     results: results ?? r.results,
     team: team ?? r.team,
     vote: clearVote ? null : (vote ?? r.vote),
+    groups: groups ?? r.groups,
+    groupOf: groupOf ?? r.groupOf,
   );
 
   void _end(String key, CrewRun run) {
@@ -555,12 +561,15 @@ class FakeCrewBackend implements CrewBackend {
     String action, {
     String? runId,
     String? title,
+    List<String>? groups,
+    int? group,
     int? color,
-    bool? ready,
     TogetherResult? result,
     bool? voteEnd,
   }) async {
     final uid = actor;
+    // 마지막으로 받은 요청(시험에서 앱이 무엇을 보냈는지 확인).
+    lastRunGroups = groups;
     final crew = crewById[crewId];
     if (crew == null || !crew.members.contains(uid)) {
       throw const FriendException('크루 멤버만 함께 달리기를 할 수 있어요');
@@ -583,7 +592,10 @@ class FakeCrewBackend implements CrewBackend {
         members: [uid],
         colors: {uid: 0},
         createdAt: clock(),
+        groups: groups ?? const [],
       );
+      // 서버처럼 큰 모집의 조 이름을 크루에 기억해 둡니다.
+      if (groups != null) crewById[crewId] = _copy(crew, runGroups: groups);
       runnerLocks[uid] = '$crewId/$id';
       (messagesById[crewId] ??= []).add(
         CrewMessage(
@@ -617,40 +629,49 @@ class FakeCrewBackend implements CrewBackend {
         )) {
           throw const FriendException('이 모집에는 참여할 수 없어요');
         }
-        final used = run.colors.values.toSet();
-        final free = [
-          for (var i = 0; i < CrewRun.colorCount; i++)
-            if (!used.contains(i)) i,
-        ].first;
         runs[key] = _copyRun(
           run,
           members: [...run.members, uid],
-          colors: {...run.colors, uid: free},
+          colors: {...run.colors, uid: _freeColor(run.colors.values)},
+          ready: {...run.ready, uid},
         );
         runnerLocks[uid] = key;
+      case 'group':
+        if (!inRun || !run.isOpen) throw const FriendException('모집이 닫혔어요');
+        if (!run.isBig) throw const FriendException('조가 없는 모집이에요');
+        final g = group!;
+        if (g < 0 || g >= run.groups.length) {
+          throw const FriendException('조를 다시 골라 주세요');
+        }
+        if (run.groupOf[uid] == g) return run.id;
+        final there = run.membersOf(g);
+        if (there.length >= CrewRun.groupMax) {
+          throw const FriendException('이 조는 자리가 다 찼어요');
+        }
+        final taken = [for (final m in there) run.colorOf(m)];
+        runs[key] = _copyRun(
+          run,
+          groupOf: {...run.groupOf, uid: g},
+          colors: {
+            ...run.colors,
+            uid: taken.contains(run.colorOf(uid))
+                ? _freeColor(taken)
+                : run.colorOf(uid),
+          },
+        );
       case 'color':
         if (!inRun || !run.isOpen) throw const FriendException('모집이 닫혔어요');
-        if (run.ready.contains(uid)) {
-          throw const FriendException('준비 취소를 누른 뒤 색을 바꿀 수 있어요');
-        }
-        if (run.colors.entries.any((e) => e.key != uid && e.value == color)) {
+        final rivals = run.isBig
+            ? (run.groupIndexOf(uid) == null
+                  ? const <String>[]
+                  : run.membersOf(run.groupIndexOf(uid)!))
+            : run.members;
+        if (rivals.any((m) => m != uid && run.colors[m] == color)) {
           throw const FriendException('다른 사람이 고른 색이에요');
         }
         runs[key] = _copyRun(run, colors: {...run.colors, uid: color!});
-      case 'ready':
-        if (!inRun || !run.isOpen) throw const FriendException('모집이 닫혔어요');
-        if (uid == run.host) return run.id;
-        runs[key] = _copyRun(
-          run,
-          ready: ready == true
-              ? {...run.ready, uid}
-              : ({...run.ready}..remove(uid)),
-        );
       case 'leave':
         if (!inRun || !run.isOpen) throw const FriendException('모집이 닫혔어요');
-        if (run.ready.contains(uid)) {
-          throw const FriendException('준비 취소를 누른 뒤 나갈 수 있어요');
-        }
         if (uid == run.host) {
           // 서버처럼 닫힌 모집은 지우고, 채팅방의 그 카드도 지웁니다.
           runs.remove(key);
@@ -663,14 +684,16 @@ class FakeCrewBackend implements CrewBackend {
             run,
             members: [...run.members]..remove(uid),
             colors: {...run.colors}..remove(uid),
+            ready: {...run.ready}..remove(uid),
+            groupOf: {...run.groupOf}..remove(uid),
           );
           runnerLocks.remove(uid);
         }
       case 'start':
         if (uid != run.host) throw const FriendException('팀장만 러닝을 시작할 수 있어요');
-        if (!run.canStart) throw const FriendException('아직 준비하지 않은 사람이 있어요');
+        if (!run.canStart) throw const FriendException('함께 달릴 사람이 아직 없어요');
         runs[key] = _copyRun(
-          run,
+          run.isBig ? _settle(run) : run,
           status: CrewRunStatus.started,
           startedAt: clock(),
         );
@@ -740,8 +763,71 @@ class FakeCrewBackend implements CrewBackend {
   }
 
   @override
-  Stream<List<LiveRun>> watchRunLive(String crewId, String runId) =>
-      _watch(() => [...?liveByRun['$crewId/$runId']?.values]);
+  Stream<List<LiveRun>> watchRunLive(
+    String crewId,
+    String runId, {
+    Set<String>? only,
+  }) {
+    if (only != null) watchedLiveOnly = only;
+    return _watch(
+      () => [
+        for (final l in [...?liveByRun['$crewId/$runId']?.values])
+          if (only == null || only.contains(l.uid)) l,
+      ],
+    );
+  }
+
+  /// 마지막으로 [watchRunLive]에 넘긴 사람들(큰 모집에서 내 조만 받는지 시험).
+  Set<String>? watchedLiveOnly;
+
+  /// 마지막으로 모집을 열 때 넘긴 조 이름.
+  List<String>? lastRunGroups;
+
+  /// [used]에 없는 첫 색. 다 쓰였으면 가장 적게 쓰인 색(서버 firstFreeColor와 같음).
+  int _freeColor(Iterable<int> used) {
+    final count = List.filled(CrewRun.colorCount, 0);
+    for (final c in used) {
+      if (c >= 0 && c < CrewRun.colorCount) count[c]++;
+    }
+    var best = 0;
+    for (var i = 1; i < CrewRun.colorCount; i++) {
+      if (count[i] < count[best]) best = i;
+    }
+    return best;
+  }
+
+  /// 서버 settleGroups와 같은 출발 때 조 정리: 안 고른 사람은 사람이 적은 조로, 빈 조는 없앰.
+  CrewRun _settle(CrewRun run) {
+    final groupOf = {...run.groupOf};
+    final colors = {...run.colors};
+    List<String> inGroup(int g) => [
+      for (final m in run.members)
+        if (groupOf[m] == g) m,
+    ];
+    for (final m in run.members) {
+      if (run.groupIndexOf(m) != null) continue;
+      var best = 0;
+      for (var g = 1; g < run.groups.length; g++) {
+        if (inGroup(g).length < inGroup(best).length) best = g;
+      }
+      final taken = [for (final o in inGroup(best)) colors[o] ?? 0];
+      groupOf[m] = best;
+      if (taken.contains(colors[m] ?? 0)) colors[m] = _freeColor(taken);
+    }
+    final kept = [
+      for (var g = 0; g < run.groups.length; g++)
+        if (inGroup(g).isNotEmpty) g,
+    ];
+    return _copyRun(
+      run,
+      groups: [for (final g in kept) run.groups[g]],
+      groupOf: {
+        for (final MapEntry(:key, :value) in groupOf.entries)
+          key: kept.indexOf(value),
+      },
+      colors: colors,
+    );
+  }
 
   @override
   Future<void> setRunLive(

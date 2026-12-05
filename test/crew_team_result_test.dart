@@ -87,7 +87,11 @@ void main() {
     late String crewId;
     final tick = DateTime(2026, 10, 24, 21);
 
-    Future<void> setUpRun(Map<String, CrewTeamEntry> team) async {
+    Future<void> setUpRun(
+      Map<String, CrewTeamEntry> team, {
+      List<String> groups = const [],
+      Map<String, int> groupOf = const {},
+    }) async {
       final server = FakeFriendBackend()
         ..profilesByUid[minji.uid] = minji
         ..profilesByUid[haeun.uid] = haeun
@@ -120,6 +124,8 @@ void main() {
         startedAt: DateTime(2026, 10, 24, 20, 2),
         endedAt: DateTime(2026, 10, 24, 20, 37),
         team: team,
+        groups: groups,
+        groupOf: groupOf,
       );
       CrewStore.instance = store;
     }
@@ -187,6 +193,51 @@ void main() {
       // 채팅방에는 시안 E 카드로 올라가요(2026-12-05).
       expect(crews.messagesById[crewId]!.last.kind, CrewMessageKind.share);
       expect(crews.messagesById[crewId]!.last.runId, isNotNull);
+    });
+
+    testWidgets('큰 모집: 조를 고르면 그 조의 순위만 보이고, 전체에서는 이름 옆에 조가 붙어요', (
+      tester,
+    ) async {
+      await tester.runAsync(
+        () => setUpRun(
+          done,
+          groups: const ['상위팀', '하위팀'],
+          groupOf: const {'u1': 0, 'u3': 0, 'u2': 1},
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CrewTeamResultPage(
+            crewId: crewId,
+            runId: 'r1',
+            crewName: '여의도 퇴근런',
+          ),
+        ),
+      );
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump();
+
+      expect(find.text('전체'), findsOneWidget);
+      expect(find.text('3명 참여'), findsOneWidget);
+      // '전체'는 사람이 많을 수 있어 경로 칩 대신 조를 고르고, 순위 줄에 조가 붙어요.
+      expect(find.text('닉네임을 누르면 그 팀원의 경로만 진하게 보여요'), findsNothing);
+      await tester.scrollUntilVisible(find.text('완료'), 200);
+      expect(find.text('팀원별 기록'), findsOneWidget);
+      // 박하은 줄 옆에 '하위팀'이 붙어요.
+      double y(String text) => tester.getCenter(find.text(text).last).dy;
+      expect((y('하위팀') - y('박하은')).abs(), lessThan(4));
+
+      // 맨 위로 올라가 조 고르기에서 '상위팀'을 눌러요.
+      await tester.drag(find.byType(ListView), const Offset(0, 3000));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('상위팀').first);
+      await tester.pump();
+      await tester.scrollUntilVisible(find.text('완료'), 200);
+      expect(find.text('상위팀 기록'), findsOneWidget);
+      // 상위팀(김민지·이서준)만 순위에 있고, 박하은(하위팀)은 없어요.
+      expect(find.text('박하은'), findsNothing);
+      expect(find.text('이서준'), findsWidgets);
+      expect(find.text('닉네임을 누르면 그 팀원의 경로만 진하게 보여요'), findsOneWidget);
     });
 
     testWidgets('아직 달리던 사람이 있을 때 끝난 기록: 안내와 종료 시점 기록 표시', (tester) async {
