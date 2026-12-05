@@ -136,6 +136,14 @@ abstract class CrewBackend {
   /// 달리기를 끝내면 내 실시간 상태를 지웁니다.
   Future<void> deleteRunLive(String crewId, String runId, String uid);
 
+  /// 대기실에 있는 동안 '여기 있어요'를 걸어 둡니다(RTDB `crewLive/{모집}/lobby/{uid}`). 앱이 꺼져 연결이 끊기면
+  /// RTDB가 끊긴 시각을 적고, 서버 함수 crewLobbyGone이 30초 뒤에도 돌아오지 않았으면 모집에서 뺍니다.
+  /// 연결이 끊겼다 다시 이어지면 다시 걸어 둡니다.
+  Future<void> enterLobby(String crewId, String runId, String uid);
+
+  /// 대기실을 떠나면(나가기·출발·화면 닫기) 걸어 둔 것을 거둡니다.
+  Future<void> leaveLobby(String runId, String uid);
+
   /// 팀 기록이 끝난 모집들(최근 것부터). 서랍의 '함께 달린 기록'.
   Future<List<CrewRun>> endedRuns(String crewId, {int limit = 30});
 
@@ -711,6 +719,40 @@ class FirebaseCrewBackend implements CrewBackend {
       },
     );
     return out.stream;
+  }
+
+  /// 대기실에 걸어 둔 것(모집/uid → 연결 상태 지켜보기).
+  final _lobbies = <String, StreamSubscription<DatabaseEvent>>{};
+
+  @override
+  Future<void> enterLobby(String crewId, String runId, String uid) async {
+    final key = '$runId/$uid';
+    if (_lobbies.containsKey(key)) return;
+    final ref = liveDatabase.ref('${RtdbLive.runPath(runId)}/lobby/$uid');
+    // 연결될 때마다(처음·끊겼다 다시) 끊기면 적을 것을 먼저 맡기고, 여기 있다고 다시 씁니다(gone이 지워짐).
+    _lobbies[key] = liveDatabase.ref('.info/connected').onValue.listen((
+      e,
+    ) async {
+      if (e.snapshot.value != true) return;
+      try {
+        await ref.onDisconnect().update({'gone': ServerValue.timestamp});
+        await ref.set({'crew': crewId, 'at': ServerValue.timestamp});
+      } catch (_) {
+        // 못 걸어도 대기실은 그대로 씁니다(앱을 다시 켤 때 정리).
+      }
+    }, onError: (Object _) {});
+  }
+
+  @override
+  Future<void> leaveLobby(String runId, String uid) async {
+    await _lobbies.remove('$runId/$uid')?.cancel();
+    final ref = liveDatabase.ref('${RtdbLive.runPath(runId)}/lobby/$uid');
+    try {
+      await ref.onDisconnect().cancel();
+      await ref.remove();
+    } catch (_) {
+      // 모집이 닫혀 이미 지워졌으면 할 일이 없습니다.
+    }
   }
 
   /// 큰 모집: [uids] 사람마다 상태와 길을 따로 지켜봅니다. 모집 전체(최대 100명)를 받지 않고 내 조만 받습니다.

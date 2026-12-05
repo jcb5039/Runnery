@@ -359,6 +359,29 @@ void main() {
       expect(find.text('모집이 닫혔어요'), findsNothing);
     });
 
+    testWidgets('대기실에 있는 동안 서버에 여기 있다고 걸어 두고, 나가면 거둬요', (tester) async {
+      late String runId;
+      await tester.runAsync(() async {
+        await setUpCrew();
+        crews.actor = minji.uid;
+        runId = await storeFor(minji).openRun(crewId, '반포대교 한 바퀴 뛰어요');
+      });
+      friends = FriendStore(backend: server, me: () => haeun);
+      store = storeFor(haeun);
+      crews.actor = haeun.uid;
+      await open(
+        tester,
+        CrewRoomPage(id: crewId, friends: friends, store: store),
+      );
+      await tester.tap(find.widgetWithText(FilledButton, '참여'));
+      await tester.pumpAndSettle();
+      expect(crews.lobbies, {'$runId/${haeun.uid}'});
+
+      await tester.tap(find.byTooltip('대기실 나가기'));
+      await tester.pumpAndSettle();
+      expect(crews.lobbies, isEmpty);
+    });
+
     testWidgets('위치 권한이 없으면 대기실에 안내가 보여요', (tester) async {
       CrewLobbyPage.defaultCheckLocation = () async => false;
       await tester.runAsync(() async {

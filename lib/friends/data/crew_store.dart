@@ -504,12 +504,28 @@ class CrewStore extends ChangeNotifier {
     await backend.runAction(run.crewId, 'leave', runId: run.id);
   }
 
+  /// 대기실에 있는 동안 '여기 있어요'를 걸어 둡니다. 앱이 꺼지면 30초 뒤 서버가 모집에서 뺍니다
+  /// (팀장이면 모집이 닫힘, 2026-12-05 사용자 결정).
+  Future<void> enterLobby(String crewId, String runId) async {
+    final me = this.me;
+    if (me == null) return;
+    await backend.enterLobby(crewId, runId, me.uid);
+  }
+
+  /// 대기실을 떠나면 걸어 둔 것을 거둡니다.
+  Future<void> leaveLobby(String runId) async {
+    final me = this.me;
+    if (me == null) return;
+    await backend.leaveLobby(runId, me.uid);
+  }
+
   /// 앱을 다시 켤 때 이미 확인한 계정. 앱을 켜 둔 동안 한 계정에 한 번만 확인합니다.
   final Set<String> _abandonChecked = {};
 
   /// 앱을 완전히 꺼서 러닝 화면이 사라진 함께 달리기에서 빠집니다. 출발한 모집에 들어가 있는데 내 기록이
   /// 없으면 그때까지 달린 기록으로 끝내고 모집에서 완전히 빠져, 새 모집을 열거나 다른 모집에 들어갈 수
-  /// 있게 합니다. 앱을 켠 직후(러닝을 시작하기 전)에 [start]가 한 번 부릅니다.
+  /// 있게 합니다. 아직 출발 전 대기실에 들어가 있으면 나갑니다(팀장이면 모집이 닫힘, 2026-12-05).
+  /// 앱을 켠 직후(러닝을 시작하기 전)에 [start]가 한 번 부릅니다.
   Future<void> quitAbandonedRun() async {
     final PublicProfile me;
     try {
@@ -522,12 +538,12 @@ class CrewStore extends ChangeNotifier {
       final lock = await backend.myRunLock(me.uid);
       if (lock == null) return;
       final run = await backend.watchRun(lock.crewId, lock.runId).first;
-      if (run == null ||
-          !run.isStarted ||
-          !run.members.contains(me.uid) ||
-          run.results.containsKey(me.uid)) {
+      if (run == null || !run.members.contains(me.uid)) return;
+      if (run.isOpen) {
+        await backend.runAction(lock.crewId, 'leave', runId: lock.runId);
         return;
       }
+      if (!run.isStarted || run.results.containsKey(me.uid)) return;
       await backend.runAction(lock.crewId, 'quit', runId: lock.runId);
     } on FriendException {
       // 인터넷이 없으면 다음에 앱을 켤 때 다시 확인합니다.

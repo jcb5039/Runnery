@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:geolocator/geolocator.dart' show Geolocator, Position;
 import 'package:maplibre_gl/maplibre_gl.dart' show LatLng;
+import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../design_system/app_colors.dart';
 import '../../design_system/inline_notice.dart';
@@ -1185,6 +1186,9 @@ class _CrewLobbyPageState extends State<CrewLobbyPage> {
   /// 큰 모집에서 사람이 직접 펼치거나 접은 조(조 번호 → 펼침). 없으면 내 조만 펼쳐 둡니다.
   final _opened = <int, bool>{};
 
+  /// 서버에 '대기실에 있어요'를 걸어 뒀는지. 앱이 꺼지면 30초 뒤 서버가 모집에서 뺍니다(2026-12-05).
+  bool _inLobby = false;
+
   /// 지도 바탕에 쓸 마지막 위치(위치 권한이 있을 때).
   Position? _position;
   final _map = RunneryMapController();
@@ -1203,6 +1207,20 @@ class _CrewLobbyPageState extends State<CrewLobbyPage> {
         .watchRun(widget.crewId, widget.runId)
         .listen(_onRun, onError: (Object _) {});
     unawaited(_checkLocation());
+    // 기다리는 동안 화면이 저절로 꺼지지 않게 합니다. 화면이 꺼지면 앱 연결이 끊겨 꺼진 것으로 보이기 때문이에요.
+    WakelockPlus.enable().catchError((Object _) {});
+  }
+
+  /// 대기실에 있는 동안만 서버에 '여기 있어요'를 걸어 둡니다.
+  void _syncLobby(CrewRun? run) {
+    final here = run != null && run.isOpen && run.members.contains(_me);
+    if (here == _inLobby) return;
+    _inLobby = here;
+    unawaited(
+      here
+          ? _store.enterLobby(widget.crewId, widget.runId)
+          : _store.leaveLobby(widget.runId),
+    );
   }
 
   Future<void> _checkLocation() async {
@@ -1227,6 +1245,9 @@ class _CrewLobbyPageState extends State<CrewLobbyPage> {
   @override
   void dispose() {
     _sub?.cancel();
+    _syncLobby(null);
+    // 러닝 화면으로 넘어갔으면 러닝 화면이 화면을 켜 두므로 끄지 않습니다.
+    if (!_launched) WakelockPlus.disable().catchError((Object _) {});
     _notices.dispose();
     _map.dispose();
     super.dispose();
@@ -1234,6 +1255,7 @@ class _CrewLobbyPageState extends State<CrewLobbyPage> {
 
   void _onRun(CrewRun? run) {
     if (!mounted) return;
+    _syncLobby(run);
     // 모집이 닫히면 서버에서 지워져 null이 옵니다. 안내를 띄우는 동안 마지막 모습을 그대로 둡니다.
     setState(() => _run = run ?? _run);
     if (run != null) unawaited(_store.loadPeople(run.members));
