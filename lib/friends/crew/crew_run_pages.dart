@@ -114,7 +114,7 @@ class CrewRunTag extends StatelessWidget {
   }
 }
 
-/// 17-9 함께 달리기 만들기(채팅방 위로 올라오는 창): 제목을 정하면 크루 채팅방에 모집 카드가 올라갑니다.
+/// 17-9 'OO 크루 러닝' 만들기(채팅방 위로 올라오는 창): 제목을 정하면 크루 채팅방에 모집 카드가 올라갑니다.
 /// 만들면 모집 번호를 돌려주며 닫히고, 채팅방이 대기실을 엽니다.
 Future<String?> showCrewRunTitleSheet(
   BuildContext context, {
@@ -147,13 +147,20 @@ class _CrewRunTitleSheetState extends State<_CrewRunTitleSheet> {
   final _title = TextEditingController();
   bool _sending = false;
 
-  /// '20명 넘게'(큰 모집)를 골랐는지.
+  /// '20명 이상'(큰 모집)을 골랐는지.
   bool _big = false;
 
   /// 조 이름 칸. 크루에 기억한 지난번 이름이 있으면 그것으로, 없으면 '1조, 2조'로 채웁니다.
   late final List<TextEditingController> _groups = [
     for (final name in _savedGroups()) TextEditingController(text: name),
   ];
+
+  /// 조 이름 칸마다 입력 중인지 알려고 둡니다(입력 중에는 '터치하여 이름 변경'을 숨김).
+  late final List<FocusNode> _groupFocus = [
+    for (final _ in _groups) _newFocus(),
+  ];
+
+  FocusNode _newFocus() => FocusNode()..addListener(() => setState(() {}));
 
   /// 열지 못한 이유. 만들기 버튼 바로 아래에 빨간 글씨로 보여 줍니다.
   String? _error;
@@ -171,6 +178,9 @@ class _CrewRunTitleSheetState extends State<_CrewRunTitleSheet> {
     _title.dispose();
     for (final c in _groups) {
       c.dispose();
+    }
+    for (final f in _groupFocus) {
+      f.dispose();
     }
     super.dispose();
   }
@@ -204,14 +214,18 @@ class _CrewRunTitleSheetState extends State<_CrewRunTitleSheet> {
 
   void _addGroup() {
     if (_groups.length >= CrewRun.maxGroups) return;
-    setState(
-      () => _groups.add(TextEditingController(text: '${_groups.length + 1}조')),
-    );
+    setState(() {
+      _groups.add(TextEditingController(text: '${_groups.length + 1}조'));
+      _groupFocus.add(_newFocus());
+    });
   }
 
   void _removeGroup(int i) {
     if (_groups.length <= CrewRun.minGroups) return;
-    setState(() => _groups.removeAt(i).dispose());
+    setState(() {
+      _groups.removeAt(i).dispose();
+      _groupFocus.removeAt(i).dispose();
+    });
   }
 
   TextStyle get _label => TextStyle(
@@ -242,9 +256,10 @@ class _CrewRunTitleSheetState extends State<_CrewRunTitleSheet> {
               ),
             ),
             const SizedBox(height: 26),
-            const Text(
-              '함께 달리기 만들기',
-              style: TextStyle(
+            // 'OO 크루 러닝'(2026-12-05 사용자 요청, 기록 목록의 'OO 크루'와 같은 띄어쓰기).
+            Text(
+              '${_store.byId(widget.crewId)?.name ?? ''} 크루 러닝'.trim(),
+              style: const TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w700,
                 height: 1.3,
@@ -295,7 +310,7 @@ class _CrewRunTitleSheetState extends State<_CrewRunTitleSheet> {
             Text('인원', style: _label),
             const SizedBox(height: 10),
             CrewPillTabs(
-              labels: const ['20명까지', '20명 넘게'],
+              labels: const ['20명 이하', '20명 이상'],
               selected: _big ? 1 : 0,
               onSelect: (i) => setState(() => _big = i == 1),
             ),
@@ -409,6 +424,7 @@ class _CrewRunTitleSheetState extends State<_CrewRunTitleSheet> {
         Expanded(
           child: TextField(
             controller: c,
+            focusNode: _groupFocus[i],
             maxLength: CrewRun.maxGroupName,
             buildCounter: (
               _, {
@@ -432,6 +448,16 @@ class _CrewRunTitleSheetState extends State<_CrewRunTitleSheet> {
             ),
           ),
         ),
+        // 이름을 바꿀 수 있다는 흐린 안내. 입력하는 동안에는 숨겨 긴 이름과 겹치지 않게 합니다.
+        if (!_groupFocus[i].hasFocus)
+          Text(
+            '터치하여 이름 변경',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: AppColors.textTertiary.withValues(alpha: 0.7),
+            ),
+          ),
         if (_groups.length > CrewRun.minGroups)
           IconButton(
             tooltip: '${c.text.isEmpty ? '${i + 1}번째 조' : c.text} 지우기',
@@ -444,7 +470,7 @@ class _CrewRunTitleSheetState extends State<_CrewRunTitleSheet> {
 }
 
 /// 알약 모양 고르기 줄(높이 40, 테두리 알약 안에 고른 칸만 채움). 기록 보기의 '종합 · 페이스순'과 같은 모양입니다.
-/// 함께 달리기 만들기의 '20명까지 / 20명 넘게', 기록 보기의 조 고르기에 씁니다.
+/// 크루 러닝 만들기의 '20명 이하 / 20명 이상', 기록 보기의 조 고르기에 씁니다.
 class CrewPillTabs extends StatelessWidget {
   const CrewPillTabs({
     super.key,

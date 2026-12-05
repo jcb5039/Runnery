@@ -575,12 +575,12 @@ void main() {
       }
     }
 
-    testWidgets('20명 넘게: 조 이름을 정해 만들고, 대기실에서 조가 접혀 있다가 들어가면 펼쳐져요', (
+    testWidgets('20명 이상: 조 이름을 정해 만들고, 대기실에서 조가 접혀 있다가 들어가면 펼쳐져요', (
       tester,
     ) async {
       await tester.runAsync(setUpCrew);
       friends = FriendStore(backend: server, me: () => minji);
-      store = storeFor(minji);
+      store = storeFor(minji)..start();
       crews.actor = minji.uid;
       await open(
         tester,
@@ -589,8 +589,13 @@ void main() {
 
       await tester.tap(find.byTooltip('함께 시작'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('20명 넘게'));
+      // 창 제목은 'OO 크루 러닝'이에요.
+      expect(find.text('반포 저녁런 크루 러닝'), findsOneWidget);
+      expect(find.text('20명 이하'), findsOneWidget);
+      await tester.tap(find.text('20명 이상'));
       await tester.pumpAndSettle();
+      // 조 이름 줄 오른쪽에 흐린 안내가 있고, 이름을 고치는 동안에는 숨어요.
+      expect(find.text('터치하여 이름 변경'), findsNWidgets(2));
       // 처음 만드는 크루는 '1조, 2조'가 채워져 있어요.
       expect(find.text('2개 조'), findsOneWidget);
       expect(find.text('최대 40명 · 한 조에 20명까지 함께 달려요'), findsOneWidget);
@@ -626,7 +631,7 @@ void main() {
       expect(find.text('아직 아무도 없어요'), findsOneWidget);
     });
 
-    testWidgets('20명 넘게: 지난번 조 이름이 채워져 있고, 팀원은 조를 고르기 전엔 고르라고 안내해요', (
+    testWidgets('20명 이상: 지난번 조 이름이 채워져 있고, 팀원은 조를 고르기 전엔 고르라고 안내해요', (
       tester,
     ) async {
       await tester.runAsync(() async {
