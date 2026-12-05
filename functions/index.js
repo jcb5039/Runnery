@@ -126,7 +126,7 @@ function runToDoc(r) {
 }
 
 /**
- * 크루 함께 달리기 모집: 열기(create)·참여(join)·색 고르기(color)·준비(ready)·나가기(leave)·시작(start),
+ * 크루 함께 달리기 모집: 열기(create)·참여(join)·조 고르기(group, 큰 모집)·색 고르기(color)·준비(ready, 예전 앱)·나가기(leave)·시작(start),
  * 출발한 뒤 각자 끝내기(finish)·팀장의 팀 끝내기(end)·앱을 꺼서 중간에 빠지기(quit).
  * 한 사람이 모집 하나만 열고 하나에만 참여하기, 20명 제한, 팀장이 나가면 닫기처럼 여러 사람이 동시에 눌러도
  * 지켜야 하는 규칙이라 서버가 트랜잭션으로 한 번에 하나씩 처리합니다. 판단은 crew_run.js의 decide를 봅니다.
@@ -205,6 +205,9 @@ exports.crewRun = onCall({ region: REGION, maxInstances: 20 }, async (request) =
       for (const who of result.lockSet || []) {
         t.set(lockRef(who), { crewId, runId: runRef.id });
       }
+      // 크루 문서에 함께 쓸 것: 채팅방 마지막 메시지, 큰 모집의 조 이름(다음 큰 모집에 미리 채움).
+      // 한 트랜잭션에서 같은 문서를 두 번 쓰지 않게 한 번에 씁니다.
+      const crewUpdate = {};
       if (result.message) {
         t.set(crewRef.collection('messages').doc(), {
           uid,
@@ -213,14 +216,14 @@ exports.crewRun = onCall({ region: REGION, maxInstances: 20 }, async (request) =
           title: result.message.title,
           createdAt: FieldValue.serverTimestamp(),
         });
-        t.update(crewRef, {
-          lastMessage: {
-            uid,
-            text: `함께 달리기를 열었어요: ${result.message.title}`.slice(0, 100),
-            at: FieldValue.serverTimestamp(),
-          },
-        });
+        crewUpdate.lastMessage = {
+          uid,
+          text: `함께 달리기를 열었어요: ${result.message.title}`.slice(0, 100),
+          at: FieldValue.serverTimestamp(),
+        };
       }
+      if (result.crewGroups) crewUpdate.runGroups = result.crewGroups;
+      if (Object.keys(crewUpdate).length) t.update(crewRef, crewUpdate);
     });
   } catch (e) {
     if (e instanceof RunError) throw new HttpsError('failed-precondition', e.message);

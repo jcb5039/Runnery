@@ -77,21 +77,25 @@ test('차단한 사람과 같은 모집에는 참여할 수 없어요', () => {
   assert.throws(() => decide({ ...base, action: 'join', uid: 'b', run: open(), blocked }), /참여할 수 없어요/);
 });
 
-test('색은 다른 사람이 고른 것과 겹칠 수 없고, 준비 완료 뒤에는 못 바꿔요', () => {
+test('색은 다른 사람이 고른 것과 겹칠 수 없어요(준비 완료와 상관없이 바꿀 수 있어요)', () => {
   const run = open({ members: ['a', 'b'], colors: { a: 0, b: 1 } });
   assert.throws(() => decide({ ...base, action: 'color', uid: 'b', run, data: { color: 0 } }), /다른 사람이 고른 색/);
   assert.strictEqual(decide({ ...base, action: 'color', uid: 'b', run, data: { color: 5 } }).run.colors.b, 5);
   const ready = { ...run, ready: { b: true } };
-  assert.throws(() => decide({ ...base, action: 'color', uid: 'b', run: ready, data: { color: 5 } }), /준비 취소/);
+  assert.strictEqual(decide({ ...base, action: 'color', uid: 'b', run: ready, data: { color: 5 } }).run.colors.b, 5);
 });
 
-test('준비 완료면 나갈 수 없고, 준비를 취소하면 나갈 수 있어요', () => {
+test('준비 완료와 상관없이 나갈 수 있어요', () => {
   const run = open({ members: ['a', 'b'], colors: { a: 0, b: 1 }, ready: { b: true } });
-  assert.throws(() => decide({ ...base, action: 'leave', uid: 'b', run }), /준비 취소를 누른 뒤 나갈/);
-  const cancelled = decide({ ...base, action: 'ready', uid: 'b', run, data: { ready: false } }).run;
-  const r = decide({ ...base, action: 'leave', uid: 'b', run: cancelled });
+  const r = decide({ ...base, action: 'leave', uid: 'b', run });
   assert.deepStrictEqual(r.run.members, ['a']);
+  assert.deepStrictEqual(r.run.ready, {});
   assert.deepStrictEqual(r.lockClear, ['b']);
+});
+
+test('들어오면 바로 준비된 것으로 적혀서 예전 앱 팀장도 시작할 수 있어요', () => {
+  const r = decide({ ...base, action: 'join', uid: 'b', run: open() });
+  assert.strictEqual(r.run.ready.b, true);
 });
 
 test('팀장이 나가면 모집이 닫히고 모두 풀려나요', () => {
@@ -101,13 +105,11 @@ test('팀장이 나가면 모집이 닫히고 모두 풀려나요', () => {
   assert.deepStrictEqual(r.lockClear, ['a', 'b', 'c']);
 });
 
-test('러닝 시작은 팀장만, 모두 준비했을 때만 해요', () => {
+test('러닝 시작은 팀장만 하고, 준비하지 않은 사람이 있어도 시작해요', () => {
   const run = open({ members: ['a', 'b', 'c'], ready: { b: true } });
   assert.throws(() => decide({ ...base, action: 'start', uid: 'b', run }), /팀장만/);
-  assert.throws(() => decide({ ...base, action: 'start', uid: 'a', run }), /아직 준비하지 않은/);
   assert.throws(() => decide({ ...base, action: 'start', uid: 'a', run: open() }), /함께 달릴 사람/);
-  const all = { ...run, ready: { b: true, c: true } };
-  const r = decide({ ...base, action: 'start', uid: 'a', run: all });
+  const r = decide({ ...base, action: 'start', uid: 'a', run });
   assert.strictEqual(r.run.status, 'started');
   assert.strictEqual(r.run.startedAt, now);
 });

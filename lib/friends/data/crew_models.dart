@@ -15,8 +15,12 @@ class Crew {
     this.lastMessage,
     this.code,
     this.info = const CrewInfo(),
+    this.runGroups = const [],
   });
   final String id, name;
+
+  /// 지난번 큰 모집(20명 넘게)에서 정한 조 이름. 다음 큰 모집을 만들 때 미리 채웁니다. 서버 함수가 씁니다.
+  final List<String> runGroups;
 
   /// 17-7-1 크루 만들기에서 정한 소개·활동·공개 설정. 예전 크루는 비어 있습니다.
   final CrewInfo info;
@@ -308,8 +312,16 @@ class CrewRun {
     this.team = const {},
     this.vote,
     this.lead,
+    this.groups = const [],
+    this.groupOf = const {},
   });
   final String id, crewId;
+
+  /// 큰 모집(20명 넘게)의 조 이름. 비어 있으면 보통 모집(20명까지)입니다. 출발하면 아무도 없는 조는 빠집니다.
+  final List<String> groups;
+
+  /// 큰 모집에서 각자 들어간 조 번호([groups]의 번호). 아직 조를 안 고른 사람은 없습니다.
+  final Map<String, int> groupOf;
 
   /// 모집을 연 사람(팀장). 이 모집에서만 팀장입니다.
   final String host;
@@ -327,7 +339,7 @@ class CrewRun {
   /// 이름표 색 번호(0~15).
   final Map<String, int> colors;
 
-  /// 준비 완료한 사람(팀장은 늘 준비된 것으로 봅니다).
+  /// 준비 완료한 사람. 2026-12-05 준비 완료를 없애 새 앱은 쓰지 않고, 예전 앱과 맞추려고 읽기만 합니다.
   final Set<String> ready;
   final CrewRunStatus status;
   final DateTime? createdAt, startedAt, endedAt;
@@ -351,17 +363,48 @@ class CrewRun {
   /// 고를 수 있는 이름표 색 수.
   static const colorCount = 16;
 
+  /// 큰 모집: 한 조의 최대 인원, 조 수(2~5개), 조 이름 최대 글자 수. 서버 functions/crew_run.js와 같습니다.
+  static const groupMax = 20;
+  static const minGroups = 2;
+  static const maxGroups = 5;
+  static const maxGroupName = 10;
+
+  /// 서버에 알리는 앱 버전(서버 functions/crew_run.js의 BIG_RUN_CLIENT 이상이어야 큰 모집에 들어감).
+  static const clientVersion = 2;
+
+  /// 큰 모집을 처음 만들 때 채워 둘 조 이름(크루에 기억한 이름이 없을 때).
+  static const defaultGroups = ['1조', '2조'];
+
   bool get isOpen => status == CrewRunStatus.open;
-  bool get isFull => members.length >= maxRunners;
 
-  bool isReady(String uid) => uid == host || ready.contains(uid);
+  /// 20명 넘는 모집(조가 있는 모집)인지.
+  bool get isBig => groups.isNotEmpty;
 
-  /// 준비한 사람 수(팀장 포함).
-  int get readyCount => members.where(isReady).length;
+  /// 최대 인원: 보통 20명, 큰 모집은 조 수 × 20명.
+  int get capacity => isBig ? groups.length * groupMax : maxRunners;
+  bool get isFull => members.length >= capacity;
 
-  /// 모두 준비했고 함께 달릴 사람이 있으면 팀장이 시작할 수 있습니다.
-  bool get canStart =>
-      isOpen && members.length >= 2 && readyCount == members.length;
+  /// 팀장은 함께 달릴 사람이 있으면 언제든 시작합니다(2026-12-05 준비 완료 없앰).
+  bool get canStart => isOpen && members.length >= 2;
+
+  /// [uid]가 들어간 조 번호. 보통 모집이거나 아직 안 골랐으면 null.
+  int? groupIndexOf(String uid) {
+    final g = groupOf[uid];
+    return g != null && g >= 0 && g < groups.length ? g : null;
+  }
+
+  /// [g]번 조에 들어간 사람(들어온 순서).
+  List<String> membersOf(int g) => [
+    for (final m in members)
+      if (groupOf[m] == g) m,
+  ];
+
+  /// 나와 같은 조 사람(나 포함). 보통 모집이면 모두, 조가 없으면 나만.
+  List<String> sameGroup(String uid) {
+    if (!isBig) return members;
+    final g = groupIndexOf(uid);
+    return g == null ? [uid] : membersOf(g);
+  }
 
   int colorOf(String uid) => colors[uid] ?? 0;
 

@@ -55,7 +55,6 @@ void main() {
     for (final p in [haeun, seojun]) {
       final s = storeFor(p);
       await as(p, () => s.joinRun(crews.runs['$crewId/$id']!));
-      await as(p, () => s.setRunReady(crews.runs['$crewId/$id']!, ready: true));
     }
     return id;
   }

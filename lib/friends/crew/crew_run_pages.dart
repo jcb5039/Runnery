@@ -147,23 +147,50 @@ class _CrewRunTitleSheetState extends State<_CrewRunTitleSheet> {
   final _title = TextEditingController();
   bool _sending = false;
 
+  /// '20명 넘게'(큰 모집)를 골랐는지.
+  bool _big = false;
+
+  /// 조 이름 칸. 크루에 기억한 지난번 이름이 있으면 그것으로, 없으면 '1조, 2조'로 채웁니다.
+  late final List<TextEditingController> _groups = [
+    for (final name in _savedGroups()) TextEditingController(text: name),
+  ];
+
   /// 열지 못한 이유. 만들기 버튼 바로 아래에 빨간 글씨로 보여 줍니다.
   String? _error;
+
+  List<String> _savedGroups() {
+    final saved = _store.byId(widget.crewId)?.runGroups ?? const [];
+    return saved.length >= CrewRun.minGroups &&
+            saved.length <= CrewRun.maxGroups
+        ? saved
+        : CrewRun.defaultGroups;
+  }
 
   @override
   void dispose() {
     _title.dispose();
+    for (final c in _groups) {
+      c.dispose();
+    }
     super.dispose();
   }
 
+  bool get _ready =>
+      _title.text.trim().isNotEmpty &&
+      (!_big || _groups.every((c) => c.text.trim().isNotEmpty));
+
   Future<void> _create() async {
-    if (_sending || _title.text.trim().isEmpty) return;
+    if (_sending || !_ready) return;
     setState(() {
       _sending = true;
       _error = null;
     });
     try {
-      final id = await _store.openRun(widget.crewId, _title.text);
+      final id = await _store.openRun(
+        widget.crewId,
+        _title.text,
+        groups: _big ? [for (final c in _groups) c.text] : null,
+      );
       if (mounted) Navigator.pop(context, id);
     } on FriendException catch (e) {
       if (mounted) {
@@ -175,11 +202,30 @@ class _CrewRunTitleSheetState extends State<_CrewRunTitleSheet> {
     }
   }
 
+  void _addGroup() {
+    if (_groups.length >= CrewRun.maxGroups) return;
+    setState(
+      () => _groups.add(TextEditingController(text: '${_groups.length + 1}조')),
+    );
+  }
+
+  void _removeGroup(int i) {
+    if (_groups.length <= CrewRun.minGroups) return;
+    setState(() => _groups.removeAt(i).dispose());
+  }
+
+  TextStyle get _label => TextStyle(
+    fontSize: 13,
+    fontWeight: FontWeight.w600,
+    height: 1,
+    color: AppColors.textSecondary,
+  );
+
   @override
   Widget build(BuildContext context) => Padding(
     padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
     child: SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(24, 10, 24, 16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -206,15 +252,7 @@ class _CrewRunTitleSheetState extends State<_CrewRunTitleSheet> {
               ),
             ),
             const SizedBox(height: 26),
-            Text(
-              '제목',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                height: 1,
-                color: AppColors.textSecondary,
-              ),
-            ),
+            Text('제목', style: _label),
             const SizedBox(height: 10),
             TextField(
               controller: _title,
@@ -254,6 +292,55 @@ class _CrewRunTitleSheetState extends State<_CrewRunTitleSheet> {
               ),
             ),
             const SizedBox(height: 22),
+            Text('인원', style: _label),
+            const SizedBox(height: 10),
+            CrewPillTabs(
+              labels: const ['20명까지', '20명 넘게'],
+              selected: _big ? 1 : 0,
+              onSelect: (i) => setState(() => _big = i == 1),
+            ),
+            if (_big) ...[
+              const SizedBox(height: 22),
+              Row(
+                children: [
+                  Expanded(child: Text('조 이름', style: _label)),
+                  Text(
+                    '${_groups.length}개 조',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      height: 1,
+                      color: AppColors.textTertiary,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              for (final (i, c) in _groups.indexed) _groupRow(i, c),
+              if (_groups.length < CrewRun.maxGroups)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: _addGroup,
+                    icon: Icon(
+                      Icons.add,
+                      size: 18,
+                      color: AppColors.textPrimary,
+                    ),
+                    label: const Text('조 추가'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.textPrimary,
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(0, 44),
+                      textStyle: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+            const SizedBox(height: 18),
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
@@ -271,7 +358,9 @@ class _CrewRunTitleSheetState extends State<_CrewRunTitleSheet> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      '최대 ${CrewRun.maxRunners}명까지 함께 달릴 수 있어요',
+                      _big
+                          ? '최대 ${_groups.length * CrewRun.groupMax}명 · 한 조에 ${CrewRun.groupMax}명까지 함께 달려요'
+                          : '최대 ${CrewRun.maxRunners}명까지 함께 달릴 수 있어요',
                       style: const TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w500,
@@ -288,14 +377,135 @@ class _CrewRunTitleSheetState extends State<_CrewRunTitleSheet> {
               label: _sending ? '만드는 중…' : '만들기',
               filled: true,
               height: 56,
-              onPressed: _title.text.trim().isEmpty || _sending
-                  ? null
-                  : _create,
+              onPressed: !_ready || _sending ? null : _create,
             ),
             InlineNotice(_error, textAlign: TextAlign.center),
           ],
         ),
       ),
+    ),
+  );
+
+  /// 조 이름 한 줄: 번호 · 이름 칸 · 지우기(3개 이상일 때).
+  Widget _groupRow(int i, TextEditingController c) => Container(
+    height: 52,
+    decoration: BoxDecoration(
+      border: Border(bottom: BorderSide(color: AppColors.divider)),
+    ),
+    child: Row(
+      children: [
+        SizedBox(
+          width: 22,
+          child: Text(
+            '${i + 1}',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: AppColors.textTertiary,
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: TextField(
+            controller: c,
+            maxLength: CrewRun.maxGroupName,
+            buildCounter: (
+              _, {
+              required currentLength,
+              required isFocused,
+              maxLength,
+            }) => null,
+            onChanged: (_) => setState(() {}),
+            style: const TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w500,
+              letterSpacing: -0.17,
+            ),
+            cursorColor: AppColors.textPrimary,
+            decoration: InputDecoration(
+              hintText: '조 이름',
+              hintStyle: TextStyle(color: AppColors.textTertiary),
+              isDense: true,
+              border: InputBorder.none,
+              contentPadding: EdgeInsets.zero,
+            ),
+          ),
+        ),
+        if (_groups.length > CrewRun.minGroups)
+          IconButton(
+            tooltip: '${c.text.isEmpty ? '${i + 1}번째 조' : c.text} 지우기',
+            onPressed: () => _removeGroup(i),
+            icon: Icon(Icons.close, size: 18, color: AppColors.textTertiary),
+          ),
+      ],
+    ),
+  );
+}
+
+/// 알약 모양 고르기 줄(높이 40, 테두리 알약 안에 고른 칸만 채움). 기록 보기의 '종합 · 페이스순'과 같은 모양입니다.
+/// 함께 달리기 만들기의 '20명까지 / 20명 넘게', 기록 보기의 조 고르기에 씁니다.
+class CrewPillTabs extends StatelessWidget {
+  const CrewPillTabs({
+    super.key,
+    required this.labels,
+    required this.selected,
+    required this.onSelect,
+  });
+
+  final List<String> labels;
+  final int selected;
+  final ValueChanged<int> onSelect;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 40,
+    padding: const EdgeInsets.all(3),
+    decoration: BoxDecoration(
+      border: Border.all(color: AppColors.borderDefault),
+      borderRadius: BorderRadius.circular(999),
+    ),
+    child: Row(
+      children: [
+        for (final (i, label) in labels.indexed) ...[
+          if (i > 0) const SizedBox(width: 2),
+          Expanded(
+            child: Semantics(
+              button: true,
+              selected: i == selected,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => onSelect(i),
+                child: Container(
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: i == selected
+                        ? AppColors.textPrimary
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 14,
+                      height: 1,
+                      letterSpacing: -0.14,
+                      fontWeight: i == selected
+                          ? FontWeight.w700
+                          : FontWeight.w500,
+                      color: i == selected
+                          ? AppColors.background
+                          : AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
     ),
   );
 }
@@ -492,7 +702,7 @@ class CrewRunCard extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      '${run.members.length}/${CrewRun.maxRunners}명 참여',
+                      '${run.members.length}/${run.capacity}명 참여',
                       maxLines: 1,
                       style: const TextStyle(
                         fontSize: 13,
@@ -504,6 +714,11 @@ class CrewRunCard extends StatelessWidget {
                   ),
                 ],
               ),
+              // 큰 모집은 조 이름을 보여 줍니다.
+              if (run.isBig) ...[
+                const SizedBox(height: 8),
+                Text(run.groups.join(' · '), style: caption),
+              ],
               if (running > 0) ...[
                 const SizedBox(height: 10),
                 Text('$running명이 함께 달리고 있어요', style: caption),
@@ -532,7 +747,9 @@ class CrewRunCard extends StatelessWidget {
               if (!joined && run.isOpen) ...[
                 const SizedBox(height: 10),
                 Text(
-                  '참여하면 대기실로 들어가요. ${store.nameOf(run.host)} 님이 러닝 시작을 누르면 다 같이 카운트다운해요.',
+                  run.isBig
+                      ? '참여하면 대기실에서 들어갈 조를 골라요.'
+                      : '참여하면 대기실로 들어가요. ${store.nameOf(run.host)} 님이 러닝 시작을 누르면 다 같이 카운트다운해요.',
                   style: caption,
                 ),
               ],
@@ -741,8 +958,20 @@ class CrewRunRouteThumb extends StatefulWidget {
   State<CrewRunRouteThumb> createState() => _CrewRunRouteThumbState();
 }
 
+/// 작은 지도용으로 길의 점을 [max]개까지 고릅니다(처음·끝 점은 꼭 남김). 큰 모집은 100명 × 점 수천 개라
+/// 채팅방 카드(84×84)에 다 그리면 느려서, 고르게 건너뛰며 줄입니다(2026-12-05).
+List<(double, double)> thinRoutePoints(
+  List<(double, double)> points, {
+  int max = 60,
+}) {
+  if (points.length <= max || max < 2) return points;
+  final step = (points.length - 1) / (max - 1);
+  return [for (var i = 0; i < max; i++) points[(i * step).round()]];
+}
+
 class _CrewRunRouteThumbState extends State<CrewRunRouteThumb> {
-  Map<String, CrewRunRoute> _routes = const {};
+  /// 그릴 선(사람마다 점을 줄인 길). 길을 받을 때 한 번만 만듭니다.
+  List<(Color, List<(double, double)>)> _lines = const [];
   File? _photo;
   Timer? _retry;
   int _tries = 0;
@@ -758,7 +987,13 @@ class _CrewRunRouteThumbState extends State<CrewRunRouteThumb> {
     try {
       final routes = await widget.store.cachedRunRoutes(run.crewId, run.id);
       if (!mounted) return;
-      setState(() => _routes = routes);
+      setState(() {
+        _lines = [
+          for (final m in widget.run.members)
+            if (routes[m] case final r? when r.points.length >= 2)
+              (crewRunColor(r.color), thinRoutePoints(r.points)),
+        ];
+      });
       if (_hasLine(routes)) return unawaited(_loadPhoto());
       if (!_justEnded || ++_tries >= 3) return;
     } catch (_) {
@@ -778,12 +1013,6 @@ class _CrewRunRouteThumbState extends State<CrewRunRouteThumb> {
 
   static bool _hasLine(Map<String, CrewRunRoute> routes) =>
       routes.values.any((r) => r.points.length >= 2);
-
-  List<(Color, List<(double, double)>)> get _lines => [
-    for (final m in widget.run.members)
-      if (_routes[m] case final r? when r.points.length >= 2)
-        (crewRunColor(r.color), r.points),
-  ];
 
   /// 지도 사진(아이폰만). 다크·라이트 사진은 따로 만듭니다.
   Future<void> _loadPhoto() async {
@@ -897,16 +1126,11 @@ class CrewLobbyPage extends StatefulWidget {
     this.store,
     this.checkLocation,
     this.startRun,
-    this.pickColorOnOpen = false,
   });
 
   final String crewId, runId;
   final FriendStore friends;
   final CrewStore? store;
-
-  /// 팀을 막 만들었거나 막 참여했으면 true. 대기실에 들어오자마자 색 고르는 화면을 띄웁니다
-  /// (팀장은 '확인', 팀원은 '준비 완료'). 이미 들어가 있던 대기실을 다시 열 때는 false입니다.
-  final bool pickColorOnOpen;
 
   /// 테스트에서만 넣습니다. 없으면 위치 권한을 확인하고 진짜 러닝 화면을 엽니다.
   final Future<bool> Function()? checkLocation;
@@ -932,15 +1156,16 @@ class _CrewLobbyPageState extends State<CrewLobbyPage> {
   bool _counting = false, _launched = false;
   bool? _locationOk;
 
-  /// 들어오자마자 색 고르는 화면을 이미 띄웠으면 true(한 번만 띄웁니다).
-  bool _autoPicked = false;
+  /// 큰 모집에서 사람이 직접 펼치거나 접은 조(조 번호 → 펼침). 없으면 내 조만 펼쳐 둡니다.
+  final _opened = <int, bool>{};
 
   /// 지도 바탕에 쓸 마지막 위치(위치 권한이 있을 때).
   Position? _position;
   final _map = RunneryMapController();
 
   /// 안 되면 누른 곳 가까이에 빨간 글씨로 알립니다.
-  /// 자리: 'top' 뒤로 가기가 있는 제목 줄 아래, 'me' 내 이름 줄 아래, 'actions' 맨 아래 버튼 바로 위.
+  /// 자리: 'top' 뒤로 가기가 있는 제목 줄 아래, 'me' 내 색상 아래(큰 모집은 조 칸 아래),
+  /// 'actions' 맨 아래 버튼 바로 위.
   final _notices = Notices();
 
   String get _me => _store.me?.uid ?? '';
@@ -963,7 +1188,6 @@ class _CrewLobbyPageState extends State<CrewLobbyPage> {
       ok = false;
     }
     if (mounted) setState(() => _locationOk = ok);
-    _autoPickColor();
     if (ok) {
       try {
         final last = await Geolocator.getLastKnownPosition();
@@ -972,22 +1196,6 @@ class _CrewLobbyPageState extends State<CrewLobbyPage> {
         // 위치를 못 받으면 지도는 기본 자리에서 보여 줍니다.
       }
     }
-  }
-
-  /// [CrewLobbyPage.pickColorOnOpen]이면 모집 정보와 위치 권한을 확인한 뒤 색 고르는 화면을 한 번 띄웁니다.
-  /// 위치 권한이 없으면 준비 완료를 할 수 없어 띄우지 않습니다(화면에 위치 안내가 보입니다).
-  void _autoPickColor() {
-    final run = _run;
-    if (!widget.pickColorOnOpen || _autoPicked || !mounted) return;
-    if (run == null || _locationOk == null) return;
-    _autoPicked = true;
-    if (_locationOk != true || !run.isOpen || !run.members.contains(_me)) {
-      return;
-    }
-    if (run.host != _me && run.ready.contains(_me)) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && !_counting) unawaited(_pickColor());
-    });
   }
 
   @override
@@ -1003,7 +1211,6 @@ class _CrewLobbyPageState extends State<CrewLobbyPage> {
     // 모집이 닫히면 서버에서 지워져 null이 옵니다. 안내를 띄우는 동안 마지막 모습을 그대로 둡니다.
     setState(() => _run = run ?? _run);
     if (run != null) unawaited(_store.loadPeople(run.members));
-    _autoPickColor();
     // 팀장이 러닝 시작을 누르면 대기실의 모두가 함께 셉니다.
     if (run != null &&
         run.isStarted &&
@@ -1123,15 +1330,11 @@ class _CrewLobbyPageState extends State<CrewLobbyPage> {
     }
   }
 
-  /// 뒤로 가기: 준비 완료면 막고, 팀장이면 확인한 뒤 모집을 닫고 나갑니다.
+  /// 뒤로 가기: 팀장이면 확인한 뒤 모집을 닫고 나갑니다.
   Future<void> _tryLeave() async {
     final run = _run;
     if (run == null || !run.isOpen || !run.members.contains(_me)) {
       Navigator.pop(context);
-      return;
-    }
-    if (run.host != _me && run.ready.contains(_me)) {
-      _notices.show('top', '준비 취소를 누른 뒤 나갈 수 있어요');
       return;
     }
     if (run.host == _me) {
@@ -1187,37 +1390,10 @@ class _CrewLobbyPageState extends State<CrewLobbyPage> {
     }
   }
 
-  /// 17-12-1 색 고르기. 팀원은 '준비 완료'로 색을 정하며 준비하고, 팀장은 '확인'으로 색만 정합니다.
-  /// [at]은 누른 곳('me' 내 이름 줄, 'actions' 맨 아래 준비 완료 버튼)입니다.
-  Future<void> _pickColor({String at = 'actions'}) async {
-    final run = _run;
-    if (run == null || !run.isOpen) return;
-    final host = run.host == _me;
-    if (!host && run.ready.contains(_me)) {
-      _notices.show(at, '준비 취소를 누른 뒤 색을 바꿀 수 있어요');
-      return;
-    }
-    final picked = await showModalBottomSheet<int>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: AppColors.card,
-      barrierColor: const Color(0xA8000000),
-      shape: RoundedRectangleBorder(
-        side: BorderSide(color: AppColors.borderDefault),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (context) => _ColorSheet(
-        run: run,
-        me: _me,
-        store: _store,
-        actionLabel: host ? '확인' : '준비 완료',
-      ),
-    );
-    if (picked == null) return;
-    await _act(() async {
-      if (picked != run.colorOf(_me)) await _store.setRunColor(run, picked);
-      if (!host) await _store.setRunReady(run, ready: true);
-    }, at: at);
+  /// 대기실의 색 동그라미를 누르면 바로 내 색을 바꿉니다(2026-12-05 색 고르기 창 대신).
+  void _setColor(CrewRun run, int color, {String at = 'me'}) {
+    if (!run.isOpen || color == run.colorOf(_me)) return;
+    unawaited(_act(() => _store.setRunColor(run, color), at: at));
   }
 
   /// 지도 바탕(시안 17-9-1). 테스트처럼 지도를 끈 곳에서는 바탕색만 둡니다.
@@ -1244,10 +1420,8 @@ class _CrewLobbyPageState extends State<CrewLobbyPage> {
   Widget build(BuildContext context) {
     final run = _run;
     final voice = ProfileSettings.instance.voice;
-    final locked =
-        run != null && run.isOpen && run.host != _me && run.ready.contains(_me);
     return PopScope(
-      // 직접 나가기를 처리합니다(준비 완료면 막고, 팀장이면 확인).
+      // 직접 나가기를 처리합니다(팀장이면 확인).
       // 함께 세는 동안(17-12-3)은 누구도 먼저 나가지 않게 막습니다.
       canPop:
           !_counting &&
@@ -1271,7 +1445,7 @@ class _CrewLobbyPageState extends State<CrewLobbyPage> {
                   ? const Center(
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : _content(run, voice: voice, locked: locked),
+                  : _content(run, voice: voice),
             ),
           ],
         ),
@@ -1279,11 +1453,10 @@ class _CrewLobbyPageState extends State<CrewLobbyPage> {
     );
   }
 
-  /// 17-9-1·17-12-2 대기실: 위쪽 나가기·음성·GPS, 가운데 '준비 완료 N/M' 고리, 제목·이름표, 아래 버튼.
-  Widget _content(CrewRun run, {required bool voice, required bool locked}) {
+  /// 17-9-1·17-12-2 대기실: 위쪽 나가기·음성·GPS, 가운데 '참여 인원' 고리, 제목, 이름표와 내 색상(큰 모집은
+  /// 조 칸), 아래 버튼. 준비 완료는 없앴어요(2026-12-05): 들어오면 바로 이 화면이고 팀장이 시작하면 출발합니다.
+  Widget _content(CrewRun run, {required bool voice}) {
     final host = run.host == _me;
-    final ready = run.ready.contains(_me);
-    final order = [run.host, ...run.members.where((m) => m != run.host)];
     final hostName = host ? '내가' : '${_store.nameOf(run.host)} 님이';
     final note = TextStyle(
       fontSize: 14,
@@ -1291,7 +1464,12 @@ class _CrewLobbyPageState extends State<CrewLobbyPage> {
       height: 1.4,
       color: AppColors.textTertiary,
     );
-    final ringSize = math.min(MediaQuery.sizeOf(context).width * 0.7, 272.0);
+    final width = MediaQuery.sizeOf(context).width;
+    // 큰 모집은 조 칸이 들어갈 자리를 남기려고 고리를 조금 작게 그립니다.
+    final ringSize = run.isBig
+        ? math.min(width * 0.5, 188.0)
+        : math.min(width * 0.7, 272.0);
+    final myGroup = run.groupIndexOf(_me);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1301,7 +1479,7 @@ class _CrewLobbyPageState extends State<CrewLobbyPage> {
             children: [
               MapCircleButton(
                 icon: Icons.arrow_back_ios_new,
-                tooltip: locked ? '준비 취소를 누른 뒤 나갈 수 있어요' : '대기실 나가기',
+                tooltip: '대기실 나가기',
                 onPressed: () {
                   if (!_counting) unawaited(_tryLeave());
                 },
@@ -1361,7 +1539,7 @@ class _CrewLobbyPageState extends State<CrewLobbyPage> {
                           painter: _LobbyRing(AppColors.divider),
                           child: Semantics(
                             label:
-                                '${run.members.length}명 중 ${run.readyCount}명 준비 완료',
+                                '최대 ${run.capacity}명 중 ${run.members.length}명 참여',
                             excludeSemantics: true,
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
@@ -1371,14 +1549,14 @@ class _CrewLobbyPageState extends State<CrewLobbyPage> {
                                   TextSpan(
                                     children: [
                                       TextSpan(
-                                        text: '${run.readyCount}',
+                                        text: '${run.members.length}',
                                         style: runningNumberStyle(
                                           ringSize * 0.47,
                                           weight: FontWeight.w600,
                                         ).copyWith(height: 0.8),
                                       ),
                                       TextSpan(
-                                        text: '/${run.members.length}',
+                                        text: '/${run.capacity}',
                                         style: runningNumberStyle(
                                           ringSize * 0.22,
                                           weight: FontWeight.w600,
@@ -1390,7 +1568,7 @@ class _CrewLobbyPageState extends State<CrewLobbyPage> {
                                 ),
                                 const SizedBox(height: 18),
                                 Text(
-                                  '준비 완료',
+                                  '명 참여',
                                   style: TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w600,
@@ -1418,7 +1596,9 @@ class _CrewLobbyPageState extends State<CrewLobbyPage> {
               ),
               const SizedBox(height: 8),
               Text(
-                '$hostName 열었어요 · ${run.members.length}/${CrewRun.maxRunners}명',
+                run.isBig
+                    ? '$hostName 열었어요 · ${run.groups.length}개 조'
+                    : '$hostName 열었어요',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 13,
@@ -1428,53 +1608,48 @@ class _CrewLobbyPageState extends State<CrewLobbyPage> {
                   color: AppColors.textTertiary,
                 ),
               ),
-              const SizedBox(height: 16),
-              Wrap(
-                alignment: WrapAlignment.center,
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final uid in order)
-                    _MemberChip(
-                      run: run,
-                      uid: uid,
-                      me: _me,
-                      store: _store,
-                      onTap: uid == _me && run.isOpen && !_busy
-                          ? () => _pickColor(at: 'me')
-                          : null,
-                    ),
+              if (run.isBig) ...[
+                const SizedBox(height: 22),
+                for (var g = 0; g < run.groups.length; g++) ...[
+                  if (g > 0) const SizedBox(height: 10),
+                  _groupCard(run, g, mine: g == myGroup),
                 ],
-              ),
-              NoticeSlot(
-                notices: _notices,
-                id: 'me',
-                textAlign: TextAlign.center,
-              ),
-              if (run.isOpen && !(ready && !host)) ...[
-                const SizedBox(height: 14),
-                Text(
-                  '내 닉네임을 눌러 색을 고를 수 있어요',
+                NoticeSlot(
+                  notices: _notices,
+                  id: 'me',
                   textAlign: TextAlign.center,
-                  style: note,
+                ),
+              ] else ...[
+                const SizedBox(height: 16),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final uid in [
+                      run.host,
+                      ...run.members.where((m) => m != run.host),
+                    ])
+                      _MemberChip(run: run, uid: uid, me: _me, store: _store),
+                  ],
+                ),
+                if (run.isOpen) ...[
+                  const SizedBox(height: 22),
+                  _colorTitle(),
+                  const SizedBox(height: 4),
+                  _ColorRow(
+                    run: run,
+                    me: _me,
+                    store: _store,
+                    onPick: _busy ? null : (c) => _setColor(run, c),
+                  ),
+                ],
+                NoticeSlot(
+                  notices: _notices,
+                  id: 'me',
+                  textAlign: TextAlign.center,
                 ),
               ],
-              const SizedBox(height: 14),
-              Text(
-                host
-                    ? (run.canStart
-                          ? '${run.members.length}명 모두 준비됐어요. 러닝 시작을 누르면 다 같이 카운트돼요'
-                          : '모두 준비하면 러닝 시작을 누를 수 있어요')
-                    : '$hostName 러닝 시작을 누르면 다 같이 카운트가 시작돼요',
-                textAlign: TextAlign.center,
-                style: note,
-              ),
-              const SizedBox(height: 6),
-              Text(
-                '카운트가 끝나면 모두 함께 기록이 시작돼요',
-                textAlign: TextAlign.center,
-                style: note,
-              ),
               if (_locationOk == false) ...[
                 const SizedBox(height: 16),
                 Text(
@@ -1521,26 +1696,255 @@ class _CrewLobbyPageState extends State<CrewLobbyPage> {
                     ),
                   ),
                 )
-              : ready
-              ? FriendSheetButton(
-                  label: '준비 취소',
+              // 팀원: 누를 버튼 없이 지금 할 일을 알려 주는 회색 칸(준비 완료 버튼 자리).
+              : Container(
                   height: 56,
-                  onPressed: _busy
-                      ? null
-                      : () => _act(() => _store.setRunReady(run, ready: false)),
-                )
-              : FriendSheetButton(
-                  label: '준비 완료',
-                  filled: true,
-                  height: 56,
-                  onPressed: _busy || _locationOk != true
-                      ? null
-                      : () => _pickColor(),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: AppColors.divider,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    run.isBig && myGroup == null
+                        ? '들어갈 조를 골라 주세요'
+                        : '팀장이 시작하면 함께 출발해요',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.19,
+                      color: AppColors.textTertiary,
+                    ),
+                  ),
                 ),
         ),
       ],
     );
   }
+
+  /// '내 색상 ─────' 제목 줄.
+  Widget _colorTitle() => Row(
+    children: [
+      Text(
+        '내 색상',
+        style: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          height: 1,
+          color: AppColors.textSecondary,
+        ),
+      ),
+      const SizedBox(width: 12),
+      Expanded(child: Container(height: 1, color: AppColors.borderDefault)),
+    ],
+  );
+
+  /// 큰 모집의 조 칸 하나. 처음엔 접혀 있고(이름 · 인원 · 얼굴 · 들어가기), 내 조는 펼쳐서 이름표와 내 색상을
+  /// 보여 줍니다. 다른 조는 이름 줄을 눌러 펼쳐 볼 수 있어요(이름표만).
+  Widget _groupCard(CrewRun run, int g, {required bool mine}) {
+    final people = run.membersOf(g);
+    final open = _opened[g] ?? mine;
+    final full = people.length >= CrewRun.groupMax;
+    final hasGroup = run.groupIndexOf(_me) != null;
+    final small = TextStyle(
+      fontSize: 13,
+      fontWeight: FontWeight.w600,
+      height: 1,
+      color: AppColors.textTertiary,
+    );
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.background.withValues(alpha: 0.9),
+        border: Border.all(
+          color: mine ? AppColors.textPrimary : AppColors.divider,
+        ),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  expanded: open,
+                  label:
+                      '${run.groups[g]}, ${people.length}명, ${open ? '접기' : '펼치기'}',
+                  excludeSemantics: true,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: () => setState(() => _opened[g] = !open),
+                    child: SizedBox(
+                      height: 60,
+                      child: Row(
+                        children: [
+                          const SizedBox(width: 16),
+                          Flexible(
+                            child: Text(
+                              run.groups[g],
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                height: 1,
+                                letterSpacing: -0.22,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
+                            '${people.length}/${CrewRun.groupMax}',
+                            style: small,
+                          ),
+                          if (!open && people.isNotEmpty) ...[
+                            const SizedBox(width: 10),
+                            _faces(run, people.take(4).toList()),
+                          ],
+                          const Spacer(),
+                          AnimatedRotation(
+                            turns: open ? 0.5 : 0,
+                            duration: const Duration(milliseconds: 150),
+                            child: Icon(
+                              Icons.keyboard_arrow_down_rounded,
+                              size: 20,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              if (mine)
+                Container(
+                  height: 32,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: AppColors.textPrimary,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    '내 조',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      height: 1,
+                      color: AppColors.onInverse,
+                    ),
+                  ),
+                )
+              else if (full)
+                Text('자리 없음', style: small)
+              else if (run.isOpen)
+                OutlinedButton(
+                  onPressed: _busy
+                      ? null
+                      : () => _act(() => _store.setRunGroup(run, g), at: 'me'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 32),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    tapTargetSize: MaterialTapTargetSize.padded,
+                    foregroundColor: AppColors.textPrimary,
+                    side: BorderSide(color: AppColors.borderDefault),
+                    shape: const StadiumBorder(),
+                    textStyle: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  child: Text(hasGroup ? '옮기기' : '들어가기'),
+                ),
+              const SizedBox(width: 12),
+            ],
+          ),
+          if (open)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (people.isEmpty)
+                    Text('아직 아무도 없어요', style: small)
+                  else
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final uid in people)
+                          _MemberChip(
+                            run: run,
+                            uid: uid,
+                            me: _me,
+                            store: _store,
+                          ),
+                      ],
+                    ),
+                  if (mine && run.isOpen) ...[
+                    const SizedBox(height: 18),
+                    _colorTitle(),
+                    const SizedBox(height: 4),
+                    _ColorRow(
+                      run: run,
+                      me: _me,
+                      store: _store,
+                      onPick: _busy ? null : (c) => _setColor(run, c),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// 접힌 조 칸의 얼굴(고른 색 테두리, 24, 조금씩 겹침).
+  Widget _faces(CrewRun run, List<String> people) => SizedBox(
+    width: 24 + (people.length - 1) * 17,
+    height: 24,
+    child: Stack(
+      children: [
+        for (final (i, m) in people.indexed)
+          Positioned(
+            left: i * 17,
+            child: Container(
+              width: 24,
+              height: 24,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppColors.background,
+                border: Border.all(
+                  color: crewRunColor(run.colorOf(m)),
+                  width: 2,
+                ),
+                image: avatarPhoto(
+                  (m == _me ? _store.me?.photo : null) ??
+                      _store.person(m)?.photo,
+                ),
+              ),
+              child:
+                  ((m == _me ? _store.me?.photo : null) ??
+                          _store.person(m)?.photo) !=
+                      null
+                  ? null
+                  : Text(
+                      _store.person(m)?.initial ?? (m == _me ? '나' : '·'),
+                      style: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        height: 1,
+                      ),
+                    ),
+            ),
+          ),
+      ],
+    ),
+  );
 }
 
 /// 17-12-3 함께 세기: 고리가 매 초 12시 방향부터 주황으로 한 바퀴 차고, 가운데 숫자가 3·2·1로 바뀝니다.
@@ -1648,311 +2052,167 @@ class _LobbyRing extends CustomPainter {
       old.color != color || old.progress != progress;
 }
 
-/// 17-9-1 이름표: 고른 색 테두리의 둥근 칩(높이 32). 나는 '나 · 팀장'과 ⌄(눌러서 색 고르기),
-/// 다른 사람은 준비하면 ✓가 붙습니다.
+/// 대기실 이름표: 고른 색 테두리, 사진(없으면 첫 글자), 닉네임, '나 · 팀장'.
 class _MemberChip extends StatelessWidget {
   const _MemberChip({
     required this.run,
     required this.uid,
     required this.me,
     required this.store,
-    required this.onTap,
   });
 
   final CrewRun run;
   final String uid, me;
   final CrewStore store;
-  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final isMe = uid == me, isHost = uid == run.host;
-    final ready = run.isReady(uid);
     final color = crewRunColor(run.colorOf(uid));
     final name = isMe ? (store.me?.name ?? '나') : store.nameOf(uid);
     final photo = (isMe ? store.me?.photo : null) ?? store.person(uid)?.photo;
-    final chip = Container(
-      height: 32,
-      padding: const EdgeInsets.fromLTRB(3, 0, 10, 0),
-      decoration: BoxDecoration(
-        color: AppColors.background.withValues(alpha: 0.78),
-        border: Border.all(color: color),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 24,
-            height: 24,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: AppColors.background,
-              border: Border.all(color: color, width: 2),
-              image: avatarPhoto(photo),
-            ),
-            child: photo != null
-                ? null
-                : Text(
-                    store.person(uid)?.initial ?? (isMe ? '나' : '·'),
-                    style: const TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      height: 1,
+    return Semantics(
+      label: '$name${isMe ? ', 나' : ''}${isHost ? ', 팀장' : ''}',
+      excludeSemantics: true,
+      child: Container(
+        height: 32,
+        padding: const EdgeInsets.fromLTRB(3, 0, 10, 0),
+        decoration: BoxDecoration(
+          color: AppColors.background.withValues(alpha: 0.78),
+          border: Border.all(color: color),
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 24,
+              height: 24,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppColors.background,
+                border: Border.all(color: color, width: 2),
+                image: avatarPhoto(photo),
+              ),
+              child: photo != null
+                  ? null
+                  : Text(
+                      store.person(uid)?.initial ?? (isMe ? '나' : '·'),
+                      style: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        height: 1,
+                      ),
                     ),
-                  ),
-          ),
-          const SizedBox(width: 6),
-          Text(
-            name,
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              height: 1,
-              letterSpacing: -0.13,
             ),
-          ),
-          if (isMe || isHost) ...[
-            const SizedBox(width: 4),
+            const SizedBox(width: 6),
             Text(
-              [if (isMe) '나', if (isHost) '팀장'].join(' · '),
-              style: TextStyle(
-                fontSize: 11,
+              name,
+              style: const TextStyle(
+                fontSize: 13,
                 fontWeight: FontWeight.w600,
                 height: 1,
-                color: AppColors.textTertiary,
+                letterSpacing: -0.13,
               ),
             ),
-          ],
-          if (onTap != null) ...[
-            const SizedBox(width: 6),
-            Icon(
-              Icons.keyboard_arrow_down_rounded,
-              size: 14,
-              color: AppColors.textSecondary,
-            ),
-          ] else if (ready && !isHost) ...[
-            const SizedBox(width: 6),
-            Icon(Icons.check_rounded, size: 14, color: AppColors.textPrimary),
-          ],
-        ],
-      ),
-    );
-    return Semantics(
-      button: onTap != null,
-      label:
-          '$name${isMe ? ', 나' : ''}${isHost ? ', 팀장' : ''}, '
-          '${ready ? '준비 완료' : '준비 중'}${onTap != null ? ', 눌러서 색 고르기' : ''}',
-      excludeSemantics: true,
-      child: GestureDetector(onTap: onTap, child: chip),
-    );
-  }
-}
-
-/// 17-12-1 색 고르기: 16가지 중 하나. 다른 사람이 고른 색은 그 사람 첫 글자가 있고 고를 수 없습니다.
-class _ColorSheet extends StatefulWidget {
-  const _ColorSheet({
-    required this.run,
-    required this.me,
-    required this.store,
-    required this.actionLabel,
-  });
-
-  final CrewRun run;
-  final String me;
-  final CrewStore store;
-  final String actionLabel;
-
-  @override
-  State<_ColorSheet> createState() => _ColorSheetState();
-}
-
-class _ColorSheetState extends State<_ColorSheet> {
-  late int _color = widget.run.colorOf(widget.me);
-
-  @override
-  Widget build(BuildContext context) {
-    final taken = {
-      for (final MapEntry(:key, :value) in widget.run.colors.entries)
-        if (key != widget.me && widget.run.members.contains(key)) value: key,
-    };
-    final mine = crewRunColor(_color);
-    final host = widget.run.host == widget.me;
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 10, 24, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppColors.borderDefault,
-                  borderRadius: BorderRadius.circular(999),
+            if (isMe || isHost) ...[
+              const SizedBox(width: 4),
+              Text(
+                [if (isMe) '나', if (isHost) '팀장'].join(' · '),
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  height: 1,
+                  color: AppColors.textTertiary,
                 ),
               ),
-            ),
-            const SizedBox(height: 26),
-            Row(
-              children: [
-                const Expanded(
-                  child: Text(
-                    '내 색상',
-                    style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
-                      height: 1.3,
-                      letterSpacing: -0.44,
-                    ),
-                  ),
-                ),
-                // 고르는 색이 내 이름표에 어떻게 보이는지 미리 보여 줍니다.
-                Container(
-                  height: 32,
-                  padding: const EdgeInsets.fromLTRB(3, 0, 10, 0),
-                  decoration: BoxDecoration(
-                    color: AppColors.background.withValues(alpha: 0.78),
-                    border: Border.all(color: mine),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 24,
-                        height: 24,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: AppColors.background,
-                          border: Border.all(color: mine, width: 2),
-                          image: avatarPhoto(widget.store.me?.photo),
-                        ),
-                        child: widget.store.me?.photo != null
-                            ? null
-                            : Text(
-                                widget.store.me?.initial ?? '나',
-                                style: const TextStyle(
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
-                                  height: 1,
-                                ),
-                              ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        widget.store.me?.name ?? '나',
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          height: 1,
-                          letterSpacing: -0.13,
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        host ? '나 · 팀장' : '나',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          height: 1,
-                          color: AppColors.textTertiary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Text(
-              '함께 달리는 사람들에게 내 이름표가 이 색으로 보여요.',
-              style: TextStyle(
-                fontSize: 15,
-                height: 1.5,
-                letterSpacing: -0.15,
-                color: AppColors.textSecondary,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Wrap(
-              alignment: WrapAlignment.center,
-              children: [
-                for (var i = 0; i < CrewRun.colorCount; i++)
-                  _swatch(i, taken[i]),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              '흐리게 보이는 색은 다른 사람이 골라서 고를 수 없어요',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                height: 1.45,
-                letterSpacing: -0.06,
-                color: AppColors.textTertiary,
-              ),
-            ),
-            const SizedBox(height: 22),
-            FriendSheetButton(
-              label: widget.actionLabel,
-              filled: true,
-              height: 56,
-              onPressed: () => Navigator.pop(context, _color),
-            ),
+            ],
           ],
         ),
       ),
     );
   }
+}
 
-  /// 색 하나(누르는 자리 56, 동그라미 40). 고른 색은 ✓, 다른 사람이 고른 색은 테두리와 흐린 바탕에 그 사람 사진(없으면 첫 글자).
+/// 17-12-1 내 색상: 16가지 중 하나를 누르면 바로 바뀝니다(2026-12-05 색 고르기 창 대신 대기실에 바로).
+/// 다른 사람이 고른 색은 흐린 바탕에 그 사람 사진(없으면 첫 글자)이 있고 고를 수 없습니다.
+/// 큰 모집은 같은 조 사람이 고른 색만 막습니다(지도에는 내 조만 보여서).
+class _ColorRow extends StatelessWidget {
+  const _ColorRow({
+    required this.run,
+    required this.me,
+    required this.store,
+    required this.onPick,
+  });
+
+  final CrewRun run;
+  final String me;
+  final CrewStore store;
+
+  /// 색을 눌렀을 때. 서버에 보내는 중이면 null(누를 수 없음).
+  final ValueChanged<int>? onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final rivals = run.isBig && run.groupIndexOf(me) == null
+        ? const <String>[]
+        : run.sameGroup(me);
+    final taken = {
+      for (final uid in rivals)
+        if (uid != me) run.colorOf(uid): uid,
+    };
+    return Wrap(
+      alignment: WrapAlignment.center,
+      children: [
+        for (var i = 0; i < CrewRun.colorCount; i++) _swatch(i, taken[i]),
+      ],
+    );
+  }
+
+  /// 색 하나(누르는 자리 42×44, 동그라미 32). 고른 색은 ✓.
   Widget _swatch(int i, String? takenBy) {
     final c = crewRunColor(i);
-    final selected = _color == i;
+    final selected = run.colorOf(me) == i && takenBy == null;
     final name = crewRunColorNames[i % crewRunColorNames.length];
+    final photo = takenBy == null ? null : store.person(takenBy)?.photo;
     return Semantics(
       button: takenBy == null,
       selected: selected,
       label: takenBy == null
           ? '$name${selected ? ', 고름' : ''}'
-          : '$name · ${widget.store.nameOf(takenBy)} 님이 골랐어요',
+          : '$name · ${store.nameOf(takenBy)} 님이 골랐어요',
       excludeSemantics: true,
       child: GestureDetector(
-        onTap: takenBy == null ? () => setState(() => _color = i) : null,
-        child: SizedBox.square(
-          dimension: 56,
+        onTap: takenBy == null && onPick != null ? () => onPick!(i) : null,
+        child: SizedBox(
+          width: 42,
+          height: 44,
           child: Center(
             child: Container(
-              width: 40,
-              height: 40,
+              width: 32,
+              height: 32,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: takenBy == null ? c : c.withValues(alpha: 0.28),
                 border: takenBy == null ? null : Border.all(color: c, width: 2),
-                image: takenBy == null
-                    ? null
-                    : avatarPhoto(widget.store.person(takenBy)?.photo),
+                image: avatarPhoto(photo),
               ),
               child: takenBy != null
-                  ? widget.store.person(takenBy)?.photo != null
+                  ? photo != null
                         ? null
                         : Text(
-                            widget.store.person(takenBy)?.initial ?? '·',
+                            store.person(takenBy)?.initial ?? '·',
                             style: TextStyle(
-                              fontSize: 14,
+                              fontSize: 12,
                               fontWeight: FontWeight.w700,
                               height: 1,
                               color: AppColors.textPrimary,
                             ),
                           )
                   : selected
-                  ? Icon(Icons.check_rounded, size: 20, color: _onColor(c))
+                  ? Icon(Icons.check_rounded, size: 18, color: _onColor(c))
                   : null,
             ),
           ),

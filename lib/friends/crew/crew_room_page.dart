@@ -149,7 +149,7 @@ class _CrewRoomPageState extends State<CrewRoomPage> {
     }
   }
 
-  /// 17-9 제목 정하기 창을 띄우고, 만들면 바로 대기실을 엽니다(만들자마자 색 고르기).
+  /// 17-9 제목 정하기 창을 띄우고, 만들면 바로 대기실을 엽니다.
   Future<void> _openRunTitle() async {
     final id = await showCrewRunTitleSheet(
       context,
@@ -164,25 +164,21 @@ class _CrewRoomPageState extends State<CrewRoomPage> {
           runId: id,
           friends: widget.friends,
           store: widget.store,
-          pickColorOnOpen: true,
         ),
       ),
     );
   }
 
-  /// [joined]면 막 참여한 것이라 대기실에 들어가자마자 색 고르는 화면이 뜹니다.
-  void _openLobby(String runId, {bool joined = false}) =>
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => CrewLobbyPage(
-            crewId: widget.id,
-            runId: runId,
-            friends: widget.friends,
-            store: widget.store,
-            pickColorOnOpen: joined,
-          ),
-        ),
-      );
+  void _openLobby(String runId) => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => CrewLobbyPage(
+        crewId: widget.id,
+        runId: runId,
+        friends: widget.friends,
+        store: widget.store,
+      ),
+    ),
+  );
 
   /// 크루를 나간 뒤 채팅방만 닫습니다. 나가자마자 서버 소식으로 서랍이 먼저 사라질 수 있어서,
   /// 몇 번 닫는 대신 이 화면을 콕 집어 닫습니다(아래 화면까지 닫혀 검은 화면이 되지 않게).
@@ -228,7 +224,7 @@ class _CrewRoomPageState extends State<CrewRoomPage> {
     _notices.clear('run:${run.id}');
     try {
       await _store.joinRun(run);
-      if (mounted) _openLobby(run.id, joined: true);
+      if (mounted) _openLobby(run.id);
     } on FriendException catch (e) {
       if (mounted) _notices.show('run:${run.id}', e.message);
     }

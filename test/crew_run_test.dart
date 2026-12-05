@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:runnery_new/friends/crew/crew_room_page.dart';
@@ -10,7 +12,7 @@ import 'package:runnery_new/friends/data/together_live.dart';
 import 'support/fake_crew_backend.dart';
 import 'support/fake_friend_backend.dart';
 
-/// 크루 3-2: 모집 열기·참여·대기실(색, 준비, 나가기 막기, 팀장이 나가면 닫힘).
+/// 크루 3-2: 모집 열기·참여·대기실(색, 나가기, 팀장이 나가면 닫힘), 20명 넘는 큰 모집(조).
 void main() {
   const minji = PublicProfile(uid: 'u1', name: '김민지', id: 'minji_run');
   const haeun = PublicProfile(uid: 'u2', name: '박하은', id: 'haeun_run');
@@ -96,17 +98,16 @@ void main() {
       );
     });
 
-    test('준비 완료면 못 나가고, 팀장이 나가면 모집이 닫히며 모두 풀려나요', () async {
-      final a = storeFor(minji), b = storeFor(haeun);
+    test('들어오면 바로 시작할 수 있고, 팀원은 언제든 나가며, 팀장이 나가면 모집이 닫혀 모두 풀려나요', () async {
+      final a = storeFor(minji), b = storeFor(haeun), c = storeFor(seojun);
       final id = await as(minji, () => a.openRun(crewId, '모집'));
       String key() => '$crewId/$id';
       await as(haeun, () => b.joinRun(crews.runs[key()]!));
-      await as(haeun, () => b.setRunReady(crews.runs[key()]!, ready: true));
+      await as(seojun, () => c.joinRun(crews.runs[key()]!));
+      // 준비 완료 없이 바로 시작할 수 있어요(2026-12-05).
       expect(crews.runs[key()]!.canStart, isTrue);
-      expect(
-        () => as(haeun, () => b.leaveRun(crews.runs[key()]!)),
-        throwsA(isA<FriendException>()),
-      );
+      await as(seojun, () => c.leaveRun(crews.runs[key()]!));
+      expect(crews.runs[key()]!.members, [minji.uid, haeun.uid]);
       await as(minji, () => a.leaveRun(crews.runs[key()]!));
       // 닫힌 모집은 서버에서 지워져요.
       expect(crews.runs[key()], isNull);
@@ -123,7 +124,6 @@ void main() {
         key = '$crewId/$runId';
         await as(haeun, () => b.joinRun(crews.runs[key]!));
         await as(haeun, () => b.setRunColor(crews.runs[key]!, 6));
-        await as(haeun, () => b.setRunReady(crews.runs[key]!, ready: true));
         await as(minji, () => a.startRun(crews.runs[key]!));
       });
       final runner = TogetherLive.channel(b.liveChannel(crewId, runId))
@@ -176,7 +176,6 @@ void main() {
       final key = '$crewId/$runId';
       await as(haeun, () => b.joinRun(crews.runs[key]!));
       await as(haeun, () => b.setRunColor(crews.runs[key]!, 6));
-      await as(haeun, () => b.setRunReady(crews.runs[key]!, ready: true));
       await as(minji, () => a.startRun(crews.runs[key]!));
       expect(await a.runRoutes(crewId, runId), isEmpty);
 
@@ -197,6 +196,97 @@ void main() {
       expect(hers.points.first, isNot(route.first));
       expect(hers.points.last, isNot(route.last));
       expect(hers.points, hasLength(13));
+    });
+
+    test('큰 모집: 조 이름을 크루에 기억하고, 조를 고르고 옮기며, 색은 같은 조 안에서만 막아요', () async {
+      final a = storeFor(minji), b = storeFor(haeun), c = storeFor(seojun);
+      final id = await as(
+        minji,
+        () => a.openRun(crewId, '한강 큰 모집', groups: [' 상위팀 ', '하위팀']),
+      );
+      String key() => '$crewId/$id';
+      expect(crews.runs[key()]!.isBig, isTrue);
+      expect(crews.runs[key()]!.groups, ['상위팀', '하위팀']);
+      expect(crews.runs[key()]!.capacity, 40);
+      // 다음 큰 모집에 미리 채우려고 크루에 기억해 둬요.
+      expect(crews.crewById[crewId]!.runGroups, ['상위팀', '하위팀']);
+
+      await as(haeun, () => b.joinRun(crews.runs[key()]!));
+      await as(seojun, () => c.joinRun(crews.runs[key()]!));
+      expect(crews.runs[key()]!.groupIndexOf(haeun.uid), isNull);
+      await as(minji, () => a.setRunGroup(crews.runs[key()]!, 0));
+      await as(haeun, () => b.setRunGroup(crews.runs[key()]!, 1));
+      await as(haeun, () => b.setRunGroup(crews.runs[key()]!, 0));
+      expect(crews.runs[key()]!.membersOf(0), [minji.uid, haeun.uid]);
+      // 같은 조(김민지)의 색은 못 골라요.
+      expect(
+        () => as(
+          haeun,
+          () => b.setRunColor(
+            crews.runs[key()]!,
+            crews.runs[key()]!.colorOf(minji.uid),
+          ),
+        ),
+        throwsA(isA<FriendException>()),
+      );
+
+      // 조를 안 고른 이서준은 출발할 때 사람이 적은 하위팀으로 들어가요.
+      await as(minji, () => a.startRun(crews.runs[key()]!));
+      final run = crews.runs[key()]!;
+      expect(run.groupIndexOf(seojun.uid), 1);
+      expect(run.sameGroup(minji.uid), [minji.uid, haeun.uid]);
+    });
+
+    test('조 이름은 2~5개, 10자까지, 겹치면 안 돼요', () async {
+      final a = storeFor(minji);
+      for (final groups in [
+        ['하나'],
+        ['1', '2', '3', '4', '5', '6'],
+        ['상위팀', ' '],
+        ['가' * 11, '나'],
+        ['같은', '같은'],
+      ]) {
+        expect(
+          () => as(minji, () => a.openRun(crewId, '모집', groups: groups)),
+          throwsA(isA<FriendException>()),
+        );
+      }
+    });
+
+    test('큰 모집에서 달리는 동안에는 내 조 사람만 함께 달리는 사람으로 보고, 위치도 내 조만 받아요', () async {
+      final a = storeFor(minji), b = storeFor(haeun), c = storeFor(seojun);
+      final id = await as(
+        minji,
+        () => a.openRun(crewId, '한강', groups: ['상위팀', '하위팀']),
+      );
+      String key() => '$crewId/$id';
+      await as(haeun, () => b.joinRun(crews.runs[key()]!));
+      await as(seojun, () => c.joinRun(crews.runs[key()]!));
+      await as(minji, () => a.setRunGroup(crews.runs[key()]!, 0));
+      await as(haeun, () => b.setRunGroup(crews.runs[key()]!, 0));
+      await as(seojun, () => c.setRunGroup(crews.runs[key()]!, 1));
+      await as(minji, () => a.startRun(crews.runs[key()]!));
+
+      final channel = a.liveChannel(crewId, id);
+      final members = channel.watchMembers().listen((_) {});
+      final live = channel.watchLive().listen((_) {});
+      await settle();
+      await settle();
+      expect([for (final (uid, _) in channel.others()) uid], [haeun.uid]);
+      expect(crews.watchedLiveOnly, {minji.uid, haeun.uid});
+      // 가짜 서버의 지켜보기는 그만두기를 기다리면 끝나지 않아서 기다리지 않습니다.
+      unawaited(members.cancel());
+      unawaited(live.cancel());
+    });
+
+    test('채팅방 카드 작은 지도는 길의 점을 60개까지만 고르고, 처음·끝 점은 남겨요', () {
+      final route = [for (var i = 0; i < 3000; i++) (37.5 + i / 1e5, 127.0)];
+      final thin = thinRoutePoints(route);
+      expect(thin, hasLength(60));
+      expect(thin.first, route.first);
+      expect(thin.last, route.last);
+      final short = route.take(10).toList();
+      expect(thinRoutePoints(short), same(short));
     });
   });
 
@@ -235,17 +325,18 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, '만들기'));
       await tester.pumpAndSettle();
 
-      // 팀을 만들자마자 색 고르는 화면이 떠요(팀장은 '확인').
+      // 만들면 바로 대기실이고, 색 고르기 창 없이 대기실의 색 동그라미를 누르면 바로 바뀌어요.
+      expect(find.byType(CrewLobbyPage), findsOneWidget);
       expect(find.text('내 색상'), findsOneWidget);
       await tester.tap(find.bySemanticsLabel('모래'));
-      await tester.pump();
-      await tester.tap(find.widgetWithText(FilledButton, '확인'));
       await tester.pumpAndSettle();
       expect(crews.runs.values.single.colorOf(minji.uid), 4);
+      expect(find.bySemanticsLabel('모래, 고름'), findsOneWidget);
 
-      expect(find.byType(CrewLobbyPage), findsOneWidget);
       expect(find.text('물빛광장 5 km 같이 뛰어요'), findsOneWidget);
-      expect(find.text('내가 열었어요 · 1/20명'), findsOneWidget);
+      expect(find.text('내가 열었어요'), findsOneWidget);
+      expect(find.text('1/20'), findsOneWidget);
+      expect(find.text('명 참여'), findsOneWidget);
       // 내 이름표에는 시안처럼 '나 · 팀장'이 붙어요.
       expect(find.text('나 · 팀장'), findsOneWidget);
       // 혼자면 시작할 수 없어요.
@@ -268,51 +359,7 @@ void main() {
       expect(find.text('모집이 닫혔어요'), findsNothing);
     });
 
-    testWidgets('이미 들어가 있던 대기실을 다시 열 때는 색 고르는 화면이 뜨지 않아요', (tester) async {
-      await tester.runAsync(() async {
-        await setUpCrew();
-        crews.actor = minji.uid;
-        final runId = await storeFor(minji).openRun(crewId, '반포대교 한 바퀴 뛰어요');
-        // 박하은은 이미 참여해 있어요.
-        crews.actor = haeun.uid;
-        await storeFor(haeun).joinRun(crews.runs['$crewId/$runId']!);
-      });
-      friends = FriendStore(backend: server, me: () => haeun);
-      store = storeFor(haeun);
-      await open(
-        tester,
-        CrewRoomPage(id: crewId, friends: friends, store: store),
-      );
-      await tester.tap(find.widgetWithText(FilledButton, '대기실로 가기'));
-      await tester.pumpAndSettle();
-      expect(find.byType(CrewLobbyPage), findsOneWidget);
-      expect(find.text('내 색상'), findsNothing);
-    });
-
-    testWidgets('참여하자마자 뜬 색 화면을 그냥 닫아도 대기실에 그대로 있어요', (tester) async {
-      await tester.runAsync(() async {
-        await setUpCrew();
-        crews.actor = minji.uid;
-        await storeFor(minji).openRun(crewId, '반포대교 한 바퀴 뛰어요');
-      });
-      friends = FriendStore(backend: server, me: () => haeun);
-      store = storeFor(haeun);
-      crews.actor = haeun.uid;
-      await open(
-        tester,
-        CrewRoomPage(id: crewId, friends: friends, store: store),
-      );
-      await tester.tap(find.widgetWithText(FilledButton, '참여'));
-      await tester.pumpAndSettle();
-      expect(find.text('내 색상'), findsOneWidget);
-      Navigator.of(tester.element(find.text('내 색상'))).pop();
-      await tester.pumpAndSettle();
-      expect(find.byType(CrewLobbyPage), findsOneWidget);
-      expect(find.text('내 색상'), findsNothing);
-      expect(crews.runs.values.single.ready, isEmpty);
-    });
-
-    testWidgets('위치 권한이 없으면 들어가자마자 색 고르는 화면을 띄우지 않아요', (tester) async {
+    testWidgets('위치 권한이 없으면 대기실에 안내가 보여요', (tester) async {
       CrewLobbyPage.defaultCheckLocation = () async => false;
       await tester.runAsync(() async {
         await setUpCrew();
@@ -329,11 +376,10 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, '참여'));
       await tester.pumpAndSettle();
       expect(find.byType(CrewLobbyPage), findsOneWidget);
-      expect(find.text('내 색상'), findsNothing);
       expect(find.textContaining('위치 권한을 켜야'), findsOneWidget);
     });
 
-    testWidgets('카드에서 참여 → 색 고르고 준비 완료 → 준비 중엔 못 나가요', (tester) async {
+    testWidgets('카드에서 참여하면 바로 대기실이고, 색을 바로 고르며, 언제든 나갈 수 있어요', (tester) async {
       late String runId;
       await tester.runAsync(() async {
         await setUpCrew();
@@ -353,33 +399,17 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, '참여'));
       await tester.pumpAndSettle();
 
-      expect(find.text('김민지 님이 열었어요 · 2/20명'), findsOneWidget);
-      // 참여하자마자 색 고르는 화면이 떠요(팀원은 '준비 완료').
-      expect(find.text('내 색상'), findsOneWidget);
+      expect(find.text('김민지 님이 열었어요'), findsOneWidget);
+      expect(find.text('2/20'), findsOneWidget);
+      // 준비 완료·색 고르기 창이 없어요.
+      expect(find.text('준비 완료'), findsNothing);
+      expect(find.text('팀장이 시작하면 함께 출발해요'), findsOneWidget);
       // 팀장이 고른 색은 고를 수 없어요.
       expect(find.bySemanticsLabel('주황 · 김민지 님이 골랐어요'), findsOneWidget);
       await tester.tap(find.bySemanticsLabel('갈색'));
-      await tester.pump();
-      // 색 고르기 창의 '준비 완료'(대기실 아래쪽 버튼과 이름이 같아요).
-      await tester.tap(find.widgetWithText(FilledButton, '준비 완료').last);
       await tester.pumpAndSettle();
+      expect(crews.runs['$crewId/$runId']!.colorOf(haeun.uid), 5);
 
-      final run = crews.runs['$crewId/$runId']!;
-      expect(run.colorOf(haeun.uid), 5);
-      expect(run.ready, {haeun.uid});
-      expect(find.widgetWithText(OutlinedButton, '준비 취소'), findsOneWidget);
-
-      // 준비 완료면 나갈 수 없어요.
-      await tester.tap(find.byTooltip('준비 취소를 누른 뒤 나갈 수 있어요'));
-      await tester.pumpAndSettle();
-      expect(find.text('준비 취소를 누른 뒤 나갈 수 있어요'), findsWidgets);
-      expect(find.byType(CrewLobbyPage), findsOneWidget);
-      // 안내 띠가 닫힐 때까지 기다립니다(아래쪽 버튼을 가려서).
-      await tester.pump(const Duration(seconds: 5));
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.widgetWithText(OutlinedButton, '준비 취소'));
-      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('대기실 나가기'));
       await tester.pumpAndSettle();
       expect(find.byType(CrewLobbyPage), findsNothing);
@@ -396,7 +426,6 @@ void main() {
         final runId = await as(minji, () => a.openRun(crewId, '반포대교 한 바퀴'));
         key = '$crewId/$runId';
         await as(haeun, () => b.joinRun(crews.runs[key]!));
-        await as(haeun, () => b.setRunReady(crews.runs[key]!, ready: true));
         await as(minji, () => a.startRun(crews.runs[key]!));
       });
       // 달리기에 참여하지 않은 사람이 채팅방에서 봐요.
@@ -545,6 +574,88 @@ void main() {
         });
       }
     }
+
+    testWidgets('20명 넘게: 조 이름을 정해 만들고, 대기실에서 조가 접혀 있다가 들어가면 펼쳐져요', (
+      tester,
+    ) async {
+      await tester.runAsync(setUpCrew);
+      friends = FriendStore(backend: server, me: () => minji);
+      store = storeFor(minji);
+      crews.actor = minji.uid;
+      await open(
+        tester,
+        CrewRoomPage(id: crewId, friends: friends, store: store),
+      );
+
+      await tester.tap(find.byTooltip('함께 시작'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('20명 넘게'));
+      await tester.pumpAndSettle();
+      // 처음 만드는 크루는 '1조, 2조'가 채워져 있어요.
+      expect(find.text('2개 조'), findsOneWidget);
+      expect(find.text('최대 40명 · 한 조에 20명까지 함께 달려요'), findsOneWidget);
+      await tester.tap(find.text('조 추가'));
+      await tester.pumpAndSettle();
+      expect(find.text('최대 60명 · 한 조에 20명까지 함께 달려요'), findsOneWidget);
+      await tester.enterText(find.widgetWithText(TextField, '1조'), '상위팀');
+      await tester.enterText(
+        find.widgetWithText(TextField, '제목을 입력해 주세요'),
+        '토요일 한강',
+      );
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, '만들기'));
+      await tester.pumpAndSettle();
+
+      final run = crews.runs.values.single;
+      expect(run.groups, ['상위팀', '2조', '3조']);
+      expect(find.text('내가 열었어요 · 3개 조'), findsOneWidget);
+      expect(find.text('1/60'), findsOneWidget);
+      // 조는 모두 접혀 있고, 아직 조를 안 골라서 색 고르기도 없어요.
+      expect(find.text('들어가기'), findsNWidgets(3));
+      expect(find.text('내 색상'), findsNothing);
+
+      await tester.tap(find.text('들어가기').first);
+      await tester.pumpAndSettle();
+      expect(crews.runs.values.single.groupIndexOf(minji.uid), 0);
+      expect(find.text('내 조'), findsOneWidget);
+      expect(find.text('내 색상'), findsOneWidget);
+      expect(find.text('옮기기'), findsNWidgets(2));
+      // 다른 조는 이름 줄을 눌러 펼쳐 볼 수 있어요.
+      await tester.tap(find.text('2조'));
+      await tester.pumpAndSettle();
+      expect(find.text('아직 아무도 없어요'), findsOneWidget);
+    });
+
+    testWidgets('20명 넘게: 지난번 조 이름이 채워져 있고, 팀원은 조를 고르기 전엔 고르라고 안내해요', (
+      tester,
+    ) async {
+      await tester.runAsync(() async {
+        await setUpCrew();
+        await as(
+          minji,
+          () => storeFor(minji).openRun(crewId, '한강', groups: ['빠른조', '느린조']),
+        );
+      });
+      friends = FriendStore(backend: server, me: () => haeun);
+      store = storeFor(haeun);
+      crews.actor = haeun.uid;
+      await open(
+        tester,
+        CrewRoomPage(id: crewId, friends: friends, store: store),
+      );
+      expect(find.text('1/40명 참여'), findsOneWidget);
+      expect(find.text('빠른조 · 느린조'), findsOneWidget);
+      expect(find.text('참여하면 대기실에서 들어갈 조를 골라요.'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, '참여'));
+      await tester.pumpAndSettle();
+      expect(find.text('들어갈 조를 골라 주세요'), findsOneWidget);
+      await tester.tap(find.text('들어가기').last);
+      await tester.pumpAndSettle();
+      expect(find.text('팀장이 시작하면 함께 출발해요'), findsOneWidget);
+      expect(crews.runs.values.single.groupIndexOf(haeun.uid), 1);
+      // 크루에 기억해 둔 이름은 다음에 만들 때 채워져요.
+      expect(crews.crewById[crewId]!.runGroups, ['빠른조', '느린조']);
+    });
 
     testWidgets('팀장이 나가면 팀원에게 모집이 닫혔다고 알려 줘요', (tester) async {
       late String runId;
