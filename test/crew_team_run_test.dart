@@ -405,6 +405,25 @@ void main() {
       expect(runOf(next).host, haeun.uid);
     });
 
+    test('출발 전 대기실에 있다가 앱을 껐다 켜면 팀원은 빠지고, 팀장이면 모집이 닫혀요', () async {
+      final id = await readyRun();
+      // 박하은(팀원)이 앱을 완전히 껐다 켭니다.
+      crews.actor = haeun.uid;
+      storeFor(haeun).start();
+      await settle();
+      await settle();
+      expect(runOf(id).members, [minji.uid, seojun.uid]);
+      expect(crews.runnerLocks[haeun.uid], isNull);
+
+      // 김민지(팀장)가 앱을 완전히 껐다 켜면 모집이 닫혀 없어져요.
+      crews.actor = minji.uid;
+      storeFor(minji).start();
+      await settle();
+      await settle();
+      expect(crews.runs['$crewId/$id'], isNull);
+      expect(crews.runnerLocks, isEmpty);
+    });
+
     test('남은 사람이 모두 빠지거나 끝내면 팀 기록도 끝나요', () async {
       final id = await readyRun();
       await as(minji, () => storeFor(minji).startRun(runOf(id)));
@@ -419,12 +438,13 @@ void main() {
     });
 
     test('앱을 켜 둔 채 달리는 중이면 빠지지 않아요', () async {
-      final id = await readyRun();
-      // 앱을 켤 때 한 번 확인한 저장소는 러닝 중에 다시 시작해도 빠지지 않아요.
+      // 앱을 먼저 켜고(한 번 확인) 그다음 대기실에 들어가요.
       final s = storeFor(haeun);
       crews.actor = haeun.uid;
       s.start();
       await settle();
+      final id = await readyRun();
+      // 앱을 켤 때 한 번 확인한 저장소는 러닝 중에 다시 시작해도 빠지지 않아요.
       await as(minji, () => storeFor(minji).startRun(runOf(id)));
       crews.actor = haeun.uid;
       s.start();

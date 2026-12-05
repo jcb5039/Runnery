@@ -19,7 +19,11 @@ const {
   seenFromState,
   routePoints,
   livesFromState,
+  LOBBY_GRACE_MS,
+  lobbyWentAway,
+  lobbyStillAway,
 } = require('./crew_live');
+const { onValueWritten } = require('firebase-functions/v2/database');
 const { getDatabaseWithUrl } = require('firebase-admin/database');
 const { randomInt } = require('node:crypto');
 
@@ -139,6 +143,20 @@ exports.crewRun = onCall({ region: REGION, maxInstances: 20 }, async (request) =
   const action = String(data.action || '');
   const crewId = typeof data.crewId === 'string' ? data.crewId : '';
   if (!crewId) throw new HttpsError('invalid-argument', '크루를 찾을 수 없어요');
+  try {
+    return await applyRunAction(uid, crewId, action, data);
+  } catch (e) {
+    if (e instanceof RunError) throw new HttpsError('failed-precondition', e.message);
+    logger.error('크루 모집 실패', action, crewId, uid, e);
+    throw new HttpsError('internal', '잠시 후 다시 시도해주세요');
+  }
+});
+
+/**
+ * 크루 모집 일 하나를 트랜잭션으로 처리합니다(판단은 crew_run.js의 decide). 앱이 부르는 crewRun과,
+ * 대기실에서 앱 연결이 끊겼을 때의 crewLobbyGone이 함께 씁니다. 규칙에 맞지 않으면 RunError를 던집니다.
+ */
+async function applyRunAction(uid, crewId, action, data) {
   const db = getFirestore();
   const crewRef = db.collection('crews').doc(crewId);
   const runRef = action === 'create'
@@ -151,7 +169,7 @@ exports.crewRun = onCall({ region: REGION, maxInstances: 20 }, async (request) =
   let mirrorRun;
   // 이번에 모집이 닫혔으면 true(채팅방의 모집 카드를 지웁니다).
   let closed = false;
-  try {
+  {
     await db.runTransaction(async (t) => {
       endedRun = null;
       mirrorRun = undefined;
@@ -225,17 +243,45 @@ exports.crewRun = onCall({ region: REGION, maxInstances: 20 }, async (request) =
       if (result.crewGroups) crewUpdate.runGroups = result.crewGroups;
       if (Object.keys(crewUpdate).length) t.update(crewRef, crewUpdate);
     });
-  } catch (e) {
-    if (e instanceof RunError) throw new HttpsError('failed-precondition', e.message);
-    logger.error('크루 모집 실패', action, crewId, uid, e);
-    throw new HttpsError('internal', '잠시 후 다시 시도해주세요');
   }
   // 앱이 출발하자마자 위치를 보내므로, 명단·상태를 옮겨 적은 뒤에 답합니다.
   if (mirrorRun !== undefined) await writeMirror(runRef.id, mirrorRun);
   if (endedRun) await saveTeamRoutes(db, crewId, runRef, endedRun);
   if (closed) await deleteRunCards(db, crewRef, runRef.id);
   return { ok: true, runId: runRef.id };
-});
+}
+
+/**
+ * 대기실에서 앱이 꺼지면(연결이 끊기면) 모집에서 빼 줍니다(2026-12-05 사용자 결정). 앱이 대기실에 있는 동안
+ * crewLive/{모집}/lobby/{uid}를 걸어 두고, 연결이 끊기면 RTDB가 gone(끊긴 시각)을 적습니다. 30초 기다린 뒤에도
+ * 앱이 돌아오지 않았으면 대기실에서 '나가기'를 누른 것과 똑같이 처리합니다(팀장이면 모집이 닫히고, 팀원이면 빠짐).
+ * 이미 출발했거나 닫힌 모집이면 아무것도 하지 않습니다. RTDB가 싱가포르에 있어 함수도 싱가포르에서 돕니다.
+ */
+exports.crewLobbyGone = onValueWritten(
+  {
+    ref: `/${LIVE_ROOT}/{run}/lobby/{uid}`,
+    instance: 'runnery-f0faf-default-rtdb',
+    region: 'asia-southeast1',
+    timeoutSeconds: 120,
+    maxInstances: 20,
+  },
+  async (event) => {
+    const before = event.data.before.val();
+    const after = event.data.after.val();
+    if (!lobbyWentAway(before, after)) return;
+    const { run, uid } = event.params;
+    const ref = liveDb().ref(`${LIVE_ROOT}/${run}/lobby/${uid}`);
+    await new Promise((resolve) => setTimeout(resolve, LOBBY_GRACE_MS));
+    if (!lobbyStillAway((await ref.get()).val(), after)) return;
+    try {
+      await applyRunAction(uid, after.crew, 'leave', { runId: run });
+    } catch (e) {
+      // 이미 출발했거나 닫혔거나 빠진 모집이면 할 일이 없습니다.
+      if (!(e instanceof RunError)) logger.error('대기실 끊김 처리 실패', run, uid, e);
+    }
+    await ref.remove();
+  },
+);
 
 /**
  * 크루 초대 코드: 코드 만들기·바꾸기(issue, 크루장만)와 코드로 들어가기(join). 판단은 crew_code.js를 봅니다.

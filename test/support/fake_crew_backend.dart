@@ -777,6 +777,17 @@ class FakeCrewBackend implements CrewBackend {
     );
   }
 
+  /// 대기실에 '여기 있어요'를 걸어 둔 사람('모집/uid').
+  final Set<String> lobbies = {};
+
+  @override
+  Future<void> enterLobby(String crewId, String runId, String uid) async =>
+      lobbies.add('$runId/$uid');
+
+  @override
+  Future<void> leaveLobby(String runId, String uid) async =>
+      lobbies.remove('$runId/$uid');
+
   /// 마지막으로 [watchRunLive]에 넘긴 사람들(큰 모집에서 내 조만 받는지 시험).
   Set<String>? watchedLiveOnly;
 

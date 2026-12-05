@@ -43,6 +43,24 @@
               ".validate": "$i.matches(/^[0-9]{1,5}$/) && newData.isString() && newData.val().length <= 40"
             }
           }
+        },
+        "lobby": {
+          "$uid": {
+            ".write": "auth != null && auth.uid == $uid && (!newData.exists() || ((auth.token.email_verified == true || auth.token.firebase.sign_in_provider == 'custom') && root.child('crewLive').child($run).child('members').child($uid).exists()))",
+            ".validate": "newData.hasChildren(['crew'])",
+            "crew": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 64"
+            },
+            "at": {
+              ".validate": "newData.isNumber()"
+            },
+            "gone": {
+              ".validate": "newData.isNumber()"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
         }
       }
     }

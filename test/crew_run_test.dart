@@ -359,6 +359,29 @@ void main() {
       expect(find.text('모집이 닫혔어요'), findsNothing);
     });
 
+    testWidgets('대기실에 있는 동안 서버에 여기 있다고 걸어 두고, 나가면 거둬요', (tester) async {
+      late String runId;
+      await tester.runAsync(() async {
+        await setUpCrew();
+        crews.actor = minji.uid;
+        runId = await storeFor(minji).openRun(crewId, '반포대교 한 바퀴 뛰어요');
+      });
+      friends = FriendStore(backend: server, me: () => haeun);
+      store = storeFor(haeun);
+      crews.actor = haeun.uid;
+      await open(
+        tester,
+        CrewRoomPage(id: crewId, friends: friends, store: store),
+      );
+      await tester.tap(find.widgetWithText(FilledButton, '참여'));
+      await tester.pumpAndSettle();
+      expect(crews.lobbies, {'$runId/${haeun.uid}'});
+
+      await tester.tap(find.byTooltip('대기실 나가기'));
+      await tester.pumpAndSettle();
+      expect(crews.lobbies, isEmpty);
+    });
+
     testWidgets('위치 권한이 없으면 대기실에 안내가 보여요', (tester) async {
       CrewLobbyPage.defaultCheckLocation = () async => false;
       await tester.runAsync(() async {
@@ -575,12 +598,12 @@ void main() {
       }
     }
 
-    testWidgets('20명 넘게: 조 이름을 정해 만들고, 대기실에서 조가 접혀 있다가 들어가면 펼쳐져요', (
+    testWidgets('20명 이상: 조 이름을 정해 만들고, 대기실에서 조가 접혀 있다가 들어가면 펼쳐져요', (
       tester,
     ) async {
       await tester.runAsync(setUpCrew);
       friends = FriendStore(backend: server, me: () => minji);
-      store = storeFor(minji);
+      store = storeFor(minji)..start();
       crews.actor = minji.uid;
       await open(
         tester,
@@ -589,8 +612,13 @@ void main() {
 
       await tester.tap(find.byTooltip('함께 시작'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('20명 넘게'));
+      // 창 제목은 'OO 크루 러닝'이에요.
+      expect(find.text('반포 저녁런 크루 러닝'), findsOneWidget);
+      expect(find.text('20명 이하'), findsOneWidget);
+      await tester.tap(find.text('20명 이상'));
       await tester.pumpAndSettle();
+      // 조 이름 줄 오른쪽에 흐린 안내가 있고, 이름을 고치는 동안에는 숨어요.
+      expect(find.text('터치하여 이름 변경'), findsNWidgets(2));
       // 처음 만드는 크루는 '1조, 2조'가 채워져 있어요.
       expect(find.text('2개 조'), findsOneWidget);
       expect(find.text('최대 40명 · 한 조에 20명까지 함께 달려요'), findsOneWidget);
@@ -626,7 +654,7 @@ void main() {
       expect(find.text('아직 아무도 없어요'), findsOneWidget);
     });
 
-    testWidgets('20명 넘게: 지난번 조 이름이 채워져 있고, 팀원은 조를 고르기 전엔 고르라고 안내해요', (
+    testWidgets('20명 이상: 지난번 조 이름이 채워져 있고, 팀원은 조를 고르기 전엔 고르라고 안내해요', (
       tester,
     ) async {
       await tester.runAsync(() async {

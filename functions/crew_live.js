@@ -6,6 +6,9 @@
 //   crewLive/{모집}/status: 'open' 등        모집 상태. 이 서버 함수만 씁니다
 //   crewLive/{모집}/state/{uid}: { km, sec, paused, lat, lng, at }   앱이 5초마다(본인만)
 //   crewLive/{모집}/route/{uid}/{점 번호}: '위도,경도'                앱이 새 점만(본인만)
+//   crewLive/{모집}/lobby/{uid}: { crew, at, gone? }   대기실에 있는 동안 앱이 걸어 둠(본인만). 앱 연결이 끊기면
+//                                                      RTDB가 gone(끊긴 시각)을 적고, crewLobbyGone이 30초 뒤에도
+//                                                      돌아오지 않았으면 모집에서 빼 줍니다(팀장이면 모집이 닫힘)
 //
 // RTDB 규칙은 Firestore 문서를 읽을 수 없어서, 모집 문서가 바뀔 때마다 명단·상태를 RTDB에도 옮겨 적습니다.
 // 칸 이름은 앱(lib/friends/data/rtdb_live.dart)·규칙(database.rules.json)과 같아야 합니다.
@@ -81,15 +84,34 @@ function livesFromState(state) {
   }));
 }
 
-/** 탈퇴할 때 지울 RTDB 주소: 들어갔던 모집마다 내 위치·길·명단 자리. */
+/** 탈퇴할 때 지울 RTDB 주소: 들어갔던 모집마다 내 위치·길·명단·대기실 자리. */
 function accountPaths(uid, runIds) {
   const paths = {};
   for (const r of runIds || []) {
     paths[`${ROOT}/${r}/state/${uid}`] = null;
     paths[`${ROOT}/${r}/route/${uid}`] = null;
     paths[`${ROOT}/${r}/members/${uid}`] = null;
+    paths[`${ROOT}/${r}/lobby/${uid}`] = null;
   }
   return paths;
+}
+
+/**
+ * 대기실에서 앱 연결이 끊긴 뒤 이만큼 기다렸다가 모집에서 뺍니다(2026-12-05 사용자 결정). 지하철처럼 잠깐 끊기거나
+ * 알림을 보러 잠깐 나갔다 온 것은 괜찮게 합니다. 대기실 화면은 저절로 꺼지지 않게 해 둡니다.
+ */
+const LOBBY_GRACE_MS = 30 * 1000;
+
+/** 대기실 자리가 이번에 '끊김'으로 바뀌었는지(앱이 꺼지거나 연결이 끊겨 RTDB가 gone을 적음). */
+function lobbyWentAway(before, after) {
+  if (!after || typeof after !== 'object' || typeof after.gone !== 'number') return false;
+  if (typeof after.crew !== 'string' || !after.crew) return false;
+  return !before || typeof before !== 'object' || before.gone !== after.gone;
+}
+
+/** 기다린 뒤 다시 읽은 대기실 자리([now])가 그때 끊긴 그대로인지. 앱이 돌아와 다시 걸었으면 gone이 없습니다. */
+function lobbyStillAway(now, wentAway) {
+  return !!now && typeof now === 'object' && now.gone === wentAway.gone;
 }
 
 module.exports = {
@@ -101,4 +123,7 @@ module.exports = {
   routePoints,
   livesFromState,
   accountPaths,
+  LOBBY_GRACE_MS,
+  lobbyWentAway,
+  lobbyStillAway,
 };
