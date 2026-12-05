@@ -100,9 +100,15 @@ abstract final class RunningConfig {
   /// 1km를 8분 34초보다 빨리 가면 달리기입니다. 천천히 달리는 초보 러너도 달리기로 보려고 8km에서 낮췄습니다.
   static const walkRunThresholdMetersPerMinute = 7000 / 60;
 
-  /// 집중 화면: 최근 [speedWindow] 동안 [walkRunThresholdMetersPerMinute] 이상으로 달리면 숫자를 크게 보여 줍니다.
-  /// 그보다 느린 상태가 이만큼 이어져야 원래 화면으로 돌아갑니다(시속 7km 근처에서 깜빡이지 않게).
-  static const focusExitAfter = Duration(seconds: 5);
+  /// 집중 화면 기준 속도(분속 약 133m = 시속 8km, 2026-12-05 사용자 결정). 칼로리의 걷기·달리기 기준(시속 7km)과
+  /// 따로 둡니다. 최근 [speedWindow] 동안의 평균 속도로 판단합니다.
+  static const focusThresholdMetersPerMinute = 8000 / 60;
+
+  /// 기준 속도 이상이 이만큼 이어지면 집중 화면(숫자 크게)으로 바꿉니다.
+  static const focusEnterAfter = Duration(seconds: 3);
+
+  /// 기준 속도 미만이 이만큼 이어지면 원래 화면(위 카드)으로 돌아갑니다(시속 8km 근처에서 깜빡이지 않게).
+  static const focusExitAfter = Duration(seconds: 3);
 
   /// 함께 달리기: 친구가 이 거리 안에 있을 때만 지도에 점·지나간 길을 그립니다. 그보다 멀면
   /// 러닝 중 지도(확대 고정)에서는 어차피 화면 밖이라, 친구 칩에 떨어진 거리만 적습니다.
@@ -620,7 +626,9 @@ class RunningSession extends ChangeNotifier {
   /// 집중 화면 판정용: 0.5초마다 남기는 (시각, 누적 거리). 최근 [RunningConfig.speedWindow]만 둡니다.
   final List<(DateTime, double)> _distanceSamples = [];
   bool _runningFast = false;
-  DateTime? _slowSince;
+
+  /// 기준 속도 이상(원래 화면일 때)·미만(집중 화면일 때)이 처음 잡힌 시각. 3초 이어지면 화면을 바꿉니다.
+  DateTime? _fastSince, _slowSince;
 
   /// 경로 문제 원인을 가리기 위한 진단 기록(기록 파일에만 저장).
   final diagnostics = RunningDiagnostics();
@@ -630,8 +638,8 @@ class RunningSession extends ChangeNotifier {
   /// 자동 일시정지 중인지. 이때 [status]는 running 그대로이고 운동 시간만 멈춰 있습니다.
   bool get autoPaused => _autoPaused;
 
-  /// 달리기 속도(시속 7km 이상)로 달리는 중인지. 러닝 화면이 집중 화면으로 바뀝니다.
-  /// 일시정지·자동 일시정지 중에는 항상 false입니다.
+  /// 집중 화면 속도(시속 8km 이상이 3초 넘게)로 달리는 중인지. 러닝 화면이 집중 화면으로 바뀝니다.
+  /// 시속 8km 미만이 3초 넘게 이어지면 false. 일시정지·자동 일시정지 중에는 항상 false입니다.
   bool get runningFast =>
       _runningFast && _status == RunningStatus.running && !_autoPaused;
 
@@ -712,6 +720,7 @@ class RunningSession extends ChangeNotifier {
     if (_status != RunningStatus.running || _autoPaused) {
       _distanceSamples.clear();
       _runningFast = false;
+      _fastSince = null;
       _slowSince = null;
       _recentSpeedKmh = null;
       return;
@@ -733,14 +742,24 @@ class RunningSession extends ChangeNotifier {
         (_meters - meters) /
         (span.inMilliseconds / Duration.millisecondsPerMinute);
     _recentSpeedKmh = metersPerMinute * 60 / 1000;
-    if (metersPerMinute >= RunningConfig.walkRunThresholdMetersPerMinute) {
-      _runningFast = true;
+    final fast = metersPerMinute >= RunningConfig.focusThresholdMetersPerMinute;
+    if (fast) {
       _slowSince = null;
-    } else if (_runningFast) {
-      final slowSince = _slowSince ??= now;
-      if (now.difference(slowSince) >= RunningConfig.focusExitAfter) {
-        _runningFast = false;
-        _slowSince = null;
+      if (!_runningFast) {
+        final fastSince = _fastSince ??= now;
+        if (now.difference(fastSince) >= RunningConfig.focusEnterAfter) {
+          _runningFast = true;
+          _fastSince = null;
+        }
+      }
+    } else {
+      _fastSince = null;
+      if (_runningFast) {
+        final slowSince = _slowSince ??= now;
+        if (now.difference(slowSince) >= RunningConfig.focusExitAfter) {
+          _runningFast = false;
+          _slowSince = null;
+        }
       }
     }
   }
@@ -1360,7 +1379,7 @@ class _RunningStartPageState extends State<RunningStartPage>
     );
   }
 
-  /// 달리기 속도(시속 7km 이상)가 되면 집중 화면으로, 걷거나 멈추면(5초 뒤) 원래 화면으로 바꿉니다.
+  /// 시속 8km 이상이 3초 넘게 이어지면 집중 화면으로, 시속 8km 미만이 3초 넘게 이어지면 원래 화면으로 바꿉니다.
   /// 일시정지하면 바로 원래 화면입니다.
   void _checkFocus() {
     final fast = _session.runningFast;
@@ -1612,31 +1631,15 @@ class _RunningStartPageState extends State<RunningStartPage>
         children: [
           // 집중 화면이 되면 위 카드는 사라지고, 같은 숫자가 가운데로 크게 내려옵니다.
           // 카드는 끌어서 원하는 곳에 둘 수 있습니다.
+          // 함께 달리는 사람은 카드 아래 칩 없이 지도 위 점·이름표로만 보여 줍니다(2026-12-05 사용자 결정,
+          // 20명이면 칩이 19줄 쌓여 지도를 가렸음).
           _MovableCard(
             focus: focus,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _RunningCard(
-                  session: _session,
-                  options: widget.options,
-                  questKcal: _questKcal,
-                  onOpenQuest: _openQuestPage,
-                ),
-                // 함께 달리는 친구: 이름, 거리·페이스(또는 상태), 멀리 있으면 떨어진 거리.
-                for (final f in _live?.friends ?? const <LiveFriend>[]) ...[
-                  const SizedBox(height: AppSpacing.space2),
-                  // 이름이 길어 화면 폭을 넘으면 칩을 통째로 줄입니다.
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: _FriendLiveChip(
-                      friend: f,
-                      awayMeters: _awayMeters(f),
-                    ),
-                  ),
-                ],
-              ],
+            child: _RunningCard(
+              session: _session,
+              options: widget.options,
+              questKcal: _questKcal,
+              onOpenQuest: _openQuestPage,
             ),
           ),
           if (focus > 0)
@@ -1881,81 +1884,6 @@ class _MovableCardState extends State<_MovableCard> {
               ],
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// 함께 달리는 친구 한 명: 흰 점(지도와 같은 표시), 이름, 거리·페이스 또는 상태.
-class _FriendLiveChip extends StatelessWidget {
-  const _FriendLiveChip({required this.friend, required this.awayMeters});
-
-  final LiveFriend friend;
-
-  /// 내 위치에서 친구까지 거리(m). 모르면 null.
-  final double? awayMeters;
-
-  @override
-  Widget build(BuildContext context) {
-    final f = friend;
-    final run = f.run;
-    final number = runningNumberStyle(13, color: AppColors.textPrimary);
-    final word = TextStyle(fontSize: 12, color: AppColors.textSecondary);
-    final away = awayMeters;
-    return StatusChip(
-      label: f.name,
-      leading: Container(
-        width: 10,
-        height: 10,
-        decoration: BoxDecoration(
-          color:
-              f.state == LiveFriendState.running ||
-                  f.state == LiveFriendState.paused
-              ? AppColors.textPrimary
-              : AppColors.textTertiary,
-          shape: BoxShape.circle,
-          border: Border.all(color: AppColors.background, width: 1.5),
-        ),
-      ),
-      trailing: Text.rich(
-        TextSpan(
-          children: [
-            ...switch (f.state) {
-              LiveFriendState.waiting => [
-                TextSpan(text: '출발 전이에요', style: word),
-              ],
-              LiveFriendState.lost => [TextSpan(text: '신호 없음', style: word)],
-              LiveFriendState.finished => [
-                TextSpan(text: '끝났어요  ', style: word),
-                TextSpan(
-                  text: '${f.result!.distanceKm.toStringAsFixed(2)} km',
-                  style: number,
-                ),
-              ],
-              LiveFriendState.running || LiveFriendState.paused => [
-                TextSpan(
-                  text: '${run!.distanceKm.toStringAsFixed(2)} km',
-                  style: number,
-                ),
-                f.state == LiveFriendState.paused
-                    ? TextSpan(text: '  멈춤', style: word)
-                    : TextSpan(
-                        text:
-                            '  ${RunningFormat.livePace(run.paceSeconds?.toDouble())}',
-                        style: number,
-                      ),
-              ],
-            },
-            if (away != null &&
-                away > RunningConfig.friendMapRadiusMeters &&
-                (f.state == LiveFriendState.running ||
-                    f.state == LiveFriendState.paused))
-              TextSpan(
-                text: '  ${(away / 1000).toStringAsFixed(1)} km 떨어져 있어요',
-                style: word,
-              ),
-          ],
         ),
       ),
     );

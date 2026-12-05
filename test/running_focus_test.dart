@@ -3,7 +3,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:runnery_new/home/running/running_start_page.dart';
 
 void main() {
-  test('집중 화면: 시속 7km 이상이면 켜지고, 느려진 채 5초가 지나야 꺼져요', () {
+  test('집중 화면: 시속 8km 이상이 3초 넘게 이어지면 켜지고, 8km 미만이 3초 넘게 이어지면 꺼져요', () {
     var clock = DateTime(2026, 11, 15, 8);
     final session = RunningSession(weightKg: 65, now: () => clock);
     var north = 0.0;
@@ -36,21 +36,27 @@ void main() {
     move(1.5, const Duration(seconds: 15));
     expect(session.runningFast, isFalse);
 
-    // 시속 10.8km로 10초 넘게 달리면 집중 화면이에요.
-    move(3, const Duration(seconds: 12));
+    // 시속 7.2km(칼로리로는 달리기)여도 8km가 안 되면 원래 화면이에요.
+    move(2, const Duration(seconds: 15));
+    expect(session.runningFast, isFalse);
+
+    // 시속 10.8km로 달리면 최근 10초 평균이 약 2초 뒤 8km를 넘고, 그 뒤 3초가 지나야 집중 화면이에요.
+    move(3, const Duration(seconds: 4));
+    expect(session.runningFast, isFalse);
+    move(3, const Duration(seconds: 3));
     expect(session.runningFast, isTrue);
     // 집중 화면의 '시속'은 최근 10초 동안 달린 거리로 계산해요.
+    move(3, const Duration(seconds: 6));
     expect(session.recentSpeedKmh, closeTo(10.8, 0.5));
 
-    // 멈춰도 5초 동안은 그대로(깜빡임 방지)...
-    move(0, const Duration(seconds: 7));
+    // 멈추면 평균이 약 3초 뒤 8km 밑으로 떨어지고, 그 뒤 3초가 지나야 원래 화면으로 돌아가요.
+    move(0, const Duration(seconds: 4));
     expect(session.runningFast, isTrue);
-    // ...느린 채로 5초가 넘으면 원래 화면으로 돌아가요.
-    move(0, const Duration(seconds: 6));
+    move(0, const Duration(seconds: 3));
     expect(session.runningFast, isFalse);
 
     // 다시 달리면 집중 화면, 일시정지하면 바로 원래 화면이에요.
-    move(3, const Duration(seconds: 12));
+    move(3, const Duration(seconds: 15));
     expect(session.runningFast, isTrue);
     session.pause();
     expect(session.runningFast, isFalse);
