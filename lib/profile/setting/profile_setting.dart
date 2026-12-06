@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../../legal/legal_doc_page.dart';
+import '../../legal/legal_docs.dart';
 import '../../design_system/app_colors.dart';
 import '../../design_system/inline_notice.dart';
 import '../../friends/friends_feature.dart';
@@ -322,7 +324,18 @@ class ProfileSettingPage extends StatelessWidget {
                 NoticeSlot(notices: notices, id: '비밀번호 변경'),
                 const SizedBox(height: 26),
                 _section('앱 정보'),
-                // 이용약관·개인정보 처리방침은 문서가 준비되면 넣습니다.
+                _row(
+                  '서비스 이용약관',
+                  onTap: () => LegalDocPage.open(context, LegalDoc.terms),
+                ),
+                _row(
+                  '개인정보 처리방침',
+                  onTap: () => LegalDocPage.open(context, LegalDoc.privacy),
+                ),
+                _row(
+                  '위치기반서비스 이용약관',
+                  onTap: () => LegalDocPage.open(context, LegalDoc.location),
+                ),
                 _toggle(
                   '사용 통계 보내기',
                   '어떤 화면을 얼마나 쓰는지 보내 앱을 고치는 데 써요',

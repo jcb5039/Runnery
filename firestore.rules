@@ -93,6 +93,17 @@ service cloud.firestore {
     }
 
     // 프로필 문서의 모양. 앱이 저장하는 값만 허용합니다.
+    // 약관 동의 기록(users/{uid}/settings/consent): 문서 버전 3개, 만 14세 확인, 서버 시각.
+    function validConsent(d) {
+      return d.keys().hasOnly(['terms', 'privacy', 'location', 'age14', 'agreedAt'])
+        && d.keys().hasAll(['terms', 'privacy', 'location', 'age14', 'agreedAt'])
+        && d.terms is string && d.terms.size() >= 1 && d.terms.size() <= 40
+        && d.privacy is string && d.privacy.size() >= 1 && d.privacy.size() <= 40
+        && d.location is string && d.location.size() >= 1 && d.location.size() <= 40
+        && d.age14 == true
+        && d.agreedAt == request.time;
+    }
+
     function validProfile(d) {
       return d.keys().hasOnly(['name', 'email', 'id', 'age', 'gender', 'weightKg', 'createdAt'])
         && d.keys().hasAll(['name', 'email', 'id', 'age', 'gender', 'weightKg', 'createdAt'])
@@ -163,7 +174,7 @@ service cloud.firestore {
         }
       }
 
-      // 본인만 읽고 쓰는 설정: 기록 공유 설정(share).
+      // 본인만 읽고 쓰는 설정: 기록 공유 설정(share), 가입 때 약관 동의 기록(consent).
       // 예전 주간 목표(goal)·랭킹 합계(stats)는 2026-11-27에 기능을 없애 더 이상 쓰지 못합니다.
       match /settings/{name} {
         allow get: if isOwner(uid) && verified();
@@ -172,7 +183,12 @@ service cloud.firestore {
           && verified()
           && name == 'share'
           && validShareSettings(request.resource.data);
-        allow delete: if isOwner(uid);
+        // 약관 동의 기록: 가입(프로필 만들기)과 같은 요청에서 한 번만 씁니다. 이메일 인증 전이라 verified() 를 보지 않습니다.
+        // 고치거나 지울 수 없고, 회원 탈퇴 때 서버 함수가 users/{uid} 아래를 통째로 지울 때 함께 지워집니다.
+        allow create: if isOwner(uid)
+          && name == 'consent'
+          && validConsent(request.resource.data);
+        allow delete: if isOwner(uid) && name != 'consent';
       }
 
       // 내가 차단한 사람. 본인만 읽고 쓰며, 내용은 차단한 시각뿐입니다.

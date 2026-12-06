@@ -11,6 +11,7 @@ import 'package:runnery_new/login/sign_up/basic_info.dart';
 import 'package:runnery_new/login/sign_up/account.dart';
 import 'package:runnery_new/login/sign_up/running_info.dart';
 import 'package:runnery_new/login/sign_up/sign_up_choice.dart';
+import 'package:runnery_new/login/sign_up/terms_consent.dart';
 
 import 'support/fake_account_backend.dart';
 
@@ -47,6 +48,15 @@ void main() {
     expect(find.byType(SignUpChoicePage), findsOneWidget);
     expect(find.byType(BasicInfoPage), findsNothing);
     await tester.tap(find.text('이메일로 가입하기'));
+    await tester.pumpAndSettle();
+    // 가입 첫 화면은 약관 동의(시안 25-4). 모두 동의해야 이름 입력으로 넘어가요.
+    expect(find.byType(TermsConsentPage), findsOneWidget);
+    await tester.tap(find.text('동의하고 계속'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BasicInfoPage), findsNothing);
+    await tester.tap(find.text('모두 동의하기'));
+    await tester.pump();
+    await tester.tap(find.text('동의하고 계속'));
     await tester.pumpAndSettle();
     expect(find.byType(BasicInfoPage), findsOneWidget);
     await tester.enterText(find.byType(TextFormField).at(0), '김민지');

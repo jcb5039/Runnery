@@ -10,6 +10,7 @@ import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart'
     show OAuthToken, UserApi, isKakaoTalkInstalled;
 
 import '../friends/data/friend_backend.dart';
+import '../legal/legal_docs.dart';
 import 'nickname.dart';
 import '../friends/data/friend_models.dart';
 
@@ -455,6 +456,12 @@ class FirebaseAccountBackend implements AccountBackend {
               'id': id,
               'createdAt': FieldValue.serverTimestamp(),
             });
+            // 가입 단계는 약관 동의 화면을 거쳐야만 여기까지 옵니다. 동의한 문서 버전과 시각을 남깁니다.
+            // 서버 규칙이 처음 한 번만 쓰게 하고 고치거나 지우지 못하게 막습니다(탈퇴하면 함께 지워짐).
+            transaction.set(
+              _userDoc(uid).collection('settings').doc('consent'),
+              consentRecord(serverTime: FieldValue.serverTimestamp()),
+            );
           })
           .timeout(_timeout);
     } catch (e) {
@@ -687,3 +694,12 @@ class FirebaseAccountBackend implements AccountBackend {
     }
   }
 }
+
+/// 가입 때 서버에 남기는 약관 동의 기록(users/{uid}/settings/consent).
+Map<String, Object?> consentRecord({required Object serverTime}) => {
+  'terms': LegalDoc.terms.version,
+  'privacy': LegalDoc.privacy.version,
+  'location': LegalDoc.location.version,
+  'age14': true,
+  'agreedAt': serverTime,
+};

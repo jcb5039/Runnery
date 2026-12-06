@@ -9,6 +9,7 @@ import 'package:runnery_new/login/login.dart';
 import 'package:runnery_new/login/sign_up/account.dart';
 import 'package:runnery_new/login/sign_up/basic_info.dart';
 import 'package:runnery_new/login/sign_up/sign_up_choice.dart';
+import 'package:runnery_new/login/sign_up/terms_consent.dart';
 import 'package:runnery_new/record/data/running_record_store.dart';
 
 import 'support/fake_account_backend.dart';
@@ -95,6 +96,8 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     await tester.pumpAndSettle();
 
+    await agreeTerms(tester);
+
     expect(find.byType(BasicInfoPage), findsOneWidget);
     expect(find.text('이름을 알려주세요. 이름은 나만 볼 수 있어요'), findsOneWidget);
     expect(find.text('EMAIL'), findsNothing);
@@ -107,9 +110,12 @@ void main() {
     expect(find.text('PASSWORD'), findsNothing);
     expect(find.byType(TextFormField), findsOneWidget);
 
-    // 가입 단계에서 뒤로 나가면 로그인을 풀어요.
+    // 가입 단계에서 뒤로 나가면 로그인을 풀어요(닉네임 → 이름 → 약관 동의 → 회원가입).
     tester.state<NavigatorState>(find.byType(Navigator)).pop();
     await tester.pumpAndSettle();
+    tester.state<NavigatorState>(find.byType(Navigator)).pop();
+    await tester.pumpAndSettle();
+    expect(find.byType(TermsConsentPage), findsOneWidget);
     tester.state<NavigatorState>(find.byType(Navigator)).pop();
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     await tester.pumpAndSettle();
@@ -149,6 +155,7 @@ void main() {
     await tester.tap(find.text('Google로 시작하기'));
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     await tester.pumpAndSettle();
+    await agreeTerms(tester);
     expect(find.byType(BasicInfoPage), findsOneWidget);
     expect(find.text('EMAIL'), findsNothing);
   });
@@ -190,6 +197,7 @@ void main() {
     await tester.tap(find.text('Apple로 시작하기'));
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     await tester.pumpAndSettle();
+    await agreeTerms(tester);
     expect(find.byType(BasicInfoPage), findsOneWidget);
     expect(find.text('EMAIL'), findsNothing);
     debugDefaultTargetPlatformOverride = null;
@@ -219,6 +227,7 @@ void main() {
       await tester.tap(find.text('카카오로 로그인'));
       await tester.runAsync(() => Future<void>.delayed(Duration.zero));
       await tester.pumpAndSettle();
+      await agreeTerms(tester);
       expect(find.byType(BasicInfoPage), findsOneWidget);
       debugDefaultTargetPlatformOverride = null;
     },
@@ -239,4 +248,13 @@ void main() {
     expect(find.text('Google로 로그인'), findsOneWidget);
     debugDefaultTargetPlatformOverride = null;
   });
+}
+
+/// 처음 가입이면 약관 동의 화면(시안 25-4)이 먼저 나와요. 모두 동의하고 넘어갑니다.
+Future<void> agreeTerms(WidgetTester tester) async {
+  expect(find.byType(TermsConsentPage), findsOneWidget);
+  await tester.tap(find.text('모두 동의하기'));
+  await tester.pump();
+  await tester.tap(find.text('동의하고 계속'));
+  await tester.pumpAndSettle();
 }
