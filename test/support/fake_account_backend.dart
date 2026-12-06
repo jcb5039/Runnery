@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:runnery_new/account/account_backend.dart' show consentRecord;
 import 'package:runnery_new/account/account_store.dart';
 
 class _FakeUser {
@@ -163,7 +164,12 @@ class FakeAccountBackend implements AccountBackend {
     }
     _ids[id.toLowerCase()] = uid;
     _profiles[uid] = {...profile, 'id': id};
+    // 진짜 서버처럼 프로필과 함께 약관 동의 기록을 남깁니다.
+    consents[uid] = consentRecord(serverTime: 'now');
   }
+
+  /// 가입 때 남긴 약관 동의 기록(uid → 내용).
+  final consents = <String, Map<String, Object?>>{};
 
   @override
   Future<Map<String, Object?>?> readProfile(String uid) async {

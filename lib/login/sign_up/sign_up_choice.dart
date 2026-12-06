@@ -9,6 +9,7 @@ import '../../design_system/inline_notice.dart';
 import '../../friends/data/dev_functions.dart';
 import '../auth_ui/auth_ui.dart';
 import 'basic_info.dart';
+import 'terms_consent.dart';
 
 /// 브랜드 색(각 회사 로그인 버튼 가이드). 화면 모드와 상관없이 같습니다.
 const _kakaoYellow = Color(0xFFFEE500);
@@ -36,7 +37,10 @@ class _SignUpChoicePageState extends State<SignUpChoicePage> {
   Future<void> _email(BuildContext context) async {
     final result = await Navigator.push<RegistrationData>(
       context,
-      MaterialPageRoute(builder: (_) => BasicInfoPage(store: widget.store)),
+      MaterialPageRoute(
+        builder: (_) =>
+            TermsConsentPage(next: (_) => BasicInfoPage(store: widget.store)),
+      ),
     );
     if (context.mounted && result != null) Navigator.pop(context, result);
   }
@@ -190,7 +194,9 @@ class _SocialLoginButtonsState extends State<SocialLoginButtons> {
     final data = await Navigator.push<RegistrationData>(
       context,
       MaterialPageRoute(
-        builder: (_) => BasicInfoPage(store: widget.store, social: true),
+        builder: (_) => TermsConsentPage(
+          next: (_) => BasicInfoPage(store: widget.store, social: true),
+        ),
       ),
     );
     if (data == null) {

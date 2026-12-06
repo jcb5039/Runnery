@@ -94,6 +94,12 @@ flutter:
       fonts:
         - asset: assets/fonts/Archivo-Variable.ttf
 
+  # 앱 안에서 보여 주는 약관 문서(lib/legal/legal_docs.dart).
+  assets:
+    - docs/terms-of-service.md
+    - docs/privacy-policy.md
+    - docs/location-terms.md
+
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg
