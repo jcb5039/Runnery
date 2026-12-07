@@ -3,7 +3,7 @@ import SwiftUI
 import WidgetKit
 
 @main
-struct RunneryLiveActivityBundle: WidgetBundle {
+struct JumpLiveActivityBundle: WidgetBundle {
   var body: some Widget {
     RunningLiveActivity()
   }

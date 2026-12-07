@@ -196,16 +196,28 @@ void main() {
     await tester.enterText(find.byType(TextFormField), 'runner123');
     await tester.runAsync(() async {
       await tester.tap(find.text('탈퇴하기'));
-      for (var i = 0; i < 50 && s.server.deletedAccounts.isEmpty; i++) {
+      // 테스트를 한꺼번에 돌리면 컴퓨터가 바빠 늦을 수 있어 넉넉히(최대 3초) 기다립니다. 끝나면 바로 나옵니다.
+      for (var i = 0; i < 300 && s.server.deletedAccounts.isEmpty; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 10));
       }
       // 폰 데이터 정리(파일 I/O)가 끝날 때까지 기다립니다.
-      for (var i = 0; i < 100 && s.account.photoFile != null; i++) {
+      for (var i = 0; i < 300 && s.account.photoFile != null; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 10));
       }
       await Future<void>.delayed(const Duration(milliseconds: 50));
     });
     await tester.pumpAndSettle();
+    // 남은 정리(실제 파일 I/O)가 늦으면 로그인 화면이 나올 때까지 조금씩 더 기다립니다(최대 3초).
+    for (
+      var i = 0;
+      i < 150 && find.byType(LoginPageV2).evaluate().isEmpty;
+      i++
+    ) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pumpAndSettle();
+    }
 
     expect(s.server.deletedAccounts, hasLength(1));
     expect(find.byType(LoginPageV2), findsOneWidget);

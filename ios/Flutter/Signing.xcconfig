@@ -1,7 +1,7 @@
 // 아이폰 서명 기본값입니다. 이 파일은 GitHub에 올라가요.
 // 각자 Apple 계정의 팀 아이디와 앱 아이디는 같은 폴더의 Signing.local.xcconfig에 적어요.
 // (Signing.local.xcconfig는 GitHub에 올리지 않습니다. 예시는 Signing.local.xcconfig.example)
-RUNNERY_BUNDLE_ID = com.runnery.app
+JUMP_BUNDLE_ID = com.runnery.app
 DEVELOPMENT_TEAM =
 
 // 구글 로그인: Firebase에 이 앱 아이디(com.runnery.app)로 등록한 아이폰 앱의 클라이언트 ID.
@@ -10,10 +10,10 @@ GOOGLE_IOS_CLIENT_ID = 1007882678480-b40jn2drume0o7k02f5don2lt8avcan3.apps.googl
 GOOGLE_REVERSED_CLIENT_ID = com.googleusercontent.apps.1007882678480-b40jn2drume0o7k02f5don2lt8avcan3
 
 // 홈 화면에 보이는 앱 이름(Info.plist의 CFBundleDisplayName).
-RUNNERY_DISPLAY_NAME = JUMP
+JUMP_DISPLAY_NAME = JUMP
 
 // 카카오 로그인 후 앱으로 돌아오는 주소(kakao + 네이티브 앱 키, 공개 값). Info.plist가 씁니다.
-RUNNERY_KAKAO_SCHEME = kakao9afd11768de18e3fa3981b8c2ce220b2
+JUMP_KAKAO_SCHEME = kakao9afd11768de18e3fa3981b8c2ce220b2
 
 #include? "Signing.local.xcconfig"
 

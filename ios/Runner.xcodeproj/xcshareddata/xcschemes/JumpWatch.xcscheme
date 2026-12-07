@@ -15,8 +15,8 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "5CA39A2DCAB7D82E2CFE47C6"
-               BuildableName = "RunneryWatch.app"
-               BlueprintName = "RunneryWatch"
+               BuildableName = "JumpWatch.app"
+               BlueprintName = "JumpWatch"
                ReferencedContainer = "container:Runner.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
@@ -31,8 +31,8 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "5CA39A2DCAB7D82E2CFE47C6"
-            BuildableName = "RunneryWatch.app"
-            BlueprintName = "RunneryWatch"
+            BuildableName = "JumpWatch.app"
+            BlueprintName = "JumpWatch"
             ReferencedContainer = "container:Runner.xcodeproj">
          </BuildableReference>
       </MacroExpansion>
@@ -54,7 +54,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "5CA39A2DCAB7D82E2CFE47C6"
-            BuildableName = "RunneryWatch.app"
+            BuildableName = "JumpWatch.app"
             ReferencedContainer = "container:Runner.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
@@ -70,7 +70,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "5CA39A2DCAB7D82E2CFE47C6"
-            BuildableName = "RunneryWatch.app"
+            BuildableName = "JumpWatch.app"
             ReferencedContainer = "container:Runner.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
