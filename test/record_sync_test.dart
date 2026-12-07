@@ -1,12 +1,12 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:runnery_new/account/account_store.dart';
-import 'package:runnery_new/login/auth_ui/auth_ui.dart';
-import 'package:runnery_new/record/data/record_backend.dart';
-import 'package:runnery_new/record/data/record_sync.dart';
-import 'package:runnery_new/record/data/running_record_store.dart';
-import 'package:runnery_new/record/models/running_record.dart';
+import 'package:jump/account/account_store.dart';
+import 'package:jump/login/auth_ui/auth_ui.dart';
+import 'package:jump/record/data/record_backend.dart';
+import 'package:jump/record/data/record_sync.dart';
+import 'package:jump/record/data/running_record_store.dart';
+import 'package:jump/record/models/running_record.dart';
 
 import 'support/fake_account_backend.dart';
 import 'support/fake_record_backend.dart';
@@ -44,14 +44,13 @@ void main() {
         ],
       );
 
-  Future<List<String>> ids(RunningRecordStore store) async => [
-    for (final r in await store.load()) r.id,
-  ]..sort();
+  Future<List<String>> ids(RunningRecordStore store) async =>
+      [for (final r in await store.load()) r.id]..sort();
 
   setUp(() async {
     server = FakeRecordBackend();
-    dirA = await Directory.systemTemp.createTemp('runnery_sync_a_');
-    dirB = await Directory.systemTemp.createTemp('runnery_sync_b_');
+    dirA = await Directory.systemTemp.createTemp('jump_sync_a_');
+    dirB = await Directory.systemTemp.createTemp('jump_sync_b_');
   });
   tearDown(() async {
     for (final dir in [dirA, dirB]) {
@@ -117,46 +116,55 @@ void main() {
     expect(await ids(b), ['run-2']);
   });
 
-  test('records saved without internet go up later, even after a restart', () async {
-    final a = phone(dirA);
-    await a.startSync(uid);
-    server.offline = true;
-    await a.save(run('run-1'));
-    await a.syncNow();
-    expect(server.recordsOf(uid), isEmpty);
-    expect(await a.flushSync(), 1);
+  test(
+    'records saved without internet go up later, even after a restart',
+    () async {
+      final a = phone(dirA);
+      await a.startSync(uid);
+      server.offline = true;
+      await a.save(run('run-1'));
+      await a.syncNow();
+      expect(server.recordsOf(uid), isEmpty);
+      expect(await a.flushSync(), 1);
 
-    // 앱을 껐다 켠 것처럼 새 저장소로 같은 폴더를 엽니다. 올릴 일이 남아 있어야 합니다.
-    server.offline = false;
-    final restarted = phone(dirA);
-    await restarted.startSync(uid);
-    expect(server.recordsOf(uid).keys, ['run-1']);
-    expect(await restarted.flushSync(), 0);
-  });
+      // 앱을 껐다 켠 것처럼 새 저장소로 같은 폴더를 엽니다. 올릴 일이 남아 있어야 합니다.
+      server.offline = false;
+      final restarted = phone(dirA);
+      await restarted.startSync(uid);
+      expect(server.recordsOf(uid).keys, ['run-1']);
+      expect(await restarted.flushSync(), 0);
+    },
+  );
 
-  test('records from before sync existed are uploaded at the first sync', () async {
-    final plain = phone(dirA, sync: false);
-    await plain.save(run('old-1'));
-    await plain.save(run('old-2'));
+  test(
+    'records from before sync existed are uploaded at the first sync',
+    () async {
+      final plain = phone(dirA, sync: false);
+      await plain.save(run('old-1'));
+      await plain.save(run('old-2'));
 
-    final a = phone(dirA);
-    await a.startSync(uid);
-    await a.syncNow();
-    expect(server.recordsOf(uid).keys.toSet(), {'old-1', 'old-2'});
-    expect(await a.flushSync(), 0);
-  });
+      final a = phone(dirA);
+      await a.startSync(uid);
+      await a.syncNow();
+      expect(server.recordsOf(uid).keys.toSet(), {'old-1', 'old-2'});
+      expect(await a.flushSync(), 0);
+    },
+  );
 
-  test('before the first sync every local record counts as not uploaded', () async {
-    final plain = phone(dirA, sync: false);
-    await plain.save(run('old-1'));
-    await plain.save(run('old-2'));
-    server.offline = true;
-    final a = phone(dirA);
-    await a.startSync(uid);
-    expect(await a.flushSync(), 2);
-    server.offline = false;
-    expect(await a.flushSync(), 0);
-  });
+  test(
+    'before the first sync every local record counts as not uploaded',
+    () async {
+      final plain = phone(dirA, sync: false);
+      await plain.save(run('old-1'));
+      await plain.save(run('old-2'));
+      server.offline = true;
+      final a = phone(dirA);
+      await a.startSync(uid);
+      expect(await a.flushSync(), 2);
+      server.offline = false;
+      expect(await a.flushSync(), 0);
+    },
+  );
 
   test('the local change wins while it is not uploaded yet', () async {
     final a = phone(dirA), b = phone(dirB);
@@ -214,12 +222,11 @@ void main() {
     late RunningRecordStore records;
     late AccountStore account;
 
-    AccountStore openAccount() =>
-        AccountStore(
-          directory: () async => dirA,
-          records: records,
-          backend: accounts,
-        );
+    AccountStore openAccount() => AccountStore(
+      directory: () async => dirA,
+      records: records,
+      backend: accounts,
+    );
 
     const data = RegistrationData(
       name: '김민지',
@@ -244,22 +251,25 @@ void main() {
       account = openAccount();
     });
 
-    test('logging out clears this phone, logging in brings the records back', () async {
-      await account.register(data);
-      await until(() => records.syncActive);
-      await records.save(run('run-1'));
-      expect(await account.unsyncedRecordCount(), 0);
+    test(
+      'logging out clears this phone, logging in brings the records back',
+      () async {
+        await account.register(data);
+        await until(() => records.syncActive);
+        await records.save(run('run-1'));
+        expect(await account.unsyncedRecordCount(), 0);
 
-      await account.logout();
-      expect(records.syncActive, isFalse);
-      expect(await ids(records), isEmpty);
-      expect(server.recordsOf(uid).keys, ['run-1']);
+        await account.logout();
+        expect(records.syncActive, isFalse);
+        expect(await ids(records), isEmpty);
+        expect(server.recordsOf(uid).keys, ['run-1']);
 
-      await account.login('minji@example.com', 'runner123');
-      await until(() => records.syncActive);
-      await records.syncNow();
-      expect(await ids(records), ['run-1']);
-    });
+        await account.login('minji@example.com', 'runner123');
+        await until(() => records.syncActive);
+        await records.syncNow();
+        expect(await ids(records), ['run-1']);
+      },
+    );
 
     test('records not uploaded yet are reported before logging out', () async {
       await account.register(data);
@@ -269,15 +279,18 @@ void main() {
       expect(await account.unsyncedRecordCount(), 1);
     });
 
-    test('logging out of an unverified account keeps the local records', () async {
-      accounts = FakeAccountBackend(autoVerify: false);
-      account = openAccount();
-      final plain = phone(dirA, sync: false);
-      await account.register(data);
-      await plain.save(run('local-1'));
-      expect(records.syncActive, isFalse);
-      await account.logout();
-      expect(await ids(plain), ['local-1']);
-    });
+    test(
+      'logging out of an unverified account keeps the local records',
+      () async {
+        accounts = FakeAccountBackend(autoVerify: false);
+        account = openAccount();
+        final plain = phone(dirA, sync: false);
+        await account.register(data);
+        await plain.save(run('local-1'));
+        expect(records.syncActive, isFalse);
+        await account.logout();
+        expect(await ids(plain), ['local-1']);
+      },
+    );
   });
 }

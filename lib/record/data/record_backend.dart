@@ -96,21 +96,18 @@ class FirebaseRecordBackend implements RecordBackend {
   }
 
   @override
-  Future<void> upsert(
-    String uid,
-    RunningRecord record, {
-    Duration? timeout,
-  }) => _records(uid)
-      .doc(record.id)
-      .set({
-        'version': 1,
-        'deleted': false,
-        'updatedAt': FieldValue.serverTimestamp(),
-        'startedAt': Timestamp.fromDate(record.startedAt),
-        'distanceKm': record.distanceKm,
-        'payload': Blob(encodeRecordPayload(record)),
-      })
-      .timeout(timeout ?? _timeout);
+  Future<void> upsert(String uid, RunningRecord record, {Duration? timeout}) =>
+      _records(uid)
+          .doc(record.id)
+          .set({
+            'version': 1,
+            'deleted': false,
+            'updatedAt': FieldValue.serverTimestamp(),
+            'startedAt': Timestamp.fromDate(record.startedAt),
+            'distanceKm': record.distanceKm,
+            'payload': Blob(encodeRecordPayload(record)),
+          })
+          .timeout(timeout ?? _timeout);
 
   @override
   Future<void> markDeleted(String uid, String id, {Duration? timeout}) =>

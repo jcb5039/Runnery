@@ -9,7 +9,7 @@ enum RouteSnapshotChannel {
   private static var running = Set<MLNMapSnapshotter>()
 
   static func register(with messenger: FlutterBinaryMessenger) {
-    let channel = FlutterMethodChannel(name: "runnery/route_snapshot", binaryMessenger: messenger)
+    let channel = FlutterMethodChannel(name: "jump/route_snapshot", binaryMessenger: messenger)
     channel.setMethodCallHandler { call, result in
       guard call.method == "snapshot",
         let args = call.arguments as? [String: Any],
@@ -50,7 +50,7 @@ enum RouteSnapshotChannel {
     done: @escaping (Bool) -> Void
   ) {
     let styleURL = FileManager.default.temporaryDirectory
-      .appendingPathComponent("runnery_snapshot_style.json")
+      .appendingPathComponent("jump_snapshot_style.json")
     guard (try? style.write(to: styleURL, atomically: true, encoding: .utf8)) != nil else {
       return done(false)
     }

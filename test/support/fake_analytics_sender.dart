@@ -1,4 +1,4 @@
-import 'package:runnery_new/analytics/app_analytics.dart';
+import 'package:jump/analytics/app_analytics.dart';
 
 /// 진짜 Firebase 대신 보낸 통계를 모아 둡니다.
 class FakeAnalyticsSender implements AnalyticsSender {

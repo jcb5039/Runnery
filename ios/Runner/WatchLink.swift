@@ -13,7 +13,7 @@ final class WatchLinkChannel: NSObject, WCSessionDelegate {
   private let healthStore = HKHealthStore()
 
   static func register(with messenger: FlutterBinaryMessenger) {
-    let channel = FlutterMethodChannel(name: "runnery/watch", binaryMessenger: messenger)
+    let channel = FlutterMethodChannel(name: "jump/watch", binaryMessenger: messenger)
     shared.channel = channel
     channel.setMethodCallHandler { call, result in
       switch call.method {

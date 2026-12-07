@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:runnery_new/friends/data/friend_store.dart';
-import 'package:runnery_new/friends/friends_page.dart';
+import 'package:jump/friends/data/friend_store.dart';
+import 'package:jump/friends/friends_page.dart';
 
 import 'support/fake_friend_backend.dart';
 

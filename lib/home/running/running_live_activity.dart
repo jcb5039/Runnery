@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 class RunningLiveActivity {
   RunningLiveActivity({this.onControl});
 
-  static const _channel = MethodChannel('runnery/live_activity');
+  static const _channel = MethodChannel('jump/live_activity');
 
   /// 잠금 화면·다이내믹 아일랜드 버튼을 눌렀을 때: 'pause' 또는 'resume'.
   final void Function(String action)? onControl;

@@ -4,16 +4,16 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
-import 'package:runnery_new/home/running/running_start_page.dart' as gps;
-import 'package:runnery_new/record/data/record_from_session.dart';
-import 'package:runnery_new/record/data/running_record_store.dart';
-import 'package:runnery_new/record/models/running_record.dart';
+import 'package:jump/home/running/running_start_page.dart' as gps;
+import 'package:jump/record/data/record_from_session.dart';
+import 'package:jump/record/data/running_record_store.dart';
+import 'package:jump/record/models/running_record.dart';
 
 void main() {
   late Directory directory;
   late RunningRecordStore store;
   setUp(() async {
-    directory = await Directory.systemTemp.createTemp('runnery_record_test_');
+    directory = await Directory.systemTemp.createTemp('jump_record_test_');
     store = RunningRecordStore(directory: () async => directory);
   });
   tearDown(() async {

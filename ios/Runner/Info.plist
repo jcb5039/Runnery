@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>$(RUNNERY_DISPLAY_NAME)</string>
+	<string>$(JUMP_DISPLAY_NAME)</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -15,7 +15,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>Runnery</string>
+	<string>JUMP</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -29,7 +29,7 @@
 			     실험용 앱은 다른 값을 써서 진짜 앱 대신 열리지 않게 합니다(tool/build_dev_ios.sh). -->
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>$(RUNNERY_KAKAO_SCHEME)</string>
+				<string>$(JUMP_KAKAO_SCHEME)</string>
 			</array>
 		</dict>
 		<dict>

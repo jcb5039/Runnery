@@ -28,7 +28,7 @@ struct IdleView: View {
       Image(systemName: "figure.run")
         .font(.system(size: 34, weight: .semibold))
         .foregroundStyle(WatchTheme.orange)
-      Text("러너리")
+      Text("점프")
         .font(WatchTheme.title(20))
       Text("폰에서 러닝을 시작하면\n여기에 기록이 보여요")
         .font(WatchTheme.label(13))

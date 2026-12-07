@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:runnery_new/home/running/running_home_page.dart';
-import 'package:runnery_new/home/running/running_voice.dart';
+import 'package:jump/home/running/running_home_page.dart';
+import 'package:jump/home/running/running_voice.dart';
 
 void main() {
   RunningStartOptions options(RunningMode mode) => RunningStartOptions(

@@ -12,7 +12,7 @@ final class VoiceGuideChannel: NSObject, AVSpeechSynthesizerDelegate {
   }
 
   static func register(with messenger: FlutterBinaryMessenger) {
-    let channel = FlutterMethodChannel(name: "runnery/voice", binaryMessenger: messenger)
+    let channel = FlutterMethodChannel(name: "jump/voice", binaryMessenger: messenger)
     channel.setMethodCallHandler { call, result in
       guard call.method == "speak", let text = call.arguments as? String else {
         return result(FlutterMethodNotImplemented)

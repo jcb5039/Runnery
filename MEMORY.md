@@ -2,6 +2,14 @@
 
 이 프로젝트의 중요한 결정을 남깁니다. 최근 항목이 위에 옵니다.
 
+## 2026-12-07
+
+- **앱 이름을 러너리(Runnery)에서 JUMP(점프)로 바꿨습니다**(팀 결정). 홈 화면 이름(아이폰·워치·라이브 액티비티·안드로이드)은 JUMP, 로그인·가입 화면은 시안대로 JUMP / 점프입니다. 코드 안의 이름도 바꿨습니다: 패키지 이름 `runnery_new` → `jump`(import 경로 `package:jump/`), `RunneryMap` → `JumpMap`, 앱 내부 통로 `runnery/…` → `jump/…`(Dart와 Swift 양쪽), 주석과 문서.
+  - 형 요청으로 폴더와 Xcode 타깃도 바꿨습니다: `ios/RunneryWatch` → `ios/JumpWatch`, `ios/RunneryLiveActivity` → `ios/JumpLiveActivity`(타깃, 스킴, 파일 이름 포함). 라이브 액티비티 앱 아이디 끝도 `.JumpLiveActivity`로 바뀝니다.
+  - 서명 설정 변수도 `RUNNERY_BUNDLE_ID`, `RUNNERY_DISPLAY_NAME`, `RUNNERY_KAKAO_SCHEME` → `JUMP_…`입니다. **각자 맥의 `ios/Flutter/Signing.local.xcconfig`에서 `RUNNERY_BUNDLE_ID`를 `JUMP_BUNDLE_ID`로 고쳐야 합니다.** 안 고치면 기본값 `com.runnery.app`으로 빌드됩니다.
+  - **아직 그대로인 것**: 앱 아이디(`com.runnery.app`, `com.chanbeom.runnery`)와 안드로이드 패키지 경로(앱 아이디와 같이 바꿈, 새 아이디를 정하고 Firebase·카카오·구글·애플에 다시 등록해야 함), Firebase 프로젝트 아이디 `runnery-f0faf`(만든 뒤에는 바꿀 수 없음)와 설정 파일, GitHub 저장소 이름.
+  - 카카오 개발자 콘솔, Firebase 콘솔(공개 이름, 인증 메일), App Store Connect에 보이는 앱 이름은 각 콘솔에서 따로 바꿔야 합니다.
+
 ## 2026-12-05
 
 - **크루 대기실에 있다가 앱을 끄면 팀장은 모집이 없어지고, 팀원은 모집에서 빠집니다**(사용자 결정). 앱이 꺼지는 순간 앱이 알릴 수 없어서 RTDB 연결 끊김으로 알아챔: 대기실에 있는 동안 `crewLive/{모집}/lobby/{uid}`를 걸어 두고, 끊기면 서버 함수 `crewLobbyGone`이 **30초** 기다린 뒤 '나가기'와 똑같이 처리. 대기실에서는 화면이 저절로 꺼지지 않게 함. 앱을 다시 켤 때도 출발 전 대기실이면 나감. 직접 잠금·다른 앱에 30초 넘게·인터넷 30초 넘게 끊김도 꺼진 것으로 봄(사용자 확인).
@@ -185,7 +193,7 @@
 ## 2026-11-21
 
 - **구글 로그인은 Firebase의 Google 로그인을 그대로 씁니다**(서버 함수 없음). 아이폰은 앱 아이디마다 Firebase에 아이폰 앱을 등록해야 해서 `com.runnery.app`(출시용)과 `com.chanbeom.runnery`(테스트용)를 등록했고, 클라이언트 ID는 `Signing.xcconfig`의 `GOOGLE_IOS_CLIENT_ID`·`GOOGLE_REVERSED_CLIENT_ID`로 넣어 각자 `Signing.local.xcconfig`에서 덮어씁니다. 안드로이드는 개발용 서명 지문(SHA-1)을 Firebase에 등록했습니다(출시용 서명 키 지문은 출시 때 추가). 구글 계정 이메일은 프로필에 저장하고, 같은 이메일의 이메일 가입이 있어 막히면 이메일로 로그인하라고 안내합니다.
-- **앱 이름을 `Runnery`, 앱 아이디를 `com.runnery.app`으로 바꿉니다**(사용자 결정). 카카오·네이버·구글 로그인에 앱 아이디를 등록하기 전에 바꿔 두려고 먼저 했습니다. 안드로이드는 Firebase에 `com.runnery.app` 앱을 새로 등록했습니다(예전 `com.example.runnery_new` 등록은 남아 있음). 아이폰 기본값(`Signing.xcconfig`)도 `com.runnery.app`이고, 각자 테스트용 아이디는 지금처럼 `Signing.local.xcconfig`에 둡니다. 코드 안쪽 이름(`runnery_new`, `package:runnery_new/`)은 사용자에게 보이지 않아 그대로 둡니다.
+- **앱 이름을 `Runnery`(2026-12-07에 JUMP로 바꿈), 앱 아이디를 `com.runnery.app`으로 바꿉니다**(사용자 결정). 카카오·네이버·구글 로그인에 앱 아이디를 등록하기 전에 바꿔 두려고 먼저 했습니다. 안드로이드는 Firebase에 `com.runnery.app` 앱을 새로 등록했습니다(예전 `com.example.runnery_new` 등록은 남아 있음). 아이폰 기본값(`Signing.xcconfig`)도 `com.runnery.app`이고, 각자 테스트용 아이디는 지금처럼 `Signing.local.xcconfig`에 둡니다. 코드 안쪽 이름(`jump`, `package:jump/`)은 사용자에게 보이지 않아 그대로 둡니다.
 - **카카오 로그인은 서버 함수로 Firebase 계정을 만듭니다**(사용자 결정). 앱이 카카오 로그인으로 받은 토큰을 서버 함수 `kakaoLogin`(`functions/`, 서울 지역)이 카카오에 확인하고(우리 앱 ID 1660545인지), `kakao:카카오회원번호` 계정의 Firebase 로그인 표를 돌려줍니다. 카카오에서 이름·사진·이메일은 받지 않고(동의항목 모두 사용 안 함), 처음 들어온 사람은 이름·아이디·나이·성별·체중을 앱에서 받습니다. 프로필 `email`은 빈 문자열입니다.
 - 서버 규칙 `verified()`는 '이메일 인증 또는 `sign_in_provider == 'custom'`(서버 함수로 로그인한 계정)'입니다. 커스텀 로그인 표는 서버 함수만 만들 수 있습니다.
 - Firebase 요금제를 Blaze로 바꿨고(무료 체험 크레딧, 예산 알림 1만 원), 서버 함수가 로그인 표에 서명하도록 기본 컴퓨트 서비스 계정에 '서비스 계정 토큰 생성자' 역할을 줬습니다.
@@ -196,7 +204,7 @@
 
 - **애플워치 버전을 시작합니다**(사용자 결정). 첫 범위는 폰에서 달리는 러닝을 워치에 보여 주고 워치에서 일시정지·재개·종료를 누르는 것까지입니다. 워치 단독 러닝은 나중에 합니다. Flutter는 워치를 지원하지 않아 워치 화면은 SwiftUI로 따로 만듭니다.
 - **브랜치는 main 하나 + 일 하나당 짧은 브랜치로 바꿉니다**(사용자 결정). main에서 `feat/…`, `fix/…`, `chore/…` 브랜치를 만들어 작게 합치고, 합친 브랜치는 지웁니다. 워치처럼 큰 작업도 나눠서 자주 합칩니다.
-- **아이폰 서명 설정을 `ios/Flutter/Signing.local.xcconfig`로 분리했습니다.** 각자 팀 아이디·앱 아이디를 이 파일에 적고, 이 파일은 GitHub에 올리지 않습니다(예시: `Signing.local.xcconfig.example`). `project.pbxproj`는 앱 아이디를 `$(RUNNERY_BUNDLE_ID)`로 쓰므로 이제 커밋해도 됩니다. 파일이 없으면 예전처럼 `com.example.runneryNew`이고 팀이 비어 있습니다. 워치 타깃을 추가하려면 `project.pbxproj`를 올려야 해서 먼저 했습니다. 아래 2026-10-07·10-08의 "pbxproj 서명 설정은 커밋하지 않는다"는 이것으로 바뀝니다.
+- **아이폰 서명 설정을 `ios/Flutter/Signing.local.xcconfig`로 분리했습니다.** 각자 팀 아이디·앱 아이디를 이 파일에 적고, 이 파일은 GitHub에 올리지 않습니다(예시: `Signing.local.xcconfig.example`). `project.pbxproj`는 앱 아이디를 `$(JUMP_BUNDLE_ID)`로 쓰므로 이제 커밋해도 됩니다. 파일이 없으면 예전처럼 `com.example.runneryNew`이고 팀이 비어 있습니다. 워치 타깃을 추가하려면 `project.pbxproj`를 올려야 해서 먼저 했습니다. 아래 2026-10-07·10-08의 "pbxproj 서명 설정은 커밋하지 않는다"는 이것으로 바뀝니다.
 
 ## 2026-11-12
 
@@ -221,7 +229,7 @@
 
 ## 2026-11-08
 
-- 잠금 화면·다이내믹 아일랜드(펼친 모양)에 일시정지·재개 버튼을 넣었습니다. 앱과 같이 달리는 중엔 흰 일시정지, 멈춘 동안(자동 일시정지 포함)엔 주황 재개입니다. iOS 17부터만 보입니다(그 아래는 버튼 없이 예전 모양). 버튼은 앱 안에서 실행되는 `LiveActivityIntent`(`PauseRunIntent`·`ResumeRunIntent`, 위젯과 앱이 함께 쓰는 `RunningActivityAttributes.swift`에 둠, Xcode 프로젝트 파일을 고치지 않으려고)이고 `runnery/live_activity` 채널의 `control`로 러닝 화면에 전합니다. 종료 확인 창이 열려 있으면 무시합니다.
+- 잠금 화면·다이내믹 아일랜드(펼친 모양)에 일시정지·재개 버튼을 넣었습니다. 앱과 같이 달리는 중엔 흰 일시정지, 멈춘 동안(자동 일시정지 포함)엔 주황 재개입니다. iOS 17부터만 보입니다(그 아래는 버튼 없이 예전 모양). 버튼은 앱 안에서 실행되는 `LiveActivityIntent`(`PauseRunIntent`·`ResumeRunIntent`, 위젯과 앱이 함께 쓰는 `RunningActivityAttributes.swift`에 둠, Xcode 프로젝트 파일을 고치지 않으려고)이고 `jump/live_activity` 채널의 `control`로 러닝 화면에 전합니다. 종료 확인 창이 열려 있으면 무시합니다.
 - 러닝 중 지도 위에서는 **화면 오른쪽 끝 24pt에서 밀 때만** 크게 보기로 넘어갑니다(사용자 결정). 지도 나머지는 그대로 끌어서 주변을 볼 수 있습니다. 카드·아래 버튼 줄·주황 화면에서는 예전처럼 어디서든 밀 수 있습니다.
 
 ## 2026-11-07
@@ -287,8 +295,8 @@
 - **아이폰에서 Firebase 확인 완료**(시뮬레이터, `firebase` 브랜치): 회원가입 → 이메일 인증 → 로그인, 러닝 저장 후 서버 업로드, 로그아웃 시 폰 기록 비움, 앱을 지우고 다시 설치해 로그인하면 기록이 서버에서 돌아옴(목록 지도 사진은 폰에서 새로 만듦). 실제 아이폰의 백그라운드 위치·음성 안내·라이브 액티비티, 비행기 모드 경고, 비밀번호 찾기·변경, 프로필 수정은 아직 확인 전입니다.
 - 아이폰은 CocoaPods가 아니라 **Swift Package Manager**로 패키지를 받습니다. `pod install`이 필요 없고, Firebase 아이폰 부품 버전은 `ios/**/Package.resolved`에 고정해 커밋합니다. Firebase 추가로 앱 크기가 약 27MB → 55MB로 늘었습니다. 최소 iOS 버전(15.0)은 그대로입니다.
 - `GoogleService-Info.plist`는 아직 없습니다. `main.dart`가 `firebase_options.dart`로 초기화해서 없어도 동작합니다(로그에 안내만 나옴).
-- **Firebase에 등록된 iOS 번들 ID가 잘못돼 있습니다**: `com.example.runneryNew.RunneryLiveActivity`(다이내믹 아일랜드 확장 주소). 앱 본체는 `com.example.runneryNew`(맥에서 무료 계정으로 빌드할 때는 각자 개인 번들 ID). 지금은 경고만 나오고 로그인·동기화는 됩니다. 출시 전에 Firebase 콘솔에서 앱 본체 주소로 iOS 앱을 다시 등록해야 합니다.
-- **지도 지명 깜빡임 원인 확인·수정**: (1) 내 위치 점을 지도 데이터(GeoJSON)로 그려, 위치가 바뀔 때마다 지도 엔진이 모든 글자를 다시 배치했습니다 → 지도 엔진 기본 위치 표시(`myLocationEnabled`, 색은 `AppDelegate`에서 주황)로 바꿈. (2) GPS 흔들림에 지도가 1초마다 몇 픽셀씩 따라 움직여 글자가 떨려 보였습니다 → `RunneryMapController.follow`로 10m 넘게 움직였을 때만 따라감. (3) 러닝 중 경로는 5초마다 다시 그림(`routeUpdateInterval`, 기록은 1초마다). 퍼지는 동그라미 애니메이션은 없어졌습니다.
+- **Firebase에 등록된 iOS 번들 ID가 잘못돼 있습니다**: `com.example.runneryNew.JumpLiveActivity`(다이내믹 아일랜드 확장 주소). 앱 본체는 `com.example.runneryNew`(맥에서 무료 계정으로 빌드할 때는 각자 개인 번들 ID). 지금은 경고만 나오고 로그인·동기화는 됩니다. 출시 전에 Firebase 콘솔에서 앱 본체 주소로 iOS 앱을 다시 등록해야 합니다.
+- **지도 지명 깜빡임 원인 확인·수정**: (1) 내 위치 점을 지도 데이터(GeoJSON)로 그려, 위치가 바뀔 때마다 지도 엔진이 모든 글자를 다시 배치했습니다 → 지도 엔진 기본 위치 표시(`myLocationEnabled`, 색은 `AppDelegate`에서 주황)로 바꿈. (2) GPS 흔들림에 지도가 1초마다 몇 픽셀씩 따라 움직여 글자가 떨려 보였습니다 → `JumpMapController.follow`로 10m 넘게 움직였을 때만 따라감. (3) 러닝 중 경로는 5초마다 다시 그림(`routeUpdateInterval`, 기록은 1초마다). 퍼지는 동그라미 애니메이션은 없어졌습니다.
 - 10월 11일 항목 중 바뀐 것: 러닝 중 GPS 정확도는 다시 `bestForNavigation`(지그재그 방지, 다른 화면은 `best`), 러닝 화면은 다시 화면 켜 두기(`wakelock_plus`), 점 간격은 GPS 오차의 절반(3~10m), 속도는 10초 묶음 안 점 사이 속도의 가운데 값(10월 16일). 자동 일시정지 해제는 아이폰이 주는 속도 0.8m/s 이상이 5초 이어질 때(속도를 모를 때만 10m 기준), 신호가 나쁘면(실내) 일시정지하지 않음(10월 12~13일).
 - 브랜치: `first-test`는 중간고사 발표용(Firebase 없음, 폰에만 저장)이라 건드리지 않고, 앞으로의 작업은 `firebase` 브랜치에 올립니다. 저장소 주소는 `github.com/jcb5039/Runnery`로 옮겼습니다.
 
@@ -308,7 +316,7 @@
 
 - **위치 통로는 앱 전체에 하나뿐입니다.** `geolocator`는 이미 열린 위치 스트림이 있으면 새 설정을 무시하고 그 스트림을 줍니다. 러닝 중에는 `runningLocationActive`로 다른 화면(홈 지도 카드)의 위치 받기를 멈춰, 러닝의 백그라운드 설정이 적용되게 합니다. 새 화면에서 위치를 받을 때도 이 값을 확인해야 합니다. 자세한 경위는 `error_log_running.md` 0장.
 - 러닝마다 기록 파일에 GPS 진단 정보(`diagnostics`)를 저장합니다. 경로 문제가 생기면 기록 파일을 맥으로 복사해 이 값부터 봅니다.
-- 음성 안내는 패키지 없이 iOS 기본 음성(`AVSpeechSynthesizer`, `ios/Runner/VoiceGuide.swift`)을 앱 내부 통로(`runnery/voice`)로 부릅니다. 시작·1km마다·목표 달성·일시정지·재개 때 읽고, 읽는 동안 음악 소리를 잠깐 줄입니다. 화면이 꺼져도 들리도록 `UIBackgroundModes`에 `audio`를 추가했습니다(앱스토어 심사 때 설명 필요).
+- 음성 안내는 패키지 없이 iOS 기본 음성(`AVSpeechSynthesizer`, `ios/Runner/VoiceGuide.swift`)을 앱 내부 통로(`jump/voice`)로 부릅니다. 시작·1km마다·목표 달성·일시정지·재개 때 읽고, 읽는 동안 음악 소리를 잠깐 줄입니다. 화면이 꺼져도 들리도록 `UIBackgroundModes`에 `audio`를 추가했습니다(앱스토어 심사 때 설명 필요).
 - 출발·도착·동네 이름은 저장 후 뒤에서 찾아 기록에 채우고(`RecordPlaces`), 이름 없이 저장된 예전 기록도 기록 목록을 열 때 채웁니다. 메모와 장소 이름이 서로 덮어쓰지 않도록 저장된 최신 기록에 바꿀 값만 적용합니다(`RunningRecordStore.update`).
 - 배터리 절약: 러닝 중 화면을 억지로 켜 두지 않고(`wakelock_plus` 사용 중단, 패키지는 남아 있음), 화면이 안 보일 때는 지도 카메라를 움직이지 않으며, GPS 정확도는 `best`를 씁니다.
 - **자동 일시정지는 운동 시간만 멈춥니다.** 10초 동안 움직임(0.5m/s 이상으로 3m 넘게 이동)이 없으면 스톱워치만 멈추고, 상태는 '달리는 중' 그대로이며 위치 기록도 계속합니다. 멈춘 동안의 제자리 흔들림은 거리에 더하지 않고, 속도 0.8m/s 이상이거나 멈춘 곳에서 10m 넘게 벗어나면 다시 잽니다. 기준점을 멈춘 곳에 그대로 두어 경로가 끊기지 않습니다. 수동 일시정지(새 구간 시작)와는 다릅니다.
@@ -323,12 +331,12 @@
 
 ## 2026-10-08
 
-- 러닝 중 다이내믹 아일랜드·잠금 화면 표시(라이브 액티비티)는 패키지 없이 애플 기본 기능(ActivityKit)과 앱 내부 연결 통로(`runnery/live_activity`)로 만들었습니다. 화면은 `ios/RunneryLiveActivity/`, 앱 쪽 연결은 `lib/home/running/running_live_activity.dart`에 있습니다. 앱 그룹 설정이 필요 없어서 무료 개발자 계정으로도 빌드됩니다.
+- 러닝 중 다이내믹 아일랜드·잠금 화면 표시(라이브 액티비티)는 패키지 없이 애플 기본 기능(ActivityKit)과 앱 내부 연결 통로(`jump/live_activity`)로 만들었습니다. 화면은 `ios/JumpLiveActivity/`, 앱 쪽 연결은 `lib/home/running/running_live_activity.dart`에 있습니다. 앱 그룹 설정이 필요 없어서 무료 개발자 계정으로도 빌드됩니다.
 - 라이브 액티비티에는 거리·페이스·일시정지가 바뀔 때만 값을 보내고, 시간은 iOS가 저절로 흐르게 합니다.
-- `project.pbxproj`를 커밋할 때는 개인 서명 설정(`DEVELOPMENT_TEAM`, `com.yoonhyukju.runneryNew` 번들 ID)을 빼고 기능 변경만 올립니다. 개인 설정은 로컬에만 둡니다. 각자 Xcode에서 `Runner`와 `RunneryLiveActivity` 두 타깃 모두에 서명 팀을 지정해야 합니다.
+- `project.pbxproj`를 커밋할 때는 개인 서명 설정(`DEVELOPMENT_TEAM`, `com.yoonhyukju.runneryNew` 번들 ID)을 빼고 기능 변경만 올립니다. 개인 설정은 로컬에만 둡니다. 각자 Xcode에서 `Runner`와 `JumpLiveActivity` 두 타깃 모두에 서명 팀을 지정해야 합니다.
 - 러닝 거리·시간 목표는 시작 화면에서 고르고, 달리는 중 진행 막대로 보여주며, 달성하면 진동과 안내를 띄운 뒤 러닝을 계속 이어갑니다. 고른 목표는 저장하지 않습니다.
 - 기록 탭 달력 칸에는 그날 가장 긴 거리의 경로 하나만 그립니다.
-- 시작 화면은 선 → 로고 → 러너리 → 속도선 → 하단 정보 순서로 나타나고(1.3초), 3초 뒤 0.4초 동안 사라집니다.
+- 시작 화면은 선 → 로고 → 점프 → 속도선 → 하단 정보 순서로 나타나고(1.3초), 3초 뒤 0.4초 동안 사라집니다.
 
 - 러닝 중에만 화면이 꺼져도 GPS를 받습니다(iOS 백그라운드 위치). 홈 지도 등 다른 화면은 백그라운드 위치를 쓰지 않습니다.
 - 걷기·달리기 칼로리 구분과 최고속도는 최근 10초 평균 속도로 계산합니다. 좌표 하나하나로 계산하면 GPS 흔들림 때문에 값이 부풀었습니다.

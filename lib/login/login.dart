@@ -144,7 +144,7 @@ class _LoginPageV2State extends State<LoginPageV2> {
   );
 }
 
-/// 로그인 첫 화면 위쪽: 줄무늬, RUNNERY, '러 너 리 — KM BY KM'.
+/// 로그인 첫 화면 위쪽(시안 Login): 줄무늬, JUMP, '점프 — KM BY KM'.
 class _Brand extends StatelessWidget {
   const _Brand();
 
@@ -161,7 +161,7 @@ class _Brand extends StatelessWidget {
       const FittedBox(
         fit: BoxFit.scaleDown,
         child: Text(
-          'RUNNERY',
+          'JUMP',
           style: TextStyle(
             fontFamily: 'Archivo',
             fontVariations: [FontVariation('wdth', 125)],
@@ -176,10 +176,12 @@ class _Brand extends StatelessWidget {
       Row(
         children: [
           Text(
-            '러 너 리',
+            '점프',
             style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
+              fontSize: 14,
+              height: 1,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 4.2, // 시안: 0.3em
               color: AppColors.textSecondary,
             ),
           ),

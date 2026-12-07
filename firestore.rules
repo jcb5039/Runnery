@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// 러너리 Firestore 보안 규칙.
+// 점프 Firestore 보안 규칙.
 // 원칙: 모든 데이터는 기본적으로 막고, 아래에 적은 것만 허용합니다. 규칙을 임의로 완화하지 않습니다.
 service cloud.firestore {
   match /databases/{database}/documents {

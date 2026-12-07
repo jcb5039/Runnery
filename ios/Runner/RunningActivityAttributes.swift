@@ -23,7 +23,7 @@ struct RunningActivityAttributes: ActivityAttributes {
 /// 잠금 화면·다이내믹 아일랜드의 일시정지·재개 버튼. 위젯과 앱 양쪽에 들어가지만,
 /// 버튼을 누르면 iOS가 앱 쪽에서 실행하고 앱이 Flutter 러닝 화면에 알립니다.
 extension Notification.Name {
-  static let runneryRunControl = Notification.Name("runnery.runControl")
+  static let jumpRunControl = Notification.Name("jump.runControl")
 }
 
 @available(iOS 17.0, *)
@@ -31,7 +31,7 @@ struct PauseRunIntent: LiveActivityIntent {
   static let title: LocalizedStringResource = "러닝 일시정지"
 
   func perform() async throws -> some IntentResult {
-    NotificationCenter.default.post(name: .runneryRunControl, object: "pause")
+    NotificationCenter.default.post(name: .jumpRunControl, object: "pause")
     return .result()
   }
 }
@@ -41,7 +41,7 @@ struct ResumeRunIntent: LiveActivityIntent {
   static let title: LocalizedStringResource = "러닝 다시 시작"
 
   func perform() async throws -> some IntentResult {
-    NotificationCenter.default.post(name: .runneryRunControl, object: "resume")
+    NotificationCenter.default.post(name: .jumpRunControl, object: "resume")
     return .result()
   }
 }

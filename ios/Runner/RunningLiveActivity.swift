@@ -5,10 +5,10 @@ import Foundation
 /// Flutter에서 러닝 상태를 받아 다이내믹 아일랜드·잠금 화면의 라이브 액티비티를 켜고 끕니다.
 enum RunningLiveActivityChannel {
   static func register(with messenger: FlutterBinaryMessenger) {
-    let channel = FlutterMethodChannel(name: "runnery/live_activity", binaryMessenger: messenger)
+    let channel = FlutterMethodChannel(name: "jump/live_activity", binaryMessenger: messenger)
     // 잠금 화면 버튼(PauseRunIntent·ResumeRunIntent)을 누르면 러닝 화면에 전합니다.
     NotificationCenter.default.addObserver(
-      forName: .runneryRunControl, object: nil, queue: .main
+      forName: .jumpRunControl, object: nil, queue: .main
     ) { note in
       guard let action = note.object as? String else { return }
       channel.invokeMethod("control", arguments: action)

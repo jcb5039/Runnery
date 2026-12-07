@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:runnery_new/design_system/app_theme.dart';
-import 'package:runnery_new/home/running/running_start_page.dart';
+import 'package:jump/design_system/app_theme.dart';
+import 'package:jump/home/running/running_start_page.dart';
 
 void main() {
   testWidgets('러닝 카드 숫자 줄: 페이스가 길어져도 높이가 그대로예요', (tester) async {

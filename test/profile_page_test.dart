@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:runnery_new/design_system/app_theme.dart';
-import 'package:runnery_new/home/home_page.dart';
-import 'package:runnery_new/profile/profile_mail_page.dart';
-import 'package:runnery_new/profile/setting/profile_setting.dart';
+import 'package:jump/design_system/app_theme.dart';
+import 'package:jump/home/home_page.dart';
+import 'package:jump/profile/profile_mail_page.dart';
+import 'package:jump/profile/setting/profile_setting.dart';
 
 void main() {
   testWidgets('홈에서 프로필과 설정으로 이동하고 설정 상태를 유지한다', (tester) async {

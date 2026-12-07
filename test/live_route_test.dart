@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:runnery_new/friends/data/live_route.dart';
+import 'package:jump/friends/data/live_route.dart';
 
 /// 함께 달리는 동안의 길을 조각으로 나눠 올리고 다시 잇는 방법(서버에 닿지 않는 부분).
 void main() {

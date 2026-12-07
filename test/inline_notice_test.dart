@@ -2,8 +2,8 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:runnery_new/design_system/app_colors.dart';
-import 'package:runnery_new/design_system/inline_notice.dart';
+import 'package:jump/design_system/app_colors.dart';
+import 'package:jump/design_system/inline_notice.dart';
 
 /// 화면 아래에서 올라오는 알림(SnackBar)은 하단 탭·버튼을 가려서 쓰지 않고,
 /// 방금 누른 곳 바로 아래(맨 아래 버튼이면 바로 위)에 글씨로 알려요.

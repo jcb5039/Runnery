@@ -2,12 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:runnery_new/friends/crew/crew_room_page.dart';
-import 'package:runnery_new/friends/crew/crew_run_pages.dart';
-import 'package:runnery_new/friends/data/crew_store.dart';
-import 'package:runnery_new/friends/data/friend_models.dart' show LiveRun;
-import 'package:runnery_new/friends/data/friend_store.dart';
-import 'package:runnery_new/friends/data/together_live.dart';
+import 'package:jump/friends/crew/crew_room_page.dart';
+import 'package:jump/friends/crew/crew_run_pages.dart';
+import 'package:jump/friends/data/crew_store.dart';
+import 'package:jump/friends/data/friend_models.dart' show LiveRun;
+import 'package:jump/friends/data/friend_store.dart';
+import 'package:jump/friends/data/together_live.dart';
 
 import 'support/fake_crew_backend.dart';
 import 'support/fake_friend_backend.dart';

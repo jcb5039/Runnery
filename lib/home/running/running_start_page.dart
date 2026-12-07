@@ -1021,7 +1021,7 @@ class _RunningStartPageState extends State<RunningStartPage>
         AccountStore.instance.current?.weightKg ??
         RunningConfig.defaultWeightKg,
   );
-  final _map = RunneryMapController();
+  final _map = JumpMapController();
 
   /// 내 위치를 따라가는지. 지도를 옮기거나 확대·축소하면 그 자리에 고정하고(저절로 돌아가지 않음),
   /// '현재 위치' 버튼을 누를 때만 다시 따라갑니다. 확대 정도는 러닝을 끝낼 때까지 사용자가 정한 값을 씁니다.
@@ -1587,7 +1587,7 @@ class _RunningStartPageState extends State<RunningStartPage>
             ),
     ];
 
-    return RunneryMap(
+    return JumpMap(
       controller: _map,
       initialCenter:
           point ?? widget.initialCenter ?? const LatLng(37.5665, 126.9780),

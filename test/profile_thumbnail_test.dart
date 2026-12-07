@@ -4,12 +4,12 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:runnery_new/account/profile_thumbnail.dart';
-import 'package:runnery_new/friends/data/friend_models.dart';
+import 'package:jump/account/profile_thumbnail.dart';
+import 'package:jump/friends/data/friend_models.dart';
 
 void main() {
   testWidgets('긴 사진을 가운데 정사각형으로 잘라 작은 PNG로 만들어요', (tester) async {
-    final dir = Directory.systemTemp.createTempSync('runnery_thumb_test_');
+    final dir = Directory.systemTemp.createTempSync('jump_thumb_test_');
     addTearDown(() => dir.deleteSync(recursive: true));
     await tester.runAsync(() async {
       // 1200×800 사진처럼 점이 고르게 섞인 그림(압축이 잘 안 되는 경우)을 만듭니다.

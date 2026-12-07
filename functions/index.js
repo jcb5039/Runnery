@@ -1,4 +1,4 @@
-// 러너리 서버 함수. Firebase가 직접 지원하지 않는 카카오 로그인을 Firebase 계정으로 바꿔 주고,
+// 점프 서버 함수. Firebase가 직접 지원하지 않는 카카오 로그인을 Firebase 계정으로 바꿔 주고,
 // 회원 탈퇴 때 서버 데이터를 지웁니다. 크루 함께 달리기 모집(대기실)과 크루 초대 코드의 규칙도 여기서 지킵니다.
 const { onCall, HttpsError } = require('firebase-functions/v2/https');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
@@ -50,7 +50,7 @@ async function customTokenFor(uid, provider) {
 
 /**
  * 카카오 로그인: 앱이 보낸 카카오 액세스 토큰을 확인하고 Firebase 로그인 표(커스텀 토큰)를 돌려줍니다.
- * 계정 이름(uid)은 `kakao:카카오회원번호`라서 같은 카카오 계정은 늘 같은 러너리 계정이 됩니다.
+ * 계정 이름(uid)은 `kakao:카카오회원번호`라서 같은 카카오 계정은 늘 같은 점프 계정이 됩니다.
  * 카카오에서 이름·사진·이메일은 받지 않습니다.
  */
 exports.kakaoLogin = onCall({ region: REGION, maxInstances: 10 }, async (request) => {

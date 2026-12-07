@@ -2,10 +2,10 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:runnery_new/analytics/app_analytics.dart';
-import 'package:runnery_new/friends/friends_feature.dart';
-import 'package:runnery_new/home/main_tabs.dart';
-import 'package:runnery_new/profile/setting/profile_setting.dart';
+import 'package:jump/analytics/app_analytics.dart';
+import 'package:jump/friends/friends_feature.dart';
+import 'package:jump/home/main_tabs.dart';
+import 'package:jump/profile/setting/profile_setting.dart';
 
 import 'support/fake_analytics_sender.dart';
 
@@ -60,7 +60,7 @@ void main() {
   });
 
   test('설정 > 사용 통계 보내기: 처음은 켜짐, 끄면 저장되고 수집도 꺼져요', () async {
-    final dir = await Directory.systemTemp.createTemp('runnery_analytics_');
+    final dir = await Directory.systemTemp.createTemp('jump_analytics_');
     addTearDown(() => dir.delete(recursive: true));
     final settings = ProfileSettings(directory: () async => dir);
     await settings.load();

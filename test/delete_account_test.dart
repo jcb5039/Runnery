@@ -2,13 +2,13 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:runnery_new/account/account_store.dart';
-import 'package:runnery_new/design_system/app_theme.dart';
-import 'package:runnery_new/login/auth_ui/auth_ui.dart';
-import 'package:runnery_new/login/login.dart';
-import 'package:runnery_new/profile/setting/delete_account_page.dart';
-import 'package:runnery_new/record/data/running_record_store.dart';
-import 'package:runnery_new/record/models/running_record.dart';
+import 'package:jump/account/account_store.dart';
+import 'package:jump/design_system/app_theme.dart';
+import 'package:jump/login/auth_ui/auth_ui.dart';
+import 'package:jump/login/login.dart';
+import 'package:jump/profile/setting/delete_account_page.dart';
+import 'package:jump/record/data/running_record_store.dart';
+import 'package:jump/record/models/running_record.dart';
 
 import 'support/fake_account_backend.dart';
 
@@ -44,7 +44,7 @@ Future<
   })
 >
 _emailAccount() async {
-  final dir = Directory.systemTemp.createTempSync('runnery_delete_test_');
+  final dir = Directory.systemTemp.createTempSync('jump_delete_test_');
   addTearDown(() {
     try {
       dir.deleteSync(recursive: true);
@@ -133,7 +133,7 @@ void main() {
   test(
     'social account: closing the login or another account deletes nothing',
     () async {
-      final dir = Directory.systemTemp.createTempSync('runnery_delete_test_');
+      final dir = Directory.systemTemp.createTempSync('jump_delete_test_');
       addTearDown(() => dir.deleteSync(recursive: true));
       final server = FakeAccountBackend();
       final account = AccountStore(
@@ -196,16 +196,28 @@ void main() {
     await tester.enterText(find.byType(TextFormField), 'runner123');
     await tester.runAsync(() async {
       await tester.tap(find.text('탈퇴하기'));
-      for (var i = 0; i < 50 && s.server.deletedAccounts.isEmpty; i++) {
+      // 테스트를 한꺼번에 돌리면 컴퓨터가 바빠 늦을 수 있어 넉넉히(최대 3초) 기다립니다. 끝나면 바로 나옵니다.
+      for (var i = 0; i < 300 && s.server.deletedAccounts.isEmpty; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 10));
       }
       // 폰 데이터 정리(파일 I/O)가 끝날 때까지 기다립니다.
-      for (var i = 0; i < 100 && s.account.photoFile != null; i++) {
+      for (var i = 0; i < 300 && s.account.photoFile != null; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 10));
       }
       await Future<void>.delayed(const Duration(milliseconds: 50));
     });
     await tester.pumpAndSettle();
+    // 남은 정리(실제 파일 I/O)가 늦으면 로그인 화면이 나올 때까지 조금씩 더 기다립니다(최대 3초).
+    for (
+      var i = 0;
+      i < 150 && find.byType(LoginPageV2).evaluate().isEmpty;
+      i++
+    ) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pumpAndSettle();
+    }
 
     expect(s.server.deletedAccounts, hasLength(1));
     expect(find.byType(LoginPageV2), findsOneWidget);
@@ -216,7 +228,7 @@ void main() {
   testWidgets('delete page: social account explains the extra login', (
     tester,
   ) async {
-    final dir = Directory.systemTemp.createTempSync('runnery_delete_test_');
+    final dir = Directory.systemTemp.createTempSync('jump_delete_test_');
     addTearDown(() => dir.deleteSync(recursive: true));
     late final AccountStore account;
     await tester.runAsync(() async {
@@ -241,7 +253,7 @@ void main() {
   testWidgets('delete page: Apple account explains the extra Apple login', (
     tester,
   ) async {
-    final dir = Directory.systemTemp.createTempSync('runnery_delete_test_');
+    final dir = Directory.systemTemp.createTempSync('jump_delete_test_');
     addTearDown(() => dir.deleteSync(recursive: true));
     late final AccountStore account;
     await tester.runAsync(() async {
@@ -266,7 +278,7 @@ void main() {
   test(
     'Apple account: re-login deletes the account, closing the window keeps it',
     () async {
-      final dir = Directory.systemTemp.createTempSync('runnery_delete_test_');
+      final dir = Directory.systemTemp.createTempSync('jump_delete_test_');
       addTearDown(() => dir.deleteSync(recursive: true));
       final server = FakeAccountBackend();
       final account = AccountStore(

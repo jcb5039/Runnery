@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:runnery_new/record/data/route_smoothing.dart';
+import 'package:jump/record/data/route_smoothing.dart';
 
 void main() {
   test('smoothing flattens GPS zigzag but keeps the ends', () {

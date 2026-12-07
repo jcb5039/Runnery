@@ -69,7 +69,7 @@ class _SignUpChoicePageState extends State<SignUpChoicePage> {
         Text('SIGN UP', style: authLabelStyle),
         const SizedBox(height: 12),
         Text(
-          'JOIN\nRUNNERY',
+          'JOIN\nJUMP',
           style: TextStyle(
             fontFamily: 'Archivo',
             fontVariations: [FontVariation('wdth', 125)],
@@ -159,7 +159,7 @@ class _SocialLoginButtonsState extends State<SocialLoginButtons> {
     Future<SocialLoginResult> Function() login,
   ) async {
     if (_busy) return;
-    // 실험용 앱('러너리 테스트')은 카카오·구글 로그인 뒤 돌아오는 주소를 일부러 등록하지 않습니다
+    // 실험용 앱('점프 테스트')은 카카오·구글 로그인 뒤 돌아오는 주소를 일부러 등록하지 않습니다
     // (tool/build_dev_ios.sh). 그대로 누르면 구글 로그인 도구가 앱을 끄므로 안내만 합니다. 진짜 앱은 항상 false.
     if (DevFunctions.enabled) {
       _notices.show(name, '실험용 앱에서는 이메일 로그인만 돼요');

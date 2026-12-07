@@ -2,7 +2,7 @@
 # 크루 실시간 위치를 Realtime Database(RTDB)로 옮기는 작업의 테스트를 차례로 돌리고, 끝에 결과를 요약합니다.
 # 계획서: docs/realtime-location-plan.md
 #
-# 실행 (Runnery 폴더에서):
+# 실행 (저장소 맨 위 폴더에서):
 #   bash test_rtdb/run_all.sh      전체(9단계 검사까지)
 #   bash test_rtdb/run_all.sh 3    3단계 검사까지: 앱 오류 검사 + 앱 테스트
 #   bash test_rtdb/run_all.sh 6    6단계 검사까지: + 서버 함수 테스트 + 연습 서버에서 규칙·서버 함수·더미 20명 측정

@@ -1,8 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:runnery_new/friends/data/friend_models.dart' show LiveRun;
-import 'package:runnery_new/friends/data/rtdb_live.dart';
+import 'package:jump/friends/data/friend_models.dart' show LiveRun;
+import 'package:jump/friends/data/rtdb_live.dart';
 
 /// 3단계 검사: 크루 함께 달리기의 실시간 위치를 Realtime Database(RTDB)에 보낼 모양으로 바꾸고,
 /// 받은 값을 다시 [LiveRun]으로 되돌리는 부분(서버에 닿지 않습니다).

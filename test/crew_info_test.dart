@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:runnery_new/friends/data/crew_store.dart';
+import 'package:jump/friends/data/crew_store.dart';
 
 /// 17-7-1 크루 정보: 정기 모임 글자, 저장 모양.
 void main() {

@@ -3,12 +3,12 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:runnery_new/account/account_store.dart';
-import 'package:runnery_new/legal/legal_doc_page.dart';
-import 'package:runnery_new/legal/legal_docs.dart';
-import 'package:runnery_new/legal/privacy_consent_detail_page.dart';
-import 'package:runnery_new/login/auth_ui/auth_ui.dart';
-import 'package:runnery_new/login/sign_up/terms_consent.dart';
+import 'package:jump/account/account_store.dart';
+import 'package:jump/legal/legal_doc_page.dart';
+import 'package:jump/legal/legal_docs.dart';
+import 'package:jump/legal/privacy_consent_detail_page.dart';
+import 'package:jump/login/auth_ui/auth_ui.dart';
+import 'package:jump/login/sign_up/terms_consent.dart';
 
 import 'support/fake_account_backend.dart';
 

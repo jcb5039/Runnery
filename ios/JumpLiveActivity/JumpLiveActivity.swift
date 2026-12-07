@@ -3,7 +3,7 @@ import SwiftUI
 import WidgetKit
 
 @main
-struct RunneryLiveActivityBundle: WidgetBundle {
+struct JumpLiveActivityBundle: WidgetBundle {
   var body: some Widget {
     RunningLiveActivity()
   }
@@ -76,7 +76,7 @@ private struct LockScreenView: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
       HStack {
-        Text("RUNNERY").font(.caption.weight(.heavy)).tracking(2)
+        Text("JUMP").font(.caption.weight(.heavy)).tracking(2)
         Spacer()
         Text(state.paused ? "일시정지" : "러닝 중").font(.caption).foregroundStyle(.secondary)
       }

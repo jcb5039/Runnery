@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:runnery_new/friends/widgets/friend_widgets.dart';
+import 'package:jump/friends/widgets/friend_widgets.dart';
 
 /// 1×1 투명 PNG.
 final _onePixelPng = Uint8List.fromList(const [
