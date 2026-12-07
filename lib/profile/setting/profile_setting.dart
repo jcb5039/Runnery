@@ -131,7 +131,7 @@ class ProfileSettingPage extends StatelessWidget {
     this.onLogout,
     this.onEditProfile,
     this.onChangePassword,
-    this.onDeleteAccount,
+    this.onAccountManage,
     this.passwordNote,
     this.recordShare,
   });
@@ -150,8 +150,8 @@ class ProfileSettingPage extends StatelessWidget {
   /// '비밀번호 변경'. 없으면 준비 중 안내를 띄웁니다.
   final VoidCallback? onChangePassword;
 
-  /// '회원 탈퇴'. 없으면 준비 중 안내를 띄웁니다.
-  final VoidCallback? onDeleteAccount;
+  /// '계정 관리'(로그아웃 · 회원탈퇴, 시안 29-1). 없으면 준비 중 안내를 띄웁니다.
+  final VoidCallback? onAccountManage;
 
   /// 아직 없는 기능을 누르면 그 줄 바로 아래에 안내를 보여 줍니다.
   void _pending(Notices notices, String label) =>
@@ -314,7 +314,6 @@ class ProfileSettingPage extends StatelessWidget {
                 // 시안의 '알림'은 켜고 끌 알림 설정이 생기면 넣습니다.
                 _row(
                   '비밀번호 변경',
-                  divider: false,
                   onTap: switch ((passwordNote, onChangePassword)) {
                     (final note?, _) => () => notices.show('비밀번호 변경', note),
                     (null, final change?) => change,
@@ -322,6 +321,13 @@ class ProfileSettingPage extends StatelessWidget {
                   },
                 ),
                 NoticeSlot(notices: notices, id: '비밀번호 변경'),
+                _row(
+                  '계정 관리',
+                  value: '로그아웃 · 회원탈퇴',
+                  divider: false,
+                  onTap: onAccountManage ?? () => _pending(notices, '계정 관리'),
+                ),
+                NoticeSlot(notices: notices, id: '계정 관리'),
                 const SizedBox(height: 26),
                 _section('앱 정보'),
                 _row(
@@ -355,26 +361,9 @@ class ProfileSettingPage extends StatelessWidget {
                       ),
                       child: const Text('로그아웃'),
                     ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Text(
-                        '|',
-                        style: TextStyle(color: AppColors.textTertiary),
-                      ),
-                    ),
-                    TextButton(
-                      onPressed:
-                          onDeleteAccount ?? () => _pending(notices, '회원 탈퇴'),
-                      style: TextButton.styleFrom(
-                        padding: EdgeInsets.zero,
-                        foregroundColor: AppColors.textTertiary,
-                      ),
-                      child: const Text('회원 탈퇴'),
-                    ),
                   ],
                 ),
                 NoticeSlot(notices: notices, id: '로그아웃'),
-                NoticeSlot(notices: notices, id: '회원 탈퇴'),
               ],
             ),
           ),

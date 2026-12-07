@@ -17,7 +17,7 @@ import '../record/list/record_list_page.dart';
 import '../record/list/detail/record_detail_page.dart' show RecordRouteMap;
 import 'edit/profile_edit_page.dart';
 import 'setting/change_password_page.dart';
-import 'setting/delete_account_page.dart';
+import 'setting/account_manage_pages.dart';
 import 'setting/profile_setting.dart';
 
 /// 로그인한 계정(AccountStore)과 저장된 러닝 기록(RunningRecordStore)을 보여주는 내 정보.
@@ -118,9 +118,15 @@ class _ProfileMailPageState extends State<ProfileMailPage> {
     }
   }
 
-  void _deleteAccount() {
+  /// 설정 > 계정 관리(시안 29-1): 로그아웃과 회원탈퇴.
+  void _accountManage() {
     Navigator.of(context).push<void>(
-      MaterialPageRoute(builder: (_) => DeleteAccountPage(store: _account)),
+      MaterialPageRoute(
+        builder: (_) => AccountManagePage(
+          store: _account,
+          onLogout: widget.onLogout ?? _logout,
+        ),
+      ),
     );
   }
 
@@ -253,7 +259,7 @@ class _ProfileMailPageState extends State<ProfileMailPage> {
                               ? '소셜 계정으로 가입해서 비밀번호가 없어요'
                               : null,
                           onLogout: widget.onLogout ?? _logout,
-                          onDeleteAccount: _deleteAccount,
+                          onAccountManage: _accountManage,
                         ),
                       ),
                     ),
