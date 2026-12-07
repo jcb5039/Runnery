@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -1080,6 +1082,27 @@ class _RecordMap extends StatefulWidget {
 class _RecordMapState extends State<_RecordMap> {
   final _controller = JumpMapController();
 
+  /// 지도 바탕에 닿는지. 모르면 null(지도를 그대로 보여 줌), false면 시안 26-5 안내.
+  bool? _reachable;
+  int _attempt = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkMap();
+  }
+
+  Future<void> _checkMap() async {
+    if (!MapReachability.enabled) return;
+    if (_reachable == false) setState(() => _reachable = null);
+    final ok = await MapReachability.check();
+    if (!mounted) return;
+    setState(() {
+      _reachable = ok;
+      if (ok) _attempt++; // 다시 시도해 닿으면 지도를 새로 만듭니다.
+    });
+  }
+
   @override
   void dispose() {
     _controller.dispose();
@@ -1135,8 +1158,119 @@ class _RecordMapState extends State<_RecordMap> {
       friends: widget.friends,
     );
     final overlay = widget.overlayBuilder?.call(_controller);
-    return overlay == null ? map : Stack(children: [map, overlay]);
+    if (_reachable == false) {
+      return Stack(
+        children: [
+          Positioned.fill(child: MapFailView(onRetry: _checkMap)),
+          ?overlay,
+        ],
+      );
+    }
+    final keyed = KeyedSubtree(key: ValueKey(_attempt), child: map);
+    return overlay == null ? keyed : Stack(children: [keyed, overlay]);
   }
+}
+
+/// 결과 지도 바탕(OpenFreeMap)에 닿는지 확인합니다. 지도 엔진은 타일을 못 받아도 알려 주지 않아서 따로 봅니다.
+abstract final class MapReachability {
+  /// main.dart에서 켭니다. 테스트는 인터넷 없이 돌아서 꺼 둡니다.
+  static bool enabled = false;
+
+  /// 테스트에서 바꿀 수 있습니다.
+  static Future<bool> Function() check = _check;
+
+  static Future<bool> _check() async {
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 6);
+    try {
+      final request = await client
+          .getUrl(Uri.parse('https://tiles.openfreemap.org/planet'))
+          .timeout(const Duration(seconds: 8));
+      final response = await request.close().timeout(
+        const Duration(seconds: 8),
+      );
+      await response.drain<void>();
+      return response.statusCode < 500;
+    } catch (_) {
+      return false;
+    } finally {
+      client.close(force: true);
+    }
+  }
+}
+
+/// 시안 26-5 지도 로딩 실패: 기록과 경로는 그대로이고, 인터넷을 확인한 뒤 다시 시도.
+class MapFailView extends StatelessWidget {
+  const MapFailView({super.key, required this.onRetry});
+  final VoidCallback onRetry;
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: AppColors.mapLand,
+    child: Center(
+      child: Semantics(
+        liveRegion: true,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: AppColors.background.withValues(alpha: 0.6),
+                  border: Border.all(color: AppColors.borderDefault),
+                ),
+                child: Icon(
+                  Icons.map_outlined,
+                  size: 24,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                '지도를 불러오지 못했어요',
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.255,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                '기록과 경로는 그대로예요.\n인터넷 연결을 확인하고 다시 시도해 주세요.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 13,
+                  height: 1.5,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 14),
+              SizedBox(
+                width: 150,
+                height: 44,
+                child: OutlinedButton.icon(
+                  onPressed: onRetry,
+                  icon: const Icon(Icons.refresh, size: 16),
+                  label: const Text(
+                    '다시 시도',
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    shape: const StadiumBorder(),
+                    side: BorderSide(color: AppColors.borderDefault),
+                    foregroundColor: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 /// '지도 크게 보기' → 전체 화면 지도.

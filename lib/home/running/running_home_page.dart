@@ -436,12 +436,19 @@ class _RunningHomePageState extends State<RunningHomePage> {
                     GpsStatusChip(
                       locationState: _locationState,
                       position: position,
+                      spinWhileSearching: true,
                     ),
                   ],
                 ),
               ),
             ),
           ),
+          // 시안 27-9: 첫 위치를 기다리는 동안 지도 가운데에 '현재 위치 찾는 중'.
+          if (_locationState == RunningLocationState.ready && position == null)
+            const Align(
+              alignment: Alignment(0, -0.3),
+              child: IgnorePointer(child: _SearchingPill()),
+            ),
           Positioned(
             left: AppSpacing.mapCardHorizontal,
             right: AppSpacing.mapCardHorizontal,
@@ -889,8 +896,9 @@ class _StartSheetState extends State<_StartSheet> {
           ],
           const SizedBox(height: AppSpacing.space5),
           PrimaryButton(
-            label: '시작하기',
+            label: widget.canStart ? '시작하기' : 'GPS를 잡으면 시작할 수 있어요',
             icon: Icons.play_arrow_rounded,
+            loading: !widget.canStart,
             onPressed: widget.canStart ? widget.onStart : null,
           ),
           AnimatedSize(
@@ -1575,11 +1583,15 @@ class GpsStatusChip extends StatelessWidget {
     required this.locationState,
     required this.position,
     this.compact = false,
+    this.spinWhileSearching = false,
   });
 
   final RunningLocationState locationState;
   final Position? position;
   final bool compact;
+
+  /// 첫 신호를 기다리는 동안 아이콘 대신 도는 표시(시안 27-9, 러닝 시작 화면만).
+  final bool spinWhileSearching;
 
   @override
   Widget build(BuildContext context) {
@@ -1607,7 +1619,25 @@ class GpsStatusChip extends StatelessWidget {
       ),
       _ => (compact ? 'GPS 약함' : 'GPS 신호 약함', Icons.signal_cellular_alt_1_bar),
     };
-    return StatusChip(label: label, icon: icon);
+    // 위치는 쓸 수 있는데 아직 첫 신호를 못 받았으면 도는 표시를 보여 줍니다(시안 27-9).
+    final searching =
+        spinWhileSearching &&
+        locationState == RunningLocationState.ready &&
+        accuracy == null;
+    return StatusChip(
+      label: label,
+      icon: searching ? null : icon,
+      leading: searching
+          ? SizedBox(
+              width: 14,
+              height: 14,
+              child: CircularProgressIndicator(
+                strokeWidth: 1.6,
+                color: AppColors.textPrimary,
+              ),
+            )
+          : null,
+    );
   }
 }
 
@@ -1618,11 +1648,15 @@ class PrimaryButton extends StatelessWidget {
     required this.label,
     required this.icon,
     required this.onPressed,
+    this.loading = false,
   });
 
   final String label;
   final IconData icon;
   final VoidCallback? onPressed;
+
+  /// 아이콘 대신 도는 표시를 보여 줍니다(시안 27-9 'GPS를 잡으면 시작할 수 있어요').
+  final bool loading;
 
   @override
   Widget build(BuildContext context) {
@@ -1650,11 +1684,27 @@ class PrimaryButton extends StatelessWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: AppComponentMetrics.buttonIconSize),
+            if (loading)
+              const SizedBox(
+                width: AppComponentMetrics.buttonIconSize,
+                height: AppComponentMetrics.buttonIconSize,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.black54,
+                ),
+              )
+            else
+              Icon(icon, size: AppComponentMetrics.buttonIconSize),
             const SizedBox(width: AppSpacing.buttonIconGap),
-            Text(
-              label,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            Flexible(
+              child: Text(
+                label,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
           ],
         ),
@@ -3095,4 +3145,61 @@ Future<Uint8List> _chipImage(MapLabel label, double dpr) {
     }
     tp.paint(c, Offset(12 + glyph, (size.height - tp.height) / 2));
   });
+}
+
+/// 러닝 시작 화면 지도 가운데의 '현재 위치 찾는 중' 알약(시안 27-9).
+class _SearchingPill extends StatelessWidget {
+  const _SearchingPill();
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 30,
+    constraints: const BoxConstraints(minWidth: 210),
+    padding: const EdgeInsets.symmetric(horizontal: 13),
+    decoration: BoxDecoration(
+      color: mapFloatingColor,
+      borderRadius: BorderRadius.circular(999),
+      border: Border.all(color: AppColors.mapButtonBorder),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x80000000),
+          blurRadius: 28,
+          offset: Offset(0, 10),
+        ),
+      ],
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        SizedBox(
+          width: 13,
+          height: 13,
+          child: CircularProgressIndicator(
+            strokeWidth: 1.5,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        const SizedBox(width: 6),
+        Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(
+                text: '현재 위치 ',
+                style: TextStyle(
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const TextSpan(text: '찾는 중'),
+            ],
+          ),
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textPrimary,
+          ),
+        ),
+      ],
+    ),
+  );
 }
