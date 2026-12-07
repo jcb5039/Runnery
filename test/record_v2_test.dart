@@ -60,7 +60,7 @@ void main() {
     );
     await tester.pumpWidget(MaterialApp(home: RecordListPageV2(store: store)));
     await tester.pumpAndSettle();
-    expect(find.text('아직 저장된 러닝 기록이 없습니다.'), findsOneWidget);
+    expect(find.text('아직 러닝 기록이 없어요'), findsOneWidget);
     await store.save(run);
     await tester.pumpAndSettle();
     expect(find.text('1회 러닝'), findsOneWidget);
@@ -81,7 +81,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('아직 저장된 러닝 기록이 없습니다.'), findsOneWidget);
+      expect(find.text('아직 러닝 기록이 없어요'), findsOneWidget);
       expect(find.text('0회 러닝'), findsOneWidget);
       expect(find.text('0분'), findsOneWidget);
       expect(find.text('햇반 0개'), findsOneWidget);
@@ -218,8 +218,9 @@ void main() {
 
     await tester.tap(find.byTooltip('이전 주'));
     await tester.pumpAndSettle();
-    expect(find.text('정체 중'), findsOneWidget);
-    expect(find.text('이 주엔 달리지 않았어요'), findsOneWidget);
+    // 시안 27-2: 그 주에 달린 기록이 없으면 비교 대신 빈 화면 안내.
+    expect(find.text('이 주 기록이 없어요'), findsOneWidget);
+    expect(find.text('러닝 시작'), findsNothing, reason: '지난 기간에는 시작 버튼 없음');
 
     await tester.tap(find.text('월간'));
     await tester.pumpAndSettle();

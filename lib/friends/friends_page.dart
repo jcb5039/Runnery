@@ -18,6 +18,7 @@ import 'notifications/friend_notifications_page.dart';
 import 'data/together_store.dart';
 import 'together/together_tab.dart';
 import 'widgets/friend_widgets.dart';
+import '../design_system/empty_state.dart';
 
 /// 17 친구 탭(추가 수정). 위쪽에서 내 친구·친구 추가로 가고, 친구 · 함께 달리기 · 크루를 위쪽 메뉴로 바꿔 봅니다.
 /// 친구에서는 친구들이 공유한 러닝을 최신순으로 보여 줍니다(17 시안: 응원 버튼과 '내 피드' 없음).
@@ -346,19 +347,33 @@ class _FriendsPageState extends State<FriendsPage> {
         child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
       );
     }
-    if (friends.isEmpty) {
+    if (friends.isEmpty && _store.error != null) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 40),
         child: Column(
           children: [
             Text(
-              _store.error ?? '친구를 추가하고 함께 달려요',
+              _store.error!,
               textAlign: TextAlign.center,
               style: TextStyle(color: AppColors.textSecondary),
             ),
             const SizedBox(height: 16),
             FriendPillButton(label: '친구 추가', onPressed: _openAdd),
           ],
+        ),
+      );
+    }
+    // 시안 27-7: 친구가 없어 피드가 비었을 때.
+    if (friends.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 44, bottom: 24),
+        child: EmptyState(
+          icon: Icons.dynamic_feed_outlined,
+          title: '아직 친구들의 러닝이 없어요',
+          body: '친구를 추가하면 친구가 달린 기록이\n여기에 올라오고 응원할 수 있어요.',
+          actionLabel: '친구 추가',
+          actionIcon: Icons.person_add_alt,
+          onAction: _openAdd,
         ),
       );
     }

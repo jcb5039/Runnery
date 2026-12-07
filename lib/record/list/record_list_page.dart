@@ -14,6 +14,8 @@ import '../record_stats_page.dart';
 import 'detail/record_detail_page.dart';
 import '../data/record_places.dart';
 import '../data/running_record_store.dart';
+import '../../design_system/empty_state.dart';
+import '../../home/running/stretch/stretch_pages.dart' show openRunStart;
 
 /// 로컬 러닝 기록을 표시하는 테스트용 Record 탭.
 class RecordListPageV2 extends StatefulWidget {
@@ -454,11 +456,25 @@ class _RecordListPageV2State extends State<RecordListPageV2> {
         ),
       ),
       Divider(height: 1, color: recordLine),
-      if (runs.isEmpty)
+      // 시안 27-1: 기록이 하나도 없으면 안내와 러닝 시작.
+      if (records.isEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 44, bottom: 24),
+          child: EmptyState(
+            icon: Icons.directions_run,
+            title: '아직 러닝 기록이 없어요',
+            body: '첫 러닝을 시작하면 날짜별로 여기에 쌓여요.',
+            actionLabel: '러닝 시작',
+            actionIcon: Icons.play_arrow_rounded,
+            orange: true,
+            onAction: () => openRunStart(context),
+          ),
+        )
+      else if (runs.isEmpty)
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 64),
           child: Text(
-            records.isEmpty ? '아직 저장된 러닝 기록이 없습니다.' : '이번 달에는 러닝 기록이 없습니다.',
+            '이번 달에는 러닝 기록이 없어요',
             textAlign: TextAlign.center,
             style: recordText(14, color: recordMuted),
           ),

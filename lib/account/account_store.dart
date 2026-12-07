@@ -100,6 +100,9 @@ class AccountStore extends ChangeNotifier {
   /// 로그인했고 이메일 인증도 끝난 상태(소셜 계정은 인증이 필요 없습니다).
   bool get isLoggedIn => _user != null && _user!.verified && _account != null;
 
+  /// 방금 가입을 마쳤는지(이번 실행 동안만). 처음 홈에 들어올 때 가입 완료 화면(시안 28-1)을 한 번 보여 주고 끕니다.
+  bool justSignedUp = false;
+
   /// 로그인은 됐지만 이메일 인증을 아직 안 한 상태.
   bool get needsVerification => _user != null && !_user!.verified;
 
@@ -319,6 +322,7 @@ class AccountStore extends ChangeNotifier {
     _profiles[user.uid] = _plain(profile);
     await _writeLocal();
     if (user.emailVerified) _startRecordSync(user);
+    justSignedUp = true;
     notifyListeners();
   }
 
@@ -423,6 +427,7 @@ class AccountStore extends ChangeNotifier {
     _profiles[user.uid] = _plain(profile);
     await _writeLocal();
     _startRecordSync(user);
+    justSignedUp = true;
     notifyListeners();
   }
 

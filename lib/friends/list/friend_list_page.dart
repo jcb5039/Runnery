@@ -11,6 +11,7 @@ import '../data/friend_store.dart';
 import '../feed/feed_menu.dart';
 import '../together/together_new_page.dart';
 import '../widgets/friend_widgets.dart';
+import '../../design_system/empty_state.dart';
 
 enum _MenuAction { together, delete, block }
 
@@ -345,18 +346,32 @@ class _FriendListPageState extends State<FriendListPage> {
         child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
       );
     }
+    if (_store.error case final error?) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 40),
+        child: Column(
+          children: [
+            Text(
+              error,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: 16),
+            FriendPillButton(label: '친구 추가', onPressed: _openAdd),
+          ],
+        ),
+      );
+    }
+    // 시안 27-3: 친구가 없을 때.
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 40),
-      child: Column(
-        children: [
-          Text(
-            _store.error ?? '아직 친구가 없어요',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: AppColors.textSecondary),
-          ),
-          const SizedBox(height: 16),
-          FriendPillButton(label: '친구 추가', onPressed: _openAdd),
-        ],
+      padding: const EdgeInsets.only(top: 44, bottom: 24),
+      child: EmptyState(
+        icon: Icons.group_outlined,
+        title: '아직 친구가 없어요',
+        body: '친구를 추가하면 서로의 러닝을 응원하고\n함께 달리기 약속을 잡을 수 있어요.',
+        actionLabel: '친구 추가',
+        actionIcon: Icons.person_add_alt,
+        onAction: _openAdd,
       ),
     );
   }
