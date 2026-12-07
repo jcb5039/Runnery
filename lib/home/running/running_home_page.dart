@@ -29,6 +29,7 @@ import '../../profile/setting/profile_setting.dart';
 import '../../record/data/route_smoothing.dart';
 import 'calorie_quest.dart';
 import 'running_start_page.dart';
+import 'location_permission.dart';
 
 enum RunningMode { free, distanceGoal, timeGoal }
 
@@ -128,16 +129,13 @@ enum RunningLocationState {
 /// 러닝 화면이 '화면이 꺼져도 받기' 설정으로 통로를 새로 열게 합니다.
 final runningLocationActive = ValueNotifier<bool>(false);
 
-/// 위치 서비스와 권한을 확인하고, 아직 묻지 않았으면 권한을 요청합니다.
-/// 러닝 시작 화면과 함께 달리기 대기실이 함께 씁니다.
+/// 위치 서비스와 권한을 확인합니다. 권한 창은 띄우지 않습니다.
+/// 권한을 묻는 일은 위치정보 사용 안내(시안 25-1, [ensureRunningLocation])에서 '계속'을 누를 때만 합니다.
 Future<RunningLocationState> checkRunningLocation() async {
   if (!await Geolocator.isLocationServiceEnabled()) {
     return RunningLocationState.serviceDisabled;
   }
-  var permission = await Geolocator.checkPermission();
-  if (permission == LocationPermission.denied) {
-    permission = await Geolocator.requestPermission();
-  }
+  final permission = await Geolocator.checkPermission();
   return switch (permission) {
     LocationPermission.whileInUse ||
     LocationPermission.always => RunningLocationState.ready,
@@ -301,8 +299,11 @@ class _RunningHomePageState extends State<RunningHomePage> {
       await _startLocation();
       if (!mounted) return;
       if (_locationState != RunningLocationState.ready) {
-        _showLocationProblem();
-        return;
+        // 위치 안내(시안 25-1~25-3)를 띄우고, 쓸 수 있게 되면 이어서 시작합니다.
+        final ok = await ensureRunningLocation(context);
+        if (!mounted || !ok) return;
+        await _startLocation();
+        if (!mounted || _locationState != RunningLocationState.ready) return;
       }
     }
     if (_settings.countdownSeconds == 0) {
@@ -350,36 +351,6 @@ class _RunningHomePageState extends State<RunningHomePage> {
     if (!mounted) return;
     setState(() => _countingDown = false);
     _startLocation();
-  }
-
-  Future<void> _showLocationProblem() async {
-    final serviceOff = _locationState == RunningLocationState.serviceDisabled;
-    final openSettings = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppColors.sheet,
-        title: Text(serviceOff ? '위치 서비스가 꺼져 있어요' : '위치 권한이 필요해요'),
-        content: Text(
-          serviceOff
-              ? '설정에서 위치 서비스를 켜면 달린 거리를 기록할 수 있어요.'
-              : '설정에서 위치 접근을 허용하면 달린 거리를 기록할 수 있어요.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('닫기'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('설정 열기'),
-          ),
-        ],
-      ),
-    );
-    if (openSettings != true) return;
-    serviceOff
-        ? await Geolocator.openLocationSettings()
-        : await Geolocator.openAppSettings();
   }
 
   // ── 화면 ────────────────────────────────────────────
@@ -465,12 +436,19 @@ class _RunningHomePageState extends State<RunningHomePage> {
                     GpsStatusChip(
                       locationState: _locationState,
                       position: position,
+                      spinWhileSearching: true,
                     ),
                   ],
                 ),
               ),
             ),
           ),
+          // 시안 27-9: 첫 위치를 기다리는 동안 지도 가운데에 '현재 위치 찾는 중'.
+          if (_locationState == RunningLocationState.ready && position == null)
+            const Align(
+              alignment: Alignment(0, -0.3),
+              child: IgnorePointer(child: _SearchingPill()),
+            ),
           Positioned(
             left: AppSpacing.mapCardHorizontal,
             right: AppSpacing.mapCardHorizontal,
@@ -918,8 +896,9 @@ class _StartSheetState extends State<_StartSheet> {
           ],
           const SizedBox(height: AppSpacing.space5),
           PrimaryButton(
-            label: '시작하기',
+            label: widget.canStart ? '시작하기' : 'GPS를 잡으면 시작할 수 있어요',
             icon: Icons.play_arrow_rounded,
+            loading: !widget.canStart,
             onPressed: widget.canStart ? widget.onStart : null,
           ),
           AnimatedSize(
@@ -1604,11 +1583,15 @@ class GpsStatusChip extends StatelessWidget {
     required this.locationState,
     required this.position,
     this.compact = false,
+    this.spinWhileSearching = false,
   });
 
   final RunningLocationState locationState;
   final Position? position;
   final bool compact;
+
+  /// 첫 신호를 기다리는 동안 아이콘 대신 도는 표시(시안 27-9, 러닝 시작 화면만).
+  final bool spinWhileSearching;
 
   @override
   Widget build(BuildContext context) {
@@ -1636,7 +1619,25 @@ class GpsStatusChip extends StatelessWidget {
       ),
       _ => (compact ? 'GPS 약함' : 'GPS 신호 약함', Icons.signal_cellular_alt_1_bar),
     };
-    return StatusChip(label: label, icon: icon);
+    // 위치는 쓸 수 있는데 아직 첫 신호를 못 받았으면 도는 표시를 보여 줍니다(시안 27-9).
+    final searching =
+        spinWhileSearching &&
+        locationState == RunningLocationState.ready &&
+        accuracy == null;
+    return StatusChip(
+      label: label,
+      icon: searching ? null : icon,
+      leading: searching
+          ? SizedBox(
+              width: 14,
+              height: 14,
+              child: CircularProgressIndicator(
+                strokeWidth: 1.6,
+                color: AppColors.textPrimary,
+              ),
+            )
+          : null,
+    );
   }
 }
 
@@ -1647,11 +1648,15 @@ class PrimaryButton extends StatelessWidget {
     required this.label,
     required this.icon,
     required this.onPressed,
+    this.loading = false,
   });
 
   final String label;
   final IconData icon;
   final VoidCallback? onPressed;
+
+  /// 아이콘 대신 도는 표시를 보여 줍니다(시안 27-9 'GPS를 잡으면 시작할 수 있어요').
+  final bool loading;
 
   @override
   Widget build(BuildContext context) {
@@ -1679,11 +1684,27 @@ class PrimaryButton extends StatelessWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: AppComponentMetrics.buttonIconSize),
+            if (loading)
+              const SizedBox(
+                width: AppComponentMetrics.buttonIconSize,
+                height: AppComponentMetrics.buttonIconSize,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.black54,
+                ),
+              )
+            else
+              Icon(icon, size: AppComponentMetrics.buttonIconSize),
             const SizedBox(width: AppSpacing.buttonIconGap),
-            Text(
-              label,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            Flexible(
+              child: Text(
+                label,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
           ],
         ),
@@ -3133,4 +3154,61 @@ Future<Uint8List> _chipImage(MapLabel label, double dpr) {
     }
     tp.paint(c, Offset(12 + glyph, (size.height - tp.height) / 2));
   });
+}
+
+/// 러닝 시작 화면 지도 가운데의 '현재 위치 찾는 중' 알약(시안 27-9).
+class _SearchingPill extends StatelessWidget {
+  const _SearchingPill();
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 30,
+    constraints: const BoxConstraints(minWidth: 210),
+    padding: const EdgeInsets.symmetric(horizontal: 13),
+    decoration: BoxDecoration(
+      color: mapFloatingColor,
+      borderRadius: BorderRadius.circular(999),
+      border: Border.all(color: AppColors.mapButtonBorder),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x80000000),
+          blurRadius: 28,
+          offset: Offset(0, 10),
+        ),
+      ],
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        SizedBox(
+          width: 13,
+          height: 13,
+          child: CircularProgressIndicator(
+            strokeWidth: 1.5,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        const SizedBox(width: 6),
+        Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(
+                text: '현재 위치 ',
+                style: TextStyle(
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const TextSpan(text: '찾는 중'),
+            ],
+          ),
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: AppColors.textPrimary,
+          ),
+        ),
+      ],
+    ),
+  );
 }

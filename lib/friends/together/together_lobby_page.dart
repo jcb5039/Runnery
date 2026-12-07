@@ -15,6 +15,7 @@ import '../data/friend_store.dart';
 import '../data/together_store.dart';
 import '../widgets/friend_widgets.dart';
 import 'together_done_page.dart';
+import '../../home/running/location_permission.dart';
 
 /// 함께 달리기 대기실. 들어와 있는 동안 '준비됐어요'를 알리고, 누구든 시작을 누르면
 /// 대기실에 있는 모두의 폰에서 카운트다운 뒤 러닝이 함께 시작됩니다. 멈추고 끝내는 건 각자 합니다.
@@ -100,16 +101,16 @@ class _TogetherLobbyPageState extends State<TogetherLobbyPage> {
 
   /// 위치 권한을 확인한 뒤 대기실에 들어왔다고 알립니다.
   Future<void> _prepare() async {
-    final ok = await (widget.checkLocation ?? _defaultLocation)();
+    // 위치를 쓸 수 없으면 위치 안내(시안 25-1~25-3)를 띄웁니다.
+    final ok = widget.checkLocation != null
+        ? await widget.checkLocation!()
+        : await ensureRunningLocation(context);
     if (!mounted) return;
     setState(() => _locationOk = ok);
     if (!ok) return;
     await _announce();
     _beat = Timer.periodic(TogetherLobbyPage.heartbeat, (_) => _announce());
   }
-
-  static Future<bool> _defaultLocation() async =>
-      await checkRunningLocation() == RunningLocationState.ready;
 
   Future<void> _announce() async {
     try {

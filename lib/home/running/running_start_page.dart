@@ -51,6 +51,12 @@ abstract final class RunningConfig {
   /// 정확도 반경이 이보다 큰 좌표는 거리에서 제외합니다.
   static const maxAccuracyMeters = 25.0;
 
+  /// 러닝 중 GPS 안내(시안 26-3, 26-4): 정확도가 [maxAccuracyMeters]보다 나쁜 상태가 이만큼 이어지면 '약해요'.
+  static const gpsWeakAfter = Duration(seconds: 10);
+
+  /// 위치가 이만큼 들어오지 않으면 '끊겼어요'.
+  static const gpsLostAfter = Duration(seconds: 15);
+
   /// 이보다 짧은 이동은 제자리 GPS 흔들림으로 보고 누적을 미룹니다.
   static const minSegmentMeters = 3.0;
 
@@ -583,6 +589,9 @@ class RunningDiagnostics {
   }
 }
 
+/// 러닝 중 GPS 안내 종류(시안 26-3 신호 약함, 26-4 수신 끊김).
+enum GpsNotice { weak, lost }
+
 /// 진행 중인 러닝. GPS 좌표를 걸러 거리를 누적하고 운동 시간을 잽니다.
 class RunningSession extends ChangeNotifier {
   RunningSession({
@@ -632,6 +641,46 @@ class RunningSession extends ChangeNotifier {
 
   /// 경로 문제 원인을 가리기 위한 진단 기록(기록 파일에만 저장).
   final diagnostics = RunningDiagnostics();
+
+  /// 마지막으로 좌표가 들어온 시각(정확도와 무관)과, 정확도가 나쁜 좌표가 이어지기 시작한 시각.
+  DateTime? _lastFixAt, _weakSince;
+  GpsNotice? _gpsNotice;
+
+  /// '확인'을 눌러 이번 러닝에서는 다시 띄우지 않을 안내.
+  final Set<GpsNotice> _dismissedNotices = {};
+
+  /// 지금 보여 줄 GPS 안내. 달리는 중(자동 일시정지 제외)에만 생기고, 신호가 돌아오면 저절로 사라집니다.
+  GpsNotice? get gpsNotice => _gpsNotice;
+
+  /// 안내의 '확인': 이번 러닝에서는 같은 안내를 다시 띄우지 않습니다.
+  void dismissGpsNotice() {
+    final n = _gpsNotice;
+    if (n == null) return;
+    _dismissedNotices.add(n);
+    _gpsNotice = null;
+    notifyListeners();
+  }
+
+  void _checkGpsNotice() {
+    final now = _now();
+    GpsNotice? next;
+    if (_status == RunningStatus.running && !_autoPaused) {
+      final last = _lastFixAt ?? _startedAt;
+      if (_gpsError != null ||
+          (last != null &&
+              now.difference(last) >= RunningConfig.gpsLostAfter)) {
+        next = GpsNotice.lost;
+      } else if (_weakSince case final since?
+          when now.difference(since) >= RunningConfig.gpsWeakAfter) {
+        next = GpsNotice.weak;
+      }
+    }
+    if (_dismissedNotices.contains(next)) next = null;
+    _gpsNotice = next;
+  }
+
+  @visibleForTesting
+  void checkGpsNotice() => _checkGpsNotice();
 
   RunningStatus get status => _status;
 
@@ -690,6 +739,7 @@ class RunningSession extends ChangeNotifier {
     _ticker = Timer.periodic(const Duration(milliseconds: 500), (_) {
       _checkAutoPause();
       _checkRunningFast();
+      _checkGpsNotice();
       notifyListeners();
     });
     _status = RunningStatus.running;
@@ -854,6 +904,11 @@ class RunningSession extends ChangeNotifier {
     diagnostics.positionReceived();
     _lastPosition = position;
     _gpsError = null;
+    _lastFixAt = _now();
+    final bad =
+        position.accuracy <= 0 ||
+        position.accuracy > RunningConfig.maxAccuracyMeters;
+    _weakSince = bad ? (_weakSince ?? _now()) : null;
     // 일시정지 중에도 GPS는 켜 두어 재개 직후 바로 위치를 잡습니다.
     if (_status == RunningStatus.running) _track(position);
     notifyListeners();
@@ -1642,6 +1697,17 @@ class _RunningStartPageState extends State<RunningStartPage>
               onOpenQuest: _openQuestPage,
             ),
           ),
+          // 러닝 중 GPS 안내(시안 26-3, 26-4): 위 카드 아래쪽에 띄웁니다.
+          if (_session.gpsNotice case final notice?)
+            Positioned(
+              left: 12,
+              right: 12,
+              top: MediaQuery.paddingOf(context).top + 163,
+              child: GpsNoticeCard(
+                notice: notice,
+                onDismiss: _session.dismissGpsNotice,
+              ),
+            ),
           if (focus > 0)
             Positioned.fill(
               child: IgnorePointer(
@@ -2788,4 +2854,106 @@ class RouteThumbnailPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(RouteThumbnailPainter old) => true;
+}
+
+/// 러닝 중 GPS 안내 카드(시안 26-3 신호 약함, 26-4 수신 끊김). 기록은 멈추지 않고 이어집니다.
+class GpsNoticeCard extends StatelessWidget {
+  const GpsNoticeCard({
+    super.key,
+    required this.notice,
+    required this.onDismiss,
+  });
+
+  final GpsNotice notice;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final (icon, title, body) = switch (notice) {
+      GpsNotice.weak => (
+        Icons.gps_not_fixed,
+        'GPS 신호가 약해요',
+        '기록은 계속하고 있어요. 하늘이 트인 곳으로 가면 더 정확해져요.',
+      ),
+      GpsNotice.lost => (
+        Icons.location_off_outlined,
+        '위치 신호가 끊겼어요',
+        '지금까지 기록은 그대로예요. 터널 · 지하를 벗어나 신호가 잡히면 이어서 기록해요.',
+      ),
+    };
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
+        decoration: BoxDecoration(
+          color: AppColors.card.withValues(alpha: 0.94),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: AppColors.borderDefault),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x80000000),
+              blurRadius: 28,
+              offset: Offset(0, 10),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: AppColors.borderDefault),
+              ),
+              child: Icon(icon, size: 20, color: AppColors.textPrimary),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 15,
+                      height: 1.3,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.225,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    body,
+                    style: TextStyle(
+                      fontSize: 13,
+                      height: 1.4,
+                      letterSpacing: -0.13,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(
+              height: 44,
+              child: TextButton(
+                onPressed: onDismiss,
+                style: TextButton.styleFrom(
+                  foregroundColor: AppColors.textPrimary,
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  minimumSize: const Size(44, 44),
+                ),
+                child: const Text(
+                  '확인',
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

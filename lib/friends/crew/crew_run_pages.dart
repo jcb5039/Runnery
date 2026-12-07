@@ -22,7 +22,6 @@ import '../../home/running/running_home_page.dart'
         RunningMode,
         RunningStartOptions,
         StatusChip,
-        checkRunningLocation,
         runningLocationActive;
 import '../../record/list/detail/record_detail_page.dart' show RecordRouteMap;
 import '../../home/running/running_start_page.dart';
@@ -32,6 +31,7 @@ import '../../record/models/running_record.dart' show clockText;
 import '../data/crew_store.dart';
 import '../data/friend_store.dart';
 import '../widgets/friend_widgets.dart';
+import '../../home/running/location_permission.dart';
 import 'crew_team_result_page.dart' show teamClock;
 
 /// 대기실 이름표 색 16가지(시안 17-12-1). 번호는 서버의 색 번호와 같습니다.
@@ -1218,8 +1218,8 @@ class CrewLobbyPage extends StatefulWidget {
   static const countdownSeconds = 3;
 
   /// [checkLocation]을 넣지 않았을 때 쓰는 위치 확인. 채팅방에서 연 대기실을 시험할 때만 바꿉니다.
-  static Future<bool> Function() defaultCheckLocation = () async =>
-      await checkRunningLocation() == RunningLocationState.ready;
+  /// 없으면 위치 안내(시안 25-1~25-3)를 띄우는 [ensureRunningLocation]을 씁니다.
+  static Future<bool> Function()? defaultCheckLocation;
 
   @override
   State<CrewLobbyPage> createState() => _CrewLobbyPageState();
@@ -1275,7 +1275,10 @@ class _CrewLobbyPageState extends State<CrewLobbyPage> {
   }
 
   Future<void> _checkLocation() async {
-    final check = widget.checkLocation ?? CrewLobbyPage.defaultCheckLocation;
+    final check =
+        widget.checkLocation ??
+        CrewLobbyPage.defaultCheckLocation ??
+        () => ensureRunningLocation(context);
     bool ok;
     try {
       ok = await check();

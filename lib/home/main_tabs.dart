@@ -12,6 +12,7 @@ import '../friends/together/together_invite.dart';
 import '../profile/profile_main_page.dart';
 import '../record/list/record_list_page.dart';
 import 'home_page.dart';
+import 'running/location_permission.dart';
 
 /// 홈·기록·(친구)·내 정보 탭을 한 번만 만들어 두고 효과 없이 바로 바꿉니다.
 /// 친구 탭은 [FriendsFeature.available]이 켜져 있을 때만 있습니다(지금은 켜짐, 탭 5개).
@@ -24,6 +25,9 @@ class MainTabs extends StatefulWidget {
 
   /// 0 홈, 1 기록, 2 친구, 3 내 정보 순서이고, 친구 기능이 꺼져 있으면 친구 탭이 빠지며 뒤 번호가 당겨집니다.
   final int initialIndex;
+
+  /// 테스트에서 끕니다.
+  static bool showLocationIntro = true;
 
   @override
   State<MainTabs> createState() => _MainTabsState();
@@ -82,6 +86,12 @@ class _MainTabsState extends State<MainTabs> {
     super.initState();
     // 처음 보이는 탭도 사용 통계에 알립니다.
     AppAnalytics.instance.screen(_screens[_index]);
+    // 위치를 아직 묻지 않았으면 처음 한 번 위치정보 사용 안내(시안 25-1)를 보여 줍니다.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && MainTabs.showLocationIntro) {
+        maybeShowLocationIntro(context);
+      }
+    });
   }
 
   void _go(int index) {

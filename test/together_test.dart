@@ -9,10 +9,18 @@ import 'package:jump/friends/together/together_invite.dart';
 import 'package:jump/friends/together/together_lobby_page.dart';
 import 'package:jump/friends/together/together_new_page.dart';
 import 'package:jump/record/models/running_record.dart';
+import 'package:jump/home/running/location_permission.dart';
 
 import 'support/fake_friend_backend.dart';
+import 'support/fake_location_access.dart';
 
 void main() {
+  // 대기실은 위치를 쓸 수 있을 때 열리는 화면이라, 위치 안내(25-1~25-3)가 끼어들지 않게 둡니다.
+  setUp(
+    () => LocationAccess.instance = FakeLocationAccess(LocationStatus.ready),
+  );
+  tearDown(() => LocationAccess.instance = const LocationAccess());
+
   const minji = PublicProfile(uid: 'u1', name: '김민지', id: 'minji_run');
   const haeun = PublicProfile(uid: 'u2', name: '박하은', id: 'haeun_run');
 
