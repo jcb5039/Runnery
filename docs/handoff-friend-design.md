@@ -51,4 +51,4 @@
 - 하단 알림(SnackBar) 금지 — 실패·안내는 누른 곳 바로 아래 빨간 글씨(`lib/design_system/inline_notice.dart`). `test/inline_notice_test.dart`가 막음.
 - 커밋은 시킬 때만, 푸시는 '푸시해'라고 할 때만. 커밋 메시지 끝에 `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 - 폰 설치(사용자가 원할 때): 아이폰 `flutter build ios --release` 후 `xcrun devicectl device install app --device 00008120-001919CE0182201E build/ios/iphoneos/Runner.app`, 갤럭시 `flutter build apk --release` 후 `~/Library/Android/sdk/platform-tools/adb -s R3CR70VKSCT install -r build/app/outputs/flutter-apk/app-release.apk`. `flutter install`은 기록을 지우니 쓰지 않기.
-- 큰 작업이 끝나면 저장소 `MEMORY.md`에 날짜와 결정을 남기고, 브레인(`~/.brain/wiki/projects/personal/runnery.md`) 갱신 여부를 묻기.
+- 큰 작업이 끝나면 저장소 `MEMORY.md`에 날짜와 결정을 남기고, 브레인(`~/.brain/wiki/projects/personal/jump.md`) 갱신 여부를 묻기.

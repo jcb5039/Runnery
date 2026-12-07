@@ -312,7 +312,7 @@
 - **Firebase에 등록된 iOS 번들 ID가 잘못돼 있습니다**: `com.example.runneryNew.JumpLiveActivity`(다이내믹 아일랜드 확장 주소). 앱 본체는 `com.example.runneryNew`(맥에서 무료 계정으로 빌드할 때는 각자 개인 번들 ID). 지금은 경고만 나오고 로그인·동기화는 됩니다. 출시 전에 Firebase 콘솔에서 앱 본체 주소로 iOS 앱을 다시 등록해야 합니다.
 - **지도 지명 깜빡임 원인 확인·수정**: (1) 내 위치 점을 지도 데이터(GeoJSON)로 그려, 위치가 바뀔 때마다 지도 엔진이 모든 글자를 다시 배치했습니다 → 지도 엔진 기본 위치 표시(`myLocationEnabled`, 색은 `AppDelegate`에서 주황)로 바꿈. (2) GPS 흔들림에 지도가 1초마다 몇 픽셀씩 따라 움직여 글자가 떨려 보였습니다 → `JumpMapController.follow`로 10m 넘게 움직였을 때만 따라감. (3) 러닝 중 경로는 5초마다 다시 그림(`routeUpdateInterval`, 기록은 1초마다). 퍼지는 동그라미 애니메이션은 없어졌습니다.
 - 10월 11일 항목 중 바뀐 것: 러닝 중 GPS 정확도는 다시 `bestForNavigation`(지그재그 방지, 다른 화면은 `best`), 러닝 화면은 다시 화면 켜 두기(`wakelock_plus`), 점 간격은 GPS 오차의 절반(3~10m), 속도는 10초 묶음 안 점 사이 속도의 가운데 값(10월 16일). 자동 일시정지 해제는 아이폰이 주는 속도 0.8m/s 이상이 5초 이어질 때(속도를 모를 때만 10m 기준), 신호가 나쁘면(실내) 일시정지하지 않음(10월 12~13일).
-- 브랜치: `first-test`는 중간고사 발표용(Firebase 없음, 폰에만 저장)이라 건드리지 않고, 앞으로의 작업은 `firebase` 브랜치에 올립니다. 저장소 주소는 `github.com/jcb5039/Runnery`로 옮겼습니다.
+- 브랜치: `first-test`는 중간고사 발표용(Firebase 없음, 폰에만 저장)이라 건드리지 않고, 앞으로의 작업은 `firebase` 브랜치에 올립니다. 저장소 주소는 `github.com/jcb5039/Runnery`로 옮겼습니다(2026-12-07에 저장소 이름을 바꿔 지금은 `github.com/jcb5039/jump`).
 
 ## 2026-10-17
 
