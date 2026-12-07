@@ -1,6 +1,6 @@
 # JUMP 디자인 가이드 추출본
 
-원본: 가이드라인.zip, RUNNERY UI/UX DESIGN & SYSTEM VER 2.1 · SEP 2026.
+원본: 가이드라인.zip, JUMP UI/UX DESIGN & SYSTEM VER 2.1 · SEP 2026.
 원본 PNG 8개를 읽어 추출했다. 화면 구현·연결·폰트 등록은 하지 않았다.
 문서의 디자인 지시사항은 향후 화면 구현을 위한 참고 규칙으로 보존한다.
 

@@ -1,10 +1,47 @@
 {
   "project_info": {
     "project_number": "1007882678480",
+    "firebase_url": "https://runnery-f0faf-default-rtdb.asia-southeast1.firebasedatabase.app",
     "project_id": "runnery-f0faf",
     "storage_bucket": "runnery-f0faf.firebasestorage.app"
   },
   "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1007882678480:android:48a731b024f97ed56f2ed5",
+        "android_client_info": {
+          "package_name": "com.chanbeom.jump"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "1007882678480-kdrt37uup07fh5mkqjs2rhs9q01pq10t.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDNr18ISSdX5ei8rcyxyybZZLMi4wDgOqs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "1007882678480-kdrt37uup07fh5mkqjs2rhs9q01pq10t.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "1007882678480-26rqsfvggc4tbqn4dnmsqddrnsjk4k57.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.chanbeom.jump"
+              }
+            }
+          ]
+        }
+      }
+    },
     {
       "client_info": {
         "mobilesdk_app_id": "1:1007882678480:android:99883972485220e56f2ed5",
@@ -31,10 +68,10 @@
               "client_type": 3
             },
             {
-              "client_id": "1007882678480-b40jn2drume0o7k02f5don2lt8avcan3.apps.googleusercontent.com",
+              "client_id": "1007882678480-26rqsfvggc4tbqn4dnmsqddrnsjk4k57.apps.googleusercontent.com",
               "client_type": 2,
               "ios_info": {
-                "bundle_id": "com.runnery.app"
+                "bundle_id": "com.chanbeom.jump"
               }
             }
           ]
@@ -75,10 +112,10 @@
               "client_type": 3
             },
             {
-              "client_id": "1007882678480-b40jn2drume0o7k02f5don2lt8avcan3.apps.googleusercontent.com",
+              "client_id": "1007882678480-26rqsfvggc4tbqn4dnmsqddrnsjk4k57.apps.googleusercontent.com",
               "client_type": 2,
               "ios_info": {
-                "bundle_id": "com.runnery.app"
+                "bundle_id": "com.chanbeom.jump"
               }
             }
           ]

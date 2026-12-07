@@ -51,7 +51,7 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyDNr18ISSdX5ei8rcyxyybZZLMi4wDgOqs',
-    appId: '1:1007882678480:android:b6c43dee279500116f2ed5',
+    appId: '1:1007882678480:android:48a731b024f97ed56f2ed5',
     messagingSenderId: '1007882678480',
     projectId: 'runnery-f0faf',
     storageBucket: 'runnery-f0faf.firebasestorage.app',
@@ -59,10 +59,10 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyB25kX2deDx9BbB5ki5as_sz1Dm25RHDkI',
-    appId: '1:1007882678480:ios:30f0df08bf90165f6f2ed5',
+    appId: '1:1007882678480:ios:8769efe6d05d49bf6f2ed5',
     messagingSenderId: '1007882678480',
     projectId: 'runnery-f0faf',
     storageBucket: 'runnery-f0faf.firebasestorage.app',
-    iosBundleId: 'com.example.runneryNew.RunneryLiveActivity',
+    iosBundleId: 'com.chanbeom.jump',
   );
 }

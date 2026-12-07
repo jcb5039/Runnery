@@ -1,4 +1,4 @@
-package com.runnery.app
+package com.chanbeom.jump
 
 import io.flutter.embedding.android.FlutterActivity
 
