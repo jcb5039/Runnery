@@ -824,9 +824,19 @@ class CrewStore extends ChangeNotifier {
 
   /// 17-11-1: [month]가 있는 달에 함께 달린 기록. 출발한 날 기준으로 그 달에 든 것만 남깁니다
   /// (자정 무렵 끝난 기록을 놓치지 않도록 앞뒤로 하루씩 넓게 불러옵니다).
-  Future<List<CrewRun>> runsInMonth(String crewId, DateTime month) async {
-    final from = DateTime(month.year, month.month);
-    final to = DateTime(month.year, month.month + 1);
+  Future<List<CrewRun>> runsInMonth(String crewId, DateTime month) =>
+      runsBetween(
+        crewId,
+        DateTime(month.year, month.month),
+        DateTime(month.year, month.month + 1),
+      );
+
+  /// 크루 기록 화면(주간·월간·연간): [from]부터 [to] 전까지 출발한 기록. 방법은 [runsInMonth]와 같습니다.
+  Future<List<CrewRun>> runsBetween(
+    String crewId,
+    DateTime from,
+    DateTime to,
+  ) async {
     final runs = await backend.endedRunsBetween(
       crewId,
       from.subtract(const Duration(days: 1)),
