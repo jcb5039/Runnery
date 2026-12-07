@@ -6,7 +6,7 @@ import 'package:jump/account/account_store.dart';
 import 'package:jump/design_system/app_theme.dart';
 import 'package:jump/login/auth_ui/auth_ui.dart';
 import 'package:jump/login/login.dart';
-import 'package:jump/profile/setting/delete_account_page.dart';
+import 'package:jump/profile/setting/account_manage_pages.dart';
 import 'package:jump/record/data/running_record_store.dart';
 import 'package:jump/record/models/running_record.dart';
 
@@ -182,20 +182,36 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.dark,
-        home: DeleteAccountPage(store: s.account),
+        home: AccountManagePage(store: s.account, onLogout: () {}),
       ),
     );
 
-    expect(find.text('정말 탈퇴할까요?'), findsOneWidget);
-    // 비밀번호 없이 누르면 지우지 않습니다.
-    await tester.tap(find.text('탈퇴하기'));
+    // 29-1 계정 관리 → 29-2 회원탈퇴
+    expect(find.text('@minji_run · minji@example.com'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('회원탈퇴 화면 열기'));
+    await tester.pumpAndSettle();
+    expect(find.text('탈퇴하기 전에\n확인해 주세요'), findsOneWidget);
+    // 29-3 계정 삭제 안내: 확인 체크 전에는 누를 수 없어요.
+    await tester.tap(find.text('다음'));
+    await tester.pumpAndSettle();
+    expect(find.text('남는 정보'), findsOneWidget);
+    await tester.tap(find.text('계정 삭제하기'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AccountDeleteSheet), findsNothing);
+    await tester.tap(find.text('안내를 모두 확인했어요'));
+    await tester.pump();
+    await tester.tap(find.text('계정 삭제하기'));
+    await tester.pumpAndSettle();
+    // 29-4 최종 확인: 비밀번호 없이 누르면 지우지 않습니다.
+    expect(find.text('계정을 삭제할까요?'), findsOneWidget);
+    await tester.tap(find.text('계정 삭제'));
     await tester.pump();
     expect(find.text('비밀번호를 입력해주세요'), findsOneWidget);
     expect(s.server.deletedAccounts, isEmpty);
 
-    await tester.enterText(find.byType(TextFormField), 'runner123');
+    await tester.enterText(find.byType(TextField), 'runner123');
     await tester.runAsync(() async {
-      await tester.tap(find.text('탈퇴하기'));
+      await tester.tap(find.text('계정 삭제'));
       // 테스트를 한꺼번에 돌리면 컴퓨터가 바빠 늦을 수 있어 넉넉히(최대 3초) 기다립니다. 끝나면 바로 나옵니다.
       for (var i = 0; i < 300 && s.server.deletedAccounts.isEmpty; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 10));
@@ -207,10 +223,10 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 50));
     });
     await tester.pumpAndSettle();
-    // 남은 정리(실제 파일 I/O)가 늦으면 로그인 화면이 나올 때까지 조금씩 더 기다립니다(최대 3초).
+    // 남은 정리(실제 파일 I/O)가 늦으면 완료 화면이 나올 때까지 조금씩 더 기다립니다(최대 3초).
     for (
       var i = 0;
-      i < 150 && find.byType(LoginPageV2).evaluate().isEmpty;
+      i < 150 && find.byType(AccountDeletedPage).evaluate().isEmpty;
       i++
     ) {
       await tester.runAsync(
@@ -220,6 +236,10 @@ void main() {
     }
 
     expect(s.server.deletedAccounts, hasLength(1));
+    // 29-5 삭제 완료 → 처음 화면(로그인)
+    expect(find.text('계정이 삭제됐어요'), findsOneWidget);
+    await tester.tap(find.text('처음 화면으로'));
+    await tester.pumpAndSettle();
     expect(find.byType(LoginPageV2), findsOneWidget);
     // 로그인 화면으로 돌아가는 것으로 끝나고, 아래 알림은 띄우지 않아요.
     expect(find.byType(SnackBar), findsNothing);
@@ -243,10 +263,10 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.dark,
-        home: DeleteAccountPage(store: account),
+        home: Scaffold(body: AccountDeleteSheet(store: account)),
       ),
     );
-    expect(find.byType(TextFormField), findsNothing);
+    expect(find.byType(TextField), findsNothing);
     expect(find.textContaining('카카오 로그인 화면이 한 번 더 열려요'), findsOneWidget);
   });
 
@@ -268,10 +288,10 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.dark,
-        home: DeleteAccountPage(store: account),
+        home: Scaffold(body: AccountDeleteSheet(store: account)),
       ),
     );
-    expect(find.byType(TextFormField), findsNothing);
+    expect(find.byType(TextField), findsNothing);
     expect(find.textContaining('Apple 로그인 화면이 한 번 더 열려요'), findsOneWidget);
   });
 
@@ -299,4 +319,19 @@ void main() {
       expect(account.isLoggedIn, isFalse);
     },
   );
+
+  testWidgets('29-2: 탈퇴하면 사라질 기록(총 러닝, 총 거리, 친구)을 보여 줘요', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.dark,
+        home: AccountDeletePage(
+          stats: () async => (runs: 3, km: 12.34, friends: 2),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('3'), findsOneWidget);
+    expect(find.text('12.3'), findsOneWidget);
+    expect(find.text('2'), findsOneWidget);
+  });
 }
