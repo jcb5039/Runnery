@@ -40,7 +40,7 @@ class SignUpDonePage extends StatelessWidget {
               ),
               const SizedBox(height: 16),
             ],
-            const SizedBox(height: 70),
+            const SizedBox(height: 90),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -118,6 +118,8 @@ class SignUpDonePage extends StatelessWidget {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
+                          const Icon(Icons.arrow_forward, size: 18),
+                          const SizedBox(width: 8),
                           Text(
                             '시작하기',
                             style: body(
@@ -125,8 +127,6 @@ class SignUpDonePage extends StatelessWidget {
                               weight: FontWeight.w700,
                             ).copyWith(color: AppColors.background, height: 1),
                           ),
-                          const SizedBox(width: 8),
-                          const Icon(Icons.arrow_forward, size: 18),
                         ],
                       ),
                     ),
