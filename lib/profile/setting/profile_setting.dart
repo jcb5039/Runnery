@@ -44,6 +44,9 @@ class ProfileSettings extends ChangeNotifier {
   /// 화면 모드. 처음에는 라이트이고, '시스템 설정'이면 아이폰 설정을 따릅니다.
   String themeMode = '라이트';
 
+  /// 위치정보 사용 안내(시안 25-1)를 처음 홈에 들어올 때 이미 보여 줬는지. 한 번만 보여 줍니다.
+  bool locationIntroShown = false;
+
   /// 17-19 알림에서 '모두 읽음'을 누른 때. 이 뒤에 생긴 알림에 빨간 점을 붙입니다.
   DateTime? noticesReadAt;
 
@@ -77,6 +80,8 @@ class ProfileSettings extends ChangeNotifier {
       calorieQuest = json['calorieQuest'] as bool? ?? calorieQuest;
       stretch = json['stretch'] as bool? ?? stretch;
       analytics = json['analytics'] as bool? ?? analytics;
+      locationIntroShown =
+          json['locationIntroShown'] as bool? ?? locationIntroShown;
       calorieQuestPeriod = CalorieQuestPeriod.fromLabel(
         json['calorieQuestPeriod'] as String?,
       );
@@ -110,6 +115,7 @@ class ProfileSettings extends ChangeNotifier {
           'calorieQuest': calorieQuest,
           'stretch': stretch,
           'analytics': analytics,
+          'locationIntroShown': locationIntroShown,
           'calorieQuestPeriod': calorieQuestPeriod.label,
           'countdown': countdown,
           'themeMode': themeMode,
