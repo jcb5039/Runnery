@@ -6,6 +6,8 @@ import '../design_system/app_colors.dart';
 import '../design_system/app_text_styles.dart';
 import 'data/record_stats.dart';
 import 'models/running_record.dart';
+import '../design_system/empty_state.dart';
+import '../home/running/stretch/stretch_pages.dart' show openRunStart;
 
 /// RecordListPageV2의 통계 본문. 주간·월간 합계를 지난 기간과 비교합니다.
 class RecordStatsView extends StatefulWidget {
@@ -80,23 +82,39 @@ class _RecordStatsViewState extends State<RecordStatsView> {
             ],
           ),
         ),
-        const SizedBox(height: 10),
-        _CompareCard(stats: stats),
-        const SizedBox(height: 2),
-        _Grid(stats: stats),
-        const SizedBox(height: 16),
-        _Legend(stats: stats),
-        const SizedBox(height: 8),
-        Semantics(
-          label:
-              '누적 거리 그래프. ${stats.currentLabel} ${stats.current.km.toStringAsFixed(2)} km, '
-              '${stats.previousLabel} ${stats.previous.km.toStringAsFixed(2)} km',
-          child: SizedBox(
-            height: 140,
-            child: CustomPaint(painter: _ChartPainter(stats)),
+        // 시안 27-2: 이 기간에 달린 기록이 없으면 비교 대신 안내.
+        if (stats.current.runs == 0) ...[
+          const SizedBox(height: 44),
+          EmptyState(
+            icon: Icons.insights_outlined,
+            title: '${stats.currentLabel} 기록이 없어요',
+            body:
+                '달리면 ${stats.previousLabel}${stats.isWeek ? '와' : '과'} 비교해서 성장 중인지\n정체 중인지 알려드려요.',
+            actionLabel: stats.isCurrent ? '러닝 시작' : null,
+            actionIcon: Icons.play_arrow_rounded,
+            orange: true,
+            onAction: () => openRunStart(context),
           ),
-        ),
-        const SizedBox(height: 8),
+          const SizedBox(height: 24),
+        ] else ...[
+          const SizedBox(height: 10),
+          _CompareCard(stats: stats),
+          const SizedBox(height: 2),
+          _Grid(stats: stats),
+          const SizedBox(height: 16),
+          _Legend(stats: stats),
+          const SizedBox(height: 8),
+          Semantics(
+            label:
+                '누적 거리 그래프. ${stats.currentLabel} ${stats.current.km.toStringAsFixed(2)} km, '
+                '${stats.previousLabel} ${stats.previous.km.toStringAsFixed(2)} km',
+            child: SizedBox(
+              height: 140,
+              child: CustomPaint(painter: _ChartPainter(stats)),
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
       ],
     );
   }

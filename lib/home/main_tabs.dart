@@ -13,6 +13,8 @@ import '../profile/profile_main_page.dart';
 import '../record/list/record_list_page.dart';
 import 'home_page.dart';
 import 'running/location_permission.dart';
+import '../account/account_store.dart';
+import '../login/sign_up/sign_up_done.dart';
 
 /// 홈·기록·(친구)·내 정보 탭을 한 번만 만들어 두고 효과 없이 바로 바꿉니다.
 /// 친구 탭은 [FriendsFeature.available]이 켜져 있을 때만 있습니다(지금은 켜짐, 탭 5개).
@@ -87,11 +89,24 @@ class _MainTabsState extends State<MainTabs> {
     // 처음 보이는 탭도 사용 통계에 알립니다.
     AppAnalytics.instance.screen(_screens[_index]);
     // 위치를 아직 묻지 않았으면 처음 한 번 위치정보 사용 안내(시안 25-1)를 보여 줍니다.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && MainTabs.showLocationIntro) {
-        maybeShowLocationIntro(context);
-      }
-    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _welcome());
+  }
+
+  /// 방금 가입했으면 가입 완료(시안 28-1)를 먼저, 이어서 위치를 아직 묻지 않았으면 위치정보 사용 안내(25-1)를 한 번.
+  Future<void> _welcome() async {
+    final account = AccountStore.instance;
+    if (account.justSignedUp) {
+      account.justSignedUp = false;
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          fullscreenDialog: true,
+          builder: (_) => SignUpDonePage(name: account.current?.name ?? ''),
+        ),
+      );
+    }
+    if (mounted && MainTabs.showLocationIntro) {
+      await maybeShowLocationIntro(context);
+    }
   }
 
   void _go(int index) {

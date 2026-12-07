@@ -4,6 +4,8 @@ import '../design_system/app_colors.dart';
 
 import 'list/record_list_page.dart';
 import 'list/detail/record_detail_page.dart';
+import '../design_system/empty_state.dart';
+import '../home/running/stretch/stretch_pages.dart' show openRunStart;
 
 /// 단독 라우트 또는 RecordListPageV2의 달력 본문으로 사용할 수 있습니다.
 class RecordCalendarPage extends StatefulWidget {
@@ -56,6 +58,15 @@ class _RecordCalendarPageState extends State<RecordCalendarPage> {
     Navigator.of(context).push<void>(
       MaterialPageRoute(builder: (_) => RecordDetailPage(record: record)),
     );
+  }
+
+  /// 보고 있는 달에 달린 날이 하나도 없는지.
+  bool get _monthEmpty {
+    final days = DateUtils.getDaysInMonth(month.year, month.month);
+    for (var d = 1; d <= days; d++) {
+      if (_on(DateTime(month.year, month.month, d)).isNotEmpty) return false;
+    }
+    return true;
   }
 
   @override
@@ -188,7 +199,21 @@ class _RecordCalendarPageState extends State<RecordCalendarPage> {
         ),
         const SizedBox(height: 22),
         Divider(height: 1, color: recordLine),
-        if (runs.isEmpty)
+        // 시안 27-4: 이 달에 달린 날이 하나도 없으면 안내와 러닝 시작.
+        if (_monthEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 36, bottom: 24),
+            child: EmptyState(
+              icon: Icons.calendar_month_outlined,
+              title: '${month.month}월에는 달린 날이 없어요',
+              body: '달린 날에는 그날의 경로가 날짜 위에 그려져요.',
+              actionLabel: '러닝 시작',
+              actionIcon: Icons.play_arrow_rounded,
+              orange: true,
+              onAction: () => openRunStart(context),
+            ),
+          )
+        else if (runs.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 44),
             child: Text(
