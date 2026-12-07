@@ -34,7 +34,7 @@ void main() {
     tester,
   ) async {
     await open(tester);
-    expect(find.text('친구를 추가하고 함께 달려요'), findsOneWidget);
+    expect(find.text('아직 친구들의 러닝이 없어요'), findsOneWidget);
     // 시안처럼 피드 위 안내 칸 없이, 친구 추가 버튼에 빨간 점만 붙습니다.
     expect(find.text('확인하기'), findsNothing);
     expect(find.byKey(const ValueKey('friend-add-dot')), findsOneWidget);

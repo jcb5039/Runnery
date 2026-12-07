@@ -12,6 +12,7 @@ import '../../../design_system/app_text_styles.dart';
 import '../running_home_page.dart';
 import '../running_start_page.dart' show WhiteButton, runningNumberStyle;
 import 'stretch_figure.dart';
+import '../../../profile/setting/profile_setting.dart';
 
 /// 스트레칭 동작 하나.
 class StretchMove {
@@ -1261,3 +1262,9 @@ class _StartSlab extends StatelessWidget {
     ),
   );
 }
+
+/// 홈의 '러닝'과 같은 길로 러닝 시작 화면을 엽니다(설정에서 스트레칭 안내를 켰으면 스트레칭부터).
+/// 빈 화면의 '러닝 시작' 버튼(시안 27-x)이 씁니다.
+Future<void> openRunStart(BuildContext context) => Navigator.of(context).push(
+  ProfileSettings.instance.stretch ? stretchIntroRoute() : runningHomeRoute(),
+);

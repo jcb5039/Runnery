@@ -341,6 +341,32 @@ class _ProfileMailPageState extends State<ProfileMailPage> {
                     fit: StackFit.expand,
                     children: [
                       _RunningRoutesMap(records: _records),
+                      // 시안 27-5: 아직 달린 길이 없으면 지도 위에 안내.
+                      if (_routeCount == 0)
+                        Align(
+                          alignment: const Alignment(0, -0.35),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                '아직 그려진 길이 없어요',
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                '달린 길이 여기에 겹겹이 쌓여요',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       DecoratedBox(
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
