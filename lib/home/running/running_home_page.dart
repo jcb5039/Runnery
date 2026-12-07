@@ -29,6 +29,7 @@ import '../../profile/setting/profile_setting.dart';
 import '../../record/data/route_smoothing.dart';
 import 'calorie_quest.dart';
 import 'running_start_page.dart';
+import 'location_permission.dart';
 
 enum RunningMode { free, distanceGoal, timeGoal }
 
@@ -128,16 +129,13 @@ enum RunningLocationState {
 /// 러닝 화면이 '화면이 꺼져도 받기' 설정으로 통로를 새로 열게 합니다.
 final runningLocationActive = ValueNotifier<bool>(false);
 
-/// 위치 서비스와 권한을 확인하고, 아직 묻지 않았으면 권한을 요청합니다.
-/// 러닝 시작 화면과 함께 달리기 대기실이 함께 씁니다.
+/// 위치 서비스와 권한을 확인합니다. 권한 창은 띄우지 않습니다.
+/// 권한을 묻는 일은 위치정보 사용 안내(시안 25-1, [ensureRunningLocation])에서 '계속'을 누를 때만 합니다.
 Future<RunningLocationState> checkRunningLocation() async {
   if (!await Geolocator.isLocationServiceEnabled()) {
     return RunningLocationState.serviceDisabled;
   }
-  var permission = await Geolocator.checkPermission();
-  if (permission == LocationPermission.denied) {
-    permission = await Geolocator.requestPermission();
-  }
+  final permission = await Geolocator.checkPermission();
   return switch (permission) {
     LocationPermission.whileInUse ||
     LocationPermission.always => RunningLocationState.ready,
@@ -301,8 +299,11 @@ class _RunningHomePageState extends State<RunningHomePage> {
       await _startLocation();
       if (!mounted) return;
       if (_locationState != RunningLocationState.ready) {
-        _showLocationProblem();
-        return;
+        // 위치 안내(시안 25-1~25-3)를 띄우고, 쓸 수 있게 되면 이어서 시작합니다.
+        final ok = await ensureRunningLocation(context);
+        if (!mounted || !ok) return;
+        await _startLocation();
+        if (!mounted || _locationState != RunningLocationState.ready) return;
       }
     }
     if (_settings.countdownSeconds == 0) {
@@ -350,36 +351,6 @@ class _RunningHomePageState extends State<RunningHomePage> {
     if (!mounted) return;
     setState(() => _countingDown = false);
     _startLocation();
-  }
-
-  Future<void> _showLocationProblem() async {
-    final serviceOff = _locationState == RunningLocationState.serviceDisabled;
-    final openSettings = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppColors.sheet,
-        title: Text(serviceOff ? '위치 서비스가 꺼져 있어요' : '위치 권한이 필요해요'),
-        content: Text(
-          serviceOff
-              ? '설정에서 위치 서비스를 켜면 달린 거리를 기록할 수 있어요.'
-              : '설정에서 위치 접근을 허용하면 달린 거리를 기록할 수 있어요.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('닫기'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('설정 열기'),
-          ),
-        ],
-      ),
-    );
-    if (openSettings != true) return;
-    serviceOff
-        ? await Geolocator.openLocationSettings()
-        : await Geolocator.openAppSettings();
   }
 
   // ── 화면 ────────────────────────────────────────────
