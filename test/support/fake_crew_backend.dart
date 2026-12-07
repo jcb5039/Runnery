@@ -547,6 +547,15 @@ class FakeCrewBackend implements CrewBackend {
   /// 이 가짜는 요청한 사람을 [actor]로 알아야 해서, 테스트에서 부르기 전에 정해 둡니다.
   String actor = '';
 
+  /// 이 횟수만큼 crewRun을 '사람이 몰려 실패'([CrewRetryException])로 돌려줍니다(몰릴 때 다시 보내기 시험).
+  int busyTimes = 0;
+
+  /// '사람이 몰려 실패'를 돌려줄 요청(비어 있으면 모든 요청).
+  Set<String> busyActions = {};
+
+  /// crewRun을 받은 횟수(요청 이름별).
+  final Map<String, int> runCalls = {};
+
   @override
   Future<({String crewId, String runId})?> myRunLock(String uid) async {
     final key = runnerLocks[uid];
@@ -568,6 +577,12 @@ class FakeCrewBackend implements CrewBackend {
     bool? voteEnd,
   }) async {
     final uid = actor;
+    runCalls[action] = (runCalls[action] ?? 0) + 1;
+    if (busyTimes > 0 &&
+        (busyActions.isEmpty || busyActions.contains(action))) {
+      busyTimes--;
+      throw const CrewRetryException(CrewRetryException.crowded);
+    }
     // 마지막으로 받은 요청(시험에서 앱이 무엇을 보냈는지 확인).
     lastRunGroups = groups;
     final crew = crewById[crewId];

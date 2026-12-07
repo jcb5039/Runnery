@@ -5,6 +5,7 @@ const {
   CLEANUP_AFTER_MS,
   STILL_RUNNING_MS,
   meters,
+  dropSpikes,
   parseLiveRoute,
   privateRoute,
   routeDoc,
@@ -74,4 +75,17 @@ test('팀이 끝나고 1시간이 지나면 실시간 상태를 지우고, 아�
   assert.deepStrictEqual(decideCleanup(endedAt, lives, later), { remove: ['a', 'b'], done: true });
   const running = [...lives, { uid: 'c', updatedAt: later - STILL_RUNNING_MS / 2 }];
   assert.deepStrictEqual(decideCleanup(endedAt, running, later), { remove: ['a', 'b'], done: false });
+});
+
+test('혼자 멀리 튀었다 돌아온 점은 길에서 빼요(2026-12-07 순간이동 실험)', () => {
+  const route = straight(10, 15);
+  const jumped = [...route.slice(0, 5), [route[4][0] + 0.03, route[4][1] + 0.03], ...route.slice(5)];
+  assert.deepStrictEqual(dropSpikes(jumped), route);
+  // 앱을 꺼 둔 사이 멀리 이동해서 돌아오지 않은 길은 그대로 둡니다.
+  const moved = [...route.slice(0, 5), ...route.slice(5).map(([a, b]) => [a + 0.03, b])];
+  assert.deepStrictEqual(dropSpikes(moved), moved);
+  // 팀 기록에 남길 길(privateRoute)도 튄 점을 빼고 만듭니다.
+  const long = straight(60, 15);
+  const spiked = [...long.slice(0, 30), [long[29][0], long[29][1] + 0.05], ...long.slice(30)];
+  assert.deepStrictEqual(privateRoute(spiked), privateRoute(long));
 });

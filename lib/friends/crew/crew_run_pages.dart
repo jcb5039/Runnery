@@ -550,12 +550,25 @@ class CrewRunCard extends StatelessWidget {
     required this.onJoin,
     required this.onOpen,
     this.onRecord,
+    this.onEndTeam,
+    this.joining = false,
+    this.ending = false,
     this.mine = false,
   });
 
   final String crewId, runId, title;
   final DateTime at;
   final CrewStore store;
+
+  /// 팀 끝내기(러닝 진행 중이고 내가 팀 끝내기를 맡았을 때만 버튼이 보임, 2026-12-07 시안 B안).
+  /// 결과 화면에서 그냥 나왔어도 채팅방에서 팀을 끝낼 수 있게 합니다.
+  final ValueChanged<CrewRun>? onEndTeam;
+
+  /// 참여를 보내는 중이면 true('들어가는 중', 몰리면 앱이 몇 번 다시 보내서 몇 초 걸림).
+  final bool joining;
+
+  /// 팀 끝내기를 보내는 중이면 true(버튼을 누를 수 없음).
+  final bool ending;
 
   /// 참여 버튼(아직 참여하지 않았을 때).
   final ValueChanged<CrewRun> onJoin;
@@ -748,7 +761,24 @@ class CrewRunCard extends StatelessWidget {
               ],
               if (running > 0) ...[
                 const SizedBox(height: 10),
-                Text('$running명이 함께 달리고 있어요', style: caption),
+                // B안(2026-12-07): 팀 끝내기를 맡은 사람에게만, 아직 달리는 다른 팀원이 있을 때 줄 오른쪽 끝에.
+                if (onEndTeam != null &&
+                    run.teamLead == me &&
+                    run.stillRunning.any((m) => m != me))
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text('$running명이 함께 달리고 있어요', style: caption),
+                      ),
+                      const SizedBox(width: 8),
+                      FriendPillButton(
+                        label: '팀 끝내기',
+                        onPressed: ending ? null : () => onEndTeam!(run),
+                      ),
+                    ],
+                  )
+                else
+                  Text('$running명이 함께 달리고 있어요', style: caption),
               ],
             ],
             if (run != null && action != null) ...[
@@ -757,10 +787,16 @@ class CrewRunCard extends StatelessWidget {
                 width: double.infinity,
                 height: 44,
                 child: FilledButton(
-                  onPressed: () => joined ? onOpen(run) : onJoin(run),
+                  onPressed: joining
+                      ? null
+                      : () => joined ? onOpen(run) : onJoin(run),
                   style: FilledButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     foregroundColor: const Color(0xFF0B0B0B),
+                    disabledBackgroundColor: AppColors.primary.withValues(
+                      alpha: 0.6,
+                    ),
+                    disabledForegroundColor: const Color(0xFF0B0B0B),
                     shape: const StadiumBorder(),
                     textStyle: const TextStyle(
                       fontSize: 15,
@@ -768,7 +804,22 @@ class CrewRunCard extends StatelessWidget {
                       letterSpacing: -0.15,
                     ),
                   ),
-                  child: Text(action),
+                  child: joining && !joined
+                      ? const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            SizedBox.square(
+                              dimension: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Color(0xFF0B0B0B),
+                              ),
+                            ),
+                            SizedBox(width: 8),
+                            Text('들어가는 중'),
+                          ],
+                        )
+                      : Text(action),
                 ),
               ),
               if (!joined && run.isOpen) ...[
@@ -1438,10 +1489,30 @@ class _CrewLobbyPageState extends State<CrewLobbyPage> {
     }
   }
 
+  /// 서버에 보내는 중인 색·조. 그 동그라미·버튼에 도는 표시를 둡니다(몰리면 앱이 몇 번 다시 보내느라
+  /// 몇 초 걸려서, 2026-12-07).
+  int? _pendingColor, _pendingGroup;
+
   /// 대기실의 색 동그라미를 누르면 바로 내 색을 바꿉니다(2026-12-05 색 고르기 창 대신).
   void _setColor(CrewRun run, int color, {String at = 'me'}) {
-    if (!run.isOpen || color == run.colorOf(_me)) return;
-    unawaited(_act(() => _store.setRunColor(run, color), at: at));
+    if (_busy || !run.isOpen || color == run.colorOf(_me)) return;
+    setState(() => _pendingColor = color);
+    unawaited(
+      _act(() => _store.setRunColor(run, color), at: at).whenComplete(() {
+        if (mounted) setState(() => _pendingColor = null);
+      }),
+    );
+  }
+
+  /// 큰 모집에서 [g]번 조로 들어가거나 옮깁니다.
+  void _setGroup(CrewRun run, int g) {
+    if (_busy) return;
+    setState(() => _pendingGroup = g);
+    unawaited(
+      _act(() => _store.setRunGroup(run, g), at: 'me').whenComplete(() {
+        if (mounted) setState(() => _pendingGroup = null);
+      }),
+    );
   }
 
   /// 지도 바탕(시안 17-9-1). 테스트처럼 지도를 끈 곳에서는 바탕색만 둡니다.
@@ -1593,25 +1664,35 @@ class _CrewLobbyPageState extends State<CrewLobbyPage> {
                               mainAxisSize: MainAxisSize.min,
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Text.rich(
-                                  TextSpan(
-                                    children: [
+                                // 큰 모집의 '100/100'처럼 길어지면 줄바꿈하지 않고 고리 안에 들어가게 글자만 줄입니다
+                                // (2026-12-07, 예전에는 마지막 0이 아래 줄로 밀림).
+                                SizedBox(
+                                  width: ringSize * 0.82,
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text.rich(
+                                      maxLines: 1,
+                                      softWrap: false,
                                       TextSpan(
-                                        text: '${run.members.length}',
-                                        style: runningNumberStyle(
-                                          ringSize * 0.47,
-                                          weight: FontWeight.w600,
-                                        ).copyWith(height: 0.8),
+                                        children: [
+                                          TextSpan(
+                                            text: '${run.members.length}',
+                                            style: runningNumberStyle(
+                                              ringSize * 0.47,
+                                              weight: FontWeight.w600,
+                                            ).copyWith(height: 0.8),
+                                          ),
+                                          TextSpan(
+                                            text: '/${run.capacity}',
+                                            style: runningNumberStyle(
+                                              ringSize * 0.22,
+                                              weight: FontWeight.w600,
+                                              color: AppColors.textTertiary,
+                                            ).copyWith(height: 0.8),
+                                          ),
+                                        ],
                                       ),
-                                      TextSpan(
-                                        text: '/${run.capacity}',
-                                        style: runningNumberStyle(
-                                          ringSize * 0.22,
-                                          weight: FontWeight.w600,
-                                          color: AppColors.textTertiary,
-                                        ).copyWith(height: 0.8),
-                                      ),
-                                    ],
+                                    ),
                                   ),
                                 ),
                                 const SizedBox(height: 18),
@@ -1690,6 +1771,7 @@ class _CrewLobbyPageState extends State<CrewLobbyPage> {
                     me: _me,
                     store: _store,
                     onPick: _busy ? null : (c) => _setColor(run, c),
+                    pending: _pendingColor,
                   ),
                 ],
                 NoticeSlot(
@@ -1889,14 +1971,15 @@ class _CrewLobbyPageState extends State<CrewLobbyPage> {
                 Text('자리 없음', style: small)
               else if (run.isOpen)
                 OutlinedButton(
-                  onPressed: _busy
-                      ? null
-                      : () => _act(() => _store.setRunGroup(run, g), at: 'me'),
+                  onPressed: _busy ? null : () => _setGroup(run, g),
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size(0, 32),
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     tapTargetSize: MaterialTapTargetSize.padded,
                     foregroundColor: AppColors.textPrimary,
+                    disabledForegroundColor: _pendingGroup == g
+                        ? AppColors.textPrimary
+                        : null,
                     side: BorderSide(color: AppColors.borderDefault),
                     shape: const StadiumBorder(),
                     textStyle: const TextStyle(
@@ -1904,7 +1987,22 @@ class _CrewLobbyPageState extends State<CrewLobbyPage> {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  child: Text(hasGroup ? '옮기기' : '들어가기'),
+                  child: _pendingGroup == g
+                      ? Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            SizedBox.square(
+                              dimension: 12,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            const Text('옮기는 중'),
+                          ],
+                        )
+                      : Text(hasGroup ? '옮기기' : '들어가기'),
                 ),
               const SizedBox(width: 12),
             ],
@@ -1940,6 +2038,7 @@ class _CrewLobbyPageState extends State<CrewLobbyPage> {
                       me: _me,
                       store: _store,
                       onPick: _busy ? null : (c) => _setColor(run, c),
+                      pending: _pendingColor,
                     ),
                   ],
                 ],
@@ -2192,6 +2291,7 @@ class _ColorRow extends StatelessWidget {
     required this.me,
     required this.store,
     required this.onPick,
+    this.pending,
   });
 
   final CrewRun run;
@@ -2200,6 +2300,9 @@ class _ColorRow extends StatelessWidget {
 
   /// 색을 눌렀을 때. 서버에 보내는 중이면 null(누를 수 없음).
   final ValueChanged<int>? onPick;
+
+  /// 서버에 보내는 중인 색. 그 동그라미에 도는 표시를 둡니다(몰리면 몇 초 걸려서, 2026-12-07).
+  final int? pending;
 
   @override
   Widget build(BuildContext context) {
@@ -2247,7 +2350,15 @@ class _ColorRow extends StatelessWidget {
                 border: takenBy == null ? null : Border.all(color: c, width: 2),
                 image: avatarPhoto(photo),
               ),
-              child: takenBy != null
+              child: pending == i && takenBy == null
+                  ? SizedBox.square(
+                      dimension: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: _onColor(c),
+                      ),
+                    )
+                  : takenBy != null
                   ? photo != null
                         ? null
                         : Text(
@@ -2270,6 +2381,52 @@ class _ColorRow extends StatelessWidget {
   }
 }
 
+/// '팀을 끝낼까요?' 확인 창. 결과 화면 맨 위 줄과 채팅방의 '러닝 진행 중' 카드가 함께 씁니다.
+/// [running]은 아직 달리는 팀원 수(나 빼고). '팀 끝내기'를 누르면 true.
+Future<bool> confirmEndTeam(BuildContext context, int running) async {
+  final ok = await showModalBottomSheet<bool>(
+    context: context,
+    backgroundColor: AppColors.sheet,
+    showDragHandle: true,
+    builder: (context) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 10, 24, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              '팀을 끝낼까요?',
+              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              '팀 기록은 지금까지의 기록으로 남아요. 아직 달리는 $running명은 각자 계속 달리고, 원할 때 끝낼 수 있어요.',
+              style: TextStyle(
+                fontSize: 15,
+                height: 1.5,
+                color: AppColors.textSecondary,
+              ),
+            ),
+            const SizedBox(height: 26),
+            FriendSheetButton(
+              label: '팀 끝내기',
+              filled: true,
+              onPressed: () => Navigator.pop(context, true),
+            ),
+            const SizedBox(height: 10),
+            FriendSheetButton(
+              label: '취소',
+              onPressed: () => Navigator.pop(context, false),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+  return ok == true;
+}
+
 /// 결과 화면 기록 카드 맨 위 줄의 크루 팀 기록 안내(지도를 가리지 않게 카드 안에 둡니다).
 /// 팀장(팀장이 나갔으면 넘겨받은 사람)은 아직 달리는 사람이 있으면 줄 오른쪽 끝의 '팀 끝내기'를 누를 수 있습니다.
 class CrewTeamBanner extends StatefulWidget {
@@ -2290,47 +2447,8 @@ class _CrewTeamBannerState extends State<CrewTeamBanner> {
   String? _error;
 
   Future<void> _end(BuildContext context, CrewRun run, int running) async {
-    final ok = await showModalBottomSheet<bool>(
-      context: context,
-      backgroundColor: AppColors.sheet,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 10, 24, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                '팀을 끝낼까요?',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                '팀 기록은 지금까지의 기록으로 남아요. 아직 달리는 $running명은 각자 계속 달리고, 원할 때 끝낼 수 있어요.',
-                style: TextStyle(
-                  fontSize: 15,
-                  height: 1.5,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 26),
-              FriendSheetButton(
-                label: '팀 끝내기',
-                filled: true,
-                onPressed: () => Navigator.pop(context, true),
-              ),
-              const SizedBox(height: 10),
-              FriendSheetButton(
-                label: '취소',
-                onPressed: () => Navigator.pop(context, false),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-    if (ok != true || !mounted) return;
+    final ok = await confirmEndTeam(context, running);
+    if (!ok || !mounted) return;
     setState(() => _error = null);
     try {
       await _store.endTeam(run.crewId, run.id);
@@ -2340,69 +2458,98 @@ class _CrewTeamBannerState extends State<CrewTeamBanner> {
   }
 
   @override
-  Widget build(BuildContext context) => StreamBuilder<CrewRun?>(
-    stream: _store.watchRun(link.crewId, link.runId),
-    builder: (context, snapshot) {
-      final run = snapshot.data;
-      if (run == null) return const SizedBox.shrink();
-      final me = _store.me?.uid ?? '';
-      final running = [
-        for (final m in run.stillRunning)
-          if (m != me) m,
-      ];
-      // 팀장이 나가면 팀 끝내기를 넘겨받은 사람(가장 먼저 들어온, 아직 달리는 사람)이 팀을 끝냅니다.
-      final lead = run.teamLead == me;
-      final String text;
-      Widget? action;
-      if (run.isEnded) {
-        text =
-            '${link.crewName} 팀 기록이 끝났어요 · 함께 ${run.teamKm.toStringAsFixed(2)} km. '
-            '크루방 서랍에서 볼 수 있어요';
-      } else if (running.isEmpty) {
-        text = '${link.crewName} 크루와 함께 달렸어요';
-      } else if (lead) {
-        text = run.host == me
-            ? '팀원 ${running.length}명이 아직 달리고 있어요'
-            : '팀장이 나가서 팀 끝내기를 맡았어요 · 팀원 ${running.length}명이 달리는 중';
-        action = FriendPillButton(
-          label: '팀 끝내기',
-          onPressed: () => _end(context, run, running.length),
-        );
-      } else {
-        text = '${_store.nameOf(run.teamLead)} 님이 팀을 끝내면 팀 기록이 정리돼요';
-      }
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  Icons.groups_outlined,
-                  size: 18,
-                  color: AppColors.textSecondary,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    text,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      height: 1.4,
-                      fontWeight: FontWeight.w600,
+  // 내 끝내기를 팀 기록에 올리는 중인지(CrewStore.finishPending)도 보여 주려고 저장소 변화를 함께 듣습니다.
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _store,
+    builder: (context, _) => StreamBuilder<CrewRun?>(
+      stream: _store.watchRun(link.crewId, link.runId),
+      builder: (context, snapshot) {
+        final run = snapshot.data;
+        if (run == null) return const SizedBox.shrink();
+        final me = _store.me?.uid ?? '';
+        final running = [
+          for (final m in run.stillRunning)
+            if (m != me) m,
+        ];
+        // 2026-12-07: 몰리거나 인터넷이 없어 내 끝내기를 아직 못 올렸으면 그 상태를 먼저 보여 줍니다
+        // (앱이 성공할 때까지 다시 보냄). 올라가면 아래의 원래 문구로 돌아갑니다.
+        final pending =
+            _store.finishPending(run.id) && !run.results.containsKey(me);
+        final delayed = pending && _store.finishDelayed(run.id);
+        // 팀장이 나가면 팀 끝내기를 넘겨받은 사람(가장 먼저 들어온, 아직 달리는 사람)이 팀을 끝냅니다.
+        final lead = run.teamLead == me;
+        final String text;
+        Widget? action;
+        if (run.isEnded) {
+          text =
+              '${link.crewName} 팀 기록이 끝났어요 · 함께 ${run.teamKm.toStringAsFixed(2)} km. '
+              '크루방 서랍에서 볼 수 있어요';
+        } else if (running.isEmpty) {
+          text = '${link.crewName} 크루와 함께 달렸어요';
+        } else if (lead) {
+          text = run.host == me
+              ? '팀원 ${running.length}명이 아직 달리고 있어요'
+              : '팀장이 나가서 팀 끝내기를 맡았어요 · 팀원 ${running.length}명이 달리는 중';
+          action = FriendPillButton(
+            label: '팀 끝내기',
+            onPressed: () => _end(context, run, running.length),
+          );
+        } else {
+          text = '${_store.nameOf(run.teamLead)} 님이 팀을 끝내면 팀 기록이 정리돼요';
+        }
+        final shown = !pending
+            ? text
+            : delayed
+            ? '팀 기록에 아직 못 올렸어요 · 자동으로 다시 올려요'
+            : '팀 기록에 올리는 중이에요';
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  if (pending && !delayed)
+                    SizedBox.square(
+                      dimension: 18,
+                      child: Padding(
+                        padding: const EdgeInsets.all(2),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    )
+                  else
+                    Icon(
+                      delayed ? Icons.refresh_rounded : Icons.groups_outlined,
+                      size: 18,
+                      color: delayed
+                          ? AppColors.textPrimary
+                          : AppColors.textSecondary,
+                    ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      shown,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        height: 1.4,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
-                ),
-                if (action != null) ...[const SizedBox(width: 8), action],
-              ],
-            ),
-            if (action != null) InlineNotice(_error, textAlign: TextAlign.end),
-          ],
-        ),
-      );
-    },
+                  if (action != null) ...[const SizedBox(width: 8), action],
+                ],
+              ),
+              if (action != null)
+                InlineNotice(_error, textAlign: TextAlign.end),
+            ],
+          ),
+        );
+      },
+    ),
   );
 }
 

@@ -1756,6 +1756,9 @@ abstract final class RouteWidth {
   static const detail = 4.5;
   static const running = 4.0;
   static const preview = 3.0;
+
+  /// 크루 팀 기록 지도. 여러 사람 길만 보여 주므로(끝난 자리 점은 한 사람을 골랐을 때만) 조금 굵게 그립니다.
+  static const team = 5.5;
 }
 
 enum MapMarkerKind { start, finish, pause }
@@ -1797,6 +1800,7 @@ class MapFriend {
     this.dim = false,
     this.hollow = false,
     this.showName = true,
+    this.showDot = true,
   });
   final LatLng point;
   final String name;
@@ -1813,6 +1817,9 @@ class MapFriend {
 
   /// 이름 칩을 붙일지. 여러 사람이 한곳에 모여 칩이 겹칠 때 끕니다.
   final bool showName;
+
+  /// 지금(끝난) 자리 점을 그릴지. 팀 기록 '전체'에서는 점이 겹쳐 길이 가려져서 끕니다(2026-12-07).
+  final bool showDot;
 }
 
 /// 지도 스타일에 넣는 색 글자(#RRGGBB).
@@ -2022,7 +2029,7 @@ class _JumpMapState extends State<JumpMap> {
     ].join('/');
     final friendSignature = [
       for (final f in widget.friends)
-        '${f.name}${f.point}${f.route.length}${f.color?.toARGB32()}${f.dim}${f.hollow}${f.showName}',
+        '${f.name}${f.point}${f.route.length}${f.color?.toARGB32()}${f.dim}${f.hollow}${f.showName}${f.showDot}',
     ].join('/');
     final sentAt = _routeSentAt;
     final waiting =
@@ -2154,7 +2161,9 @@ class _JumpMapState extends State<JumpMap> {
         }
       }
       final dim = {'dim': ?(f.dim ? true : null)};
-      features.add(_feature(_point(f.point), {'icon': dot, ...dim}));
+      if (f.showDot) {
+        features.add(_feature(_point(f.point), {'icon': dot, ...dim}));
+      }
       if (f.showName) {
         features.add(
           _feature(_point(f.point), {'icon': id, 'chip': true, ...dim}),

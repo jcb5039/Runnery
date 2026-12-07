@@ -1,7 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show StringCharacters;
+import 'package:path_provider/path_provider.dart';
 
 import 'crew_backend.dart';
 import 'crew_models.dart';
@@ -9,18 +13,23 @@ import 'friend_store.dart';
 import 'friend_models.dart' show LiveRun, TogetherResult;
 import 'together_live.dart' show LiveChannel;
 
-export 'crew_backend.dart' show CrewBackend;
+export 'crew_backend.dart' show CrewBackend, CrewRetryException;
 export 'crew_models.dart';
 
 /// 크루 탭이 보여 주는 내 크루, 받은 크루 초대, 안 읽은 메시지 수. 서버가 원본이고 폰에는 저장하지 않습니다.
+/// 예외는 팀 기록에 아직 못 올린 내 끝내기 하나뿐입니다(`crew_finish_pending.json`, 2026-12-07).
 class CrewStore extends ChangeNotifier {
   CrewStore({
     CrewBackend? backend,
     PublicProfile? Function()? me,
     DateTime Function()? clock,
+    Future<Directory> Function()? directory,
+    Future<void> Function(Duration)? wait,
   }) : _backend = backend,
        _me = me ?? FriendStore.loggedIn,
-       _clock = clock ?? DateTime.now;
+       _clock = clock ?? DateTime.now,
+       _directory = directory ?? getApplicationDocumentsDirectory,
+       _wait = wait ?? ((d) => Future<void>.delayed(d));
 
   /// 앱 전체가 쓰는 저장소. 테스트에서만 교체합니다.
   static CrewStore instance = CrewStore();
@@ -28,6 +37,11 @@ class CrewStore extends ChangeNotifier {
   CrewBackend? _backend;
   final PublicProfile? Function() _me;
   final DateTime Function() _clock;
+  final Future<Directory> Function() _directory;
+
+  /// 다시 보내기 전에 기다리기. 테스트는 바로 넘어가게 바꿉니다.
+  final Future<void> Function(Duration) _wait;
+  final _random = math.Random();
 
   CrewBackend get backend => _backend ??= FirebaseCrewBackend();
 
@@ -148,7 +162,9 @@ class CrewStore extends ChangeNotifier {
             notifyListeners();
           },
         );
-    // 앱을 꺼서 러닝 화면이 사라진 함께 달리기가 있으면 빠져나옵니다.
+    // 지난번에 팀 기록에 못 올린 끝내기를 다시 보내고, 앱을 꺼서 러닝 화면이 사라진 함께 달리기가 있으면
+    // 빠져나옵니다(못 올린 끝내기가 있는 모집은 빠지지 않고 끝내기를 보냅니다).
+    unawaited(_resumeFinishes(me.uid));
     unawaited(quitAbandonedRun());
     _inviteSub ??= backend.watchInvites(me.uid).listen((invites) {
       if (me.uid != _owner) return;
@@ -482,26 +498,60 @@ class CrewStore extends ChangeNotifier {
     return backend.runAction(crewId, 'create', title: text, groups: names);
   }
 
+  /// 서버가 바쁠 때 다시 보내기 전에 기다리는 시간들(약 15초). 사람이 몰리면 모집 문서 하나를 서로 기다리다
+  /// 실패해서(2026-12-06·07 더미 99명 실험, QA.md), 같은 요청을 조금씩 간격을 벌려 다시 보냅니다.
+  static const retryDelays = [
+    Duration(milliseconds: 500),
+    Duration(seconds: 1),
+    Duration(seconds: 2),
+    Duration(seconds: 3),
+    Duration(seconds: 4),
+    Duration(seconds: 5),
+  ];
+
+  /// [retryDelays]에 0.7~1.3배를 곱합니다. 몰린 사람들이 같은 순간에 다시 보내지 않게 합니다.
+  Duration _jitter(Duration d) => d * (0.7 + _random.nextDouble() * 0.6);
+
+  /// [send]를 보내고, 서버가 바쁘거나 연결이 잠깐 끊겨 실패하면([CrewRetryException]) [retryDelays]만큼
+  /// 기다렸다가 다시 보냅니다. 끝내 안 되면 '사람이 몰렸어요. 다시 눌러 주세요'(또는 인터넷 문구)를 던집니다.
+  /// 여러 번 받아도 같은 결과인 요청(참여·조·색·나가기·팀 끝내기·투표)에만 씁니다.
+  Future<T> _retrying<T>(Future<T> Function() send) async {
+    for (var attempt = 0; ; attempt++) {
+      try {
+        return await send();
+      } on CrewRetryException {
+        if (attempt >= retryDelays.length) rethrow;
+        await _wait(_jitter(retryDelays[attempt]));
+      }
+    }
+  }
+
   Future<void> joinRun(CrewRun run) async {
     _require();
-    await backend.runAction(run.crewId, 'join', runId: run.id);
+    await _retrying(() => backend.runAction(run.crewId, 'join', runId: run.id));
   }
 
   Future<void> setRunColor(CrewRun run, int color) async {
     _require();
-    await backend.runAction(run.crewId, 'color', runId: run.id, color: color);
+    await _retrying(
+      () => backend.runAction(run.crewId, 'color', runId: run.id, color: color),
+    );
   }
 
   /// 큰 모집에서 [group]번 조에 들어가거나 옮깁니다.
   Future<void> setRunGroup(CrewRun run, int group) async {
     _require();
-    await backend.runAction(run.crewId, 'group', runId: run.id, group: group);
+    await _retrying(
+      () => backend.runAction(run.crewId, 'group', runId: run.id, group: group),
+    );
   }
 
   /// 대기실을 나갑니다. 팀장이면 모집이 없어집니다.
   Future<void> leaveRun(CrewRun run) async {
     _require();
-    await backend.runAction(run.crewId, 'leave', runId: run.id);
+    await _retrying(
+      () => backend.runAction(run.crewId, 'leave', runId: run.id),
+    );
   }
 
   /// 대기실에 있는 동안 '여기 있어요'를 걸어 둡니다. 앱이 꺼지면 30초 뒤 서버가 모집에서 뺍니다
@@ -544,6 +594,9 @@ class CrewStore extends ChangeNotifier {
         return;
       }
       if (!run.isStarted || run.results.containsKey(me.uid)) return;
+      // 팀 기록에 못 올린 끝내기가 있으면 빠지지 않고 그 끝내기를 보냅니다([_resumeFinishes]).
+      await _loadFinishes();
+      if (_finishes.containsKey(lock.runId)) return;
       await backend.runAction(lock.crewId, 'quit', runId: lock.runId);
     } on FriendException {
       // 인터넷이 없으면 다음에 앱을 켤 때 다시 확인합니다.
@@ -557,8 +610,143 @@ class CrewStore extends ChangeNotifier {
     await backend.runAction(run.crewId, 'start', runId: run.id);
   }
 
+  /// 팀 기록에 아직 못 올린 내 끝내기(모집 번호 → 보낼 것). 폰 파일에도 적어 앱을 껐다 켜도 다시 보냅니다.
+  /// 몰릴 때 동시에 끝내면 대부분 실패했는데 앱이 조용히 버려 팀 기록에서 빠졌어요(2026-12-07, QA.md).
+  final Map<String, _PendingFinish> _finishes = {};
+
+  /// 몇 번 보내도 안 돼서 '아직 못 올렸어요'로 보여 줄 모집.
+  final Set<String> _finishDelayed = {};
+
+  /// 지금 다시 보내고 있는 모집(같은 끝내기를 두 번 돌리지 않게).
+  final Set<String> _finishSending = {};
+  Future<void>? _finishesLoading;
+
+  /// 파일 쓰기를 차례대로(마지막에 쓴 것이 지금 상태가 되게) 잇습니다.
+  Future<void> _finishWriting = Future<void>.value();
+
+  /// 이 모집의 내 끝내기를 아직 팀 기록에 못 올렸으면 true(보내는 중 포함).
+  bool finishPending(String runId) => _finishes.containsKey(runId);
+
+  /// 몇 번 다시 보내도 아직 못 올렸으면 true. 결과 화면이 '팀 기록에 아직 못 올렸어요'를 보여 줍니다.
+  bool finishDelayed(String runId) => _finishDelayed.contains(runId);
+
+  /// 끝내기를 이만큼 보내도 안 되면 '아직 못 올렸어요'로 바꿉니다.
+  static const finishDelayedAfter = 3;
+
+  /// 끝내기를 다시 보내는 간격(마지막 값으로 계속). 앱을 켜 둔 동안 성공할 때까지 보냅니다.
+  static const finishRetryDelays = [
+    Duration(seconds: 1),
+    Duration(seconds: 2),
+    Duration(seconds: 4),
+    Duration(seconds: 8),
+    Duration(seconds: 15),
+    Duration(seconds: 30),
+    Duration(seconds: 60),
+  ];
+
+  /// 앱을 켜 둔 동안 한 번에 다시 보내는 최대 횟수(약 45분). 넘으면 다음에 앱을 켤 때 이어서 보냅니다.
+  static const finishMaxAttempts = 50;
+
+  static const _finishFile = 'crew_finish_pending.json';
+
+  Future<File> _pendingFile() async =>
+      File('${(await _directory()).path}/$_finishFile');
+
+  /// 지금 못 올린 끝내기를 폰 파일에 적습니다(보내기를 기다리게 하지 않도록 뒤에서 차례대로).
+  void _saveFinishes() {
+    _finishWriting = _finishWriting.then((_) => _writeFinishes());
+  }
+
+  Future<void> _writeFinishes() async {
+    try {
+      final file = await _pendingFile();
+      if (_finishes.isEmpty) {
+        if (await file.exists()) await file.delete();
+        return;
+      }
+      final tmp = File('${file.path}.tmp');
+      await tmp.writeAsString(
+        jsonEncode({
+          for (final MapEntry(:key, :value) in _finishes.entries)
+            key: value.toJson(),
+        }),
+      );
+      await tmp.rename(file.path);
+    } catch (_) {
+      // 파일에 못 적어도 앱을 켜 둔 동안은 다시 보냅니다.
+    }
+  }
+
+  /// 폰 파일에 남은 끝내기를 한 번만 읽습니다.
+  Future<void> _loadFinishes() => _finishesLoading ??= () async {
+    try {
+      final file = await _pendingFile();
+      if (await file.exists()) {
+        final data = jsonDecode(await file.readAsString());
+        if (data is Map) {
+          for (final MapEntry(:key, :value) in data.entries) {
+            final p = _PendingFinish.fromJson(value);
+            if (p != null) _finishes.putIfAbsent('$key', () => p);
+          }
+        }
+      }
+    } catch (_) {
+      // 파일이 없거나 깨졌으면 다시 보낼 것이 없습니다.
+    }
+  }();
+
+  /// 앱을 켤 때 파일에 남은 내 끝내기를 읽어 다시 보내기 시작합니다.
+  Future<void> _resumeFinishes(String uid) async {
+    await _loadFinishes();
+    for (final MapEntry(:key, :value) in _finishes.entries.toList()) {
+      if (value.uid == uid) unawaited(_sendFinish(key));
+    }
+  }
+
+  /// 못 올린 끝내기 하나를 성공할 때까지 보냅니다. 서버가 받아 주지 않는 끝내기(이미 빠진 모집 등)는 버립니다.
+  Future<void> _sendFinish(String runId) async {
+    if (!_finishSending.add(runId)) return;
+    try {
+      for (var attempt = 0; attempt < finishMaxAttempts; attempt++) {
+        final p = _finishes[runId];
+        final me = this.me;
+        if (p == null || me == null || me.uid != p.uid) return;
+        try {
+          await backend.runAction(
+            p.crewId,
+            'finish',
+            runId: runId,
+            result: p.result,
+          );
+          _finishes.remove(runId);
+          _finishDelayed.remove(runId);
+          _saveFinishes();
+          notifyListeners();
+          return;
+        } on CrewRetryException {
+          if (attempt + 1 >= finishDelayedAfter && _finishDelayed.add(runId)) {
+            notifyListeners();
+          }
+          final i = attempt.clamp(0, finishRetryDelays.length - 1);
+          await _wait(_jitter(finishRetryDelays[i]));
+        } on FriendException {
+          // 서버가 받아 주지 않는 끝내기는 다시 보내도 같아서 버립니다.
+          _finishes.remove(runId);
+          _finishDelayed.remove(runId);
+          _saveFinishes();
+          notifyListeners();
+          rethrow;
+        }
+      }
+    } finally {
+      _finishSending.remove(runId);
+    }
+  }
+
   /// 내 러닝을 끝내고 저장한 뒤 부릅니다. 모두 끝내면 팀 기록도 저절로 끝납니다.
   /// 내 실시간 상태(지나간 길)는 남겨 둡니다(팀이 끝나고 1시간 뒤 서버가 정리).
+  /// 먼저 폰에 '올릴 끝내기'로 적어 두고 보냅니다. 서버가 바쁘거나 인터넷이 없으면 성공할 때까지 다시 보내고,
+  /// 앱을 껐다 켜도 이어서 보냅니다. 돌려주는 Future는 팀 기록에 올라가면 끝납니다.
   Future<void> finishRun(
     String crewId,
     String runId, {
@@ -567,11 +755,10 @@ class CrewStore extends ChangeNotifier {
     required int movingSeconds,
     required int kcal,
   }) async {
-    _require();
-    await backend.runAction(
-      crewId,
-      'finish',
-      runId: runId,
+    final me = _require();
+    _finishes[runId] = _PendingFinish(
+      uid: me.uid,
+      crewId: crewId,
       result: TogetherResult(
         recordId: recordId,
         distanceKm: distanceKm,
@@ -580,6 +767,11 @@ class CrewStore extends ChangeNotifier {
         finishedAt: now,
       ),
     );
+    _finishDelayed.remove(runId);
+    notifyListeners();
+    // 바로 보내고, 폰 파일에는 뒤에서 적습니다(앱이 꺼져도 다음에 켤 때 이어서 보내려고).
+    _saveFinishes();
+    await _sendFinish(runId);
     // 내 지나간 길(실시간 상태)은 지우지 않습니다. 팀원들이 끝난 자리까지 볼 수 있고, 팀이 끝나면
     // 서버가 팀 기록에 옮긴 뒤 1시간 뒤에 정리합니다.
   }
@@ -587,13 +779,15 @@ class CrewStore extends ChangeNotifier {
   /// 팀장이 팀을 끝냅니다. 아직 달리는 사람은 그때의 기록으로 팀 기록에 남고, 각자 계속 달릴 수 있습니다.
   Future<void> endTeam(String crewId, String runId) async {
     _require();
-    await backend.runAction(crewId, 'end', runId: runId);
+    await _retrying(() => backend.runAction(crewId, 'end', runId: runId));
   }
 
   /// 종료 투표에 답합니다. [end]면 '종료', 아니면 '끝내지 않기'.
   Future<void> voteRun(String crewId, String runId, {required bool end}) async {
     _require();
-    await backend.runAction(crewId, 'vote', runId: runId, voteEnd: end);
+    await _retrying(
+      () => backend.runAction(crewId, 'vote', runId: runId, voteEnd: end),
+    );
   }
 
   /// 17-19 알림: 내 크루들에서 모으는 중인 함께 달리기와 [since] 이후 끝난 함께 달리기.
@@ -763,3 +957,48 @@ class _CrewRunChannel implements LiveChannel {
 /// 함께 달리기를 한 때(출발 시각, 없으면 끝난 시각).
 DateTime crewRunDay(CrewRun r) =>
     r.startedAt ?? r.endedAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+
+/// 팀 기록에 아직 못 올린 내 끝내기 하나(폰 파일 `crew_finish_pending.json`의 한 줄).
+class _PendingFinish {
+  const _PendingFinish({
+    required this.uid,
+    required this.crewId,
+    required this.result,
+  });
+
+  final String uid, crewId;
+  final TogetherResult result;
+
+  Map<String, Object> toJson() => {
+    'uid': uid,
+    'crewId': crewId,
+    'recordId': result.recordId,
+    'distanceKm': result.distanceKm,
+    'movingSeconds': result.movingSeconds,
+    'kcal': result.kcal,
+    'finishedAt': result.finishedAt.millisecondsSinceEpoch,
+  };
+
+  static _PendingFinish? fromJson(Object? value) {
+    if (value is! Map) return null;
+    final uid = value['uid'], crewId = value['crewId'];
+    if (uid is! String || crewId is! String) return null;
+    final km = value['distanceKm'], sec = value['movingSeconds'];
+    final kcal = value['kcal'], at = value['finishedAt'];
+    return _PendingFinish(
+      uid: uid,
+      crewId: crewId,
+      result: TogetherResult(
+        recordId: value['recordId'] is String
+            ? value['recordId'] as String
+            : '',
+        distanceKm: km is num ? km.toDouble() : 0,
+        movingSeconds: sec is num ? sec.toInt() : 0,
+        kcal: kcal is num ? kcal.toInt() : 0,
+        finishedAt: DateTime.fromMillisecondsSinceEpoch(
+          at is num ? at.toInt() : 0,
+        ),
+      ),
+    );
+  }
+}

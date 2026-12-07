@@ -9,6 +9,7 @@ import 'crew_models.dart';
 import 'dev_functions.dart';
 import 'friend_backend.dart' show FirebaseFriendBackend, FriendException;
 import 'friend_models.dart' show LiveRun, PublicProfile, TogetherResult;
+import 'route_spikes.dart';
 import 'rtdb_live.dart';
 
 /// 크루 서버와 주고받는 부분. 앱은 Firestore 구현을 쓰고, 테스트는 가짜로 바꿔 씁니다.
@@ -848,10 +849,11 @@ class FirebaseCrewBackend implements CrewBackend {
               return CrewRunRoute(
                 uid: doc.id,
                 color: (doc.data()['color'] as num?)?.toInt() ?? 0,
-                points: [
+                // 이미 저장된 길에 튄 점이 있어도 지도에 대각선이 생기지 않게 거릅니다.
+                points: dropSpikes([
                   for (var i = 0; i + 1 < flat.length; i += 2)
                     (flat[i], flat[i + 1]),
-                ],
+                ]),
               );
             }(),
         };
@@ -975,9 +977,32 @@ class FirebaseCrewBackend implements CrewBackend {
               .timeout(_timeout);
       return '${response.data['runId'] ?? runId ?? ''}';
     } on FirebaseFunctionsException catch (e) {
-      throw FriendException(e.message ?? '잠시 후 다시 시도해주세요');
+      throw switch (e.code) {
+        'internal' || 'aborted' || 'resource-exhausted' =>
+          const CrewRetryException(CrewRetryException.crowded),
+        'unavailable' ||
+        'deadline-exceeded' => const CrewRetryException('인터넷 연결을 확인해주세요'),
+        _ => FriendException(e.message ?? '잠시 후 다시 시도해주세요'),
+      };
+    } on TimeoutException {
+      throw const CrewRetryException('인터넷 연결을 확인해주세요');
+    } on FriendException catch (e) {
+      // 실험용 앱의 직접 부르기(dev_functions.dart)는 서버의 '잠시 후 다시 시도해주세요'를 그대로 줍니다.
+      if (e.message == '잠시 후 다시 시도해주세요') {
+        throw const CrewRetryException(CrewRetryException.crowded);
+      }
+      rethrow;
     } catch (e) {
       throw _error(e, '잠시 후 다시 시도해주세요');
     }
   }
+}
+
+/// 서버가 바쁘거나(사람이 몰려 모집 문서를 기다리다 시간이 다 됨) 연결이 잠깐 끊겨 실패한 크루 모집 요청.
+/// 같은 요청을 다시 보내도 됩니다. [CrewStore]가 잠깐씩 기다렸다가 몇 번 다시 보냅니다(2026-12-07, QA.md).
+class CrewRetryException extends FriendException {
+  const CrewRetryException(super.message);
+
+  /// 몇 번 다시 보내도 안 될 때 누른 곳 아래에 보여 주는 문구.
+  static const crowded = '사람이 몰렸어요. 다시 눌러 주세요';
 }

@@ -29,7 +29,7 @@
               ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180"
             },
             "at": {
-              ".validate": "newData.val() == now"
+              ".validate": "newData.val() == now && (!data.exists() || now - data.val() >= 2000)"
             },
             "$other": {
               ".validate": false

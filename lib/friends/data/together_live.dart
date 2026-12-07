@@ -139,6 +139,10 @@ class TogetherLive extends ChangeNotifier {
   /// 멈춰 있어서 바뀐 게 없어도 이 간격마다 올려, 친구 폰이 '신호 없음'으로 보지 않게 합니다.
   static const heartbeat = Duration(seconds: 15);
 
+  /// 두 번 올리는 사이의 최소 간격. 크루 실시간 위치(RTDB) 보안 규칙이 2초 안에 다시 보낸 상태를 받지 않아서
+  /// (너무 자주 보내는 앱 막기, 2026-12-07), 끝낼 때 마지막 위치를 올리기 전에 이만큼 기다립니다.
+  static const minGap = Duration(seconds: 2);
+
   /// 친구 소식이 이보다 오래 없으면 '신호 없음'.
   static const lostAfter = Duration(seconds: 30);
 
@@ -216,6 +220,12 @@ class TogetherLive extends ChangeNotifier {
       return;
     }
     if (force && !changed) return;
+    if (force && sentAt != null) {
+      final wait = minGap - now.difference(sentAt);
+      if (wait > Duration.zero && wait <= minGap) {
+        await Future<void>.delayed(wait);
+      }
+    }
     _sending = true;
     try {
       await _channel.send(mine, sentPoints: _sentPoints);

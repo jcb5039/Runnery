@@ -1,4 +1,5 @@
 import 'friend_models.dart' show LiveRun;
+import 'route_spikes.dart';
 
 /// 크루 함께 달리기의 실시간 상태를 Realtime Database(RTDB)에 두는 모양(서버에 닿지 않는 부분).
 ///
@@ -107,15 +108,20 @@ abstract final class RtdbLive {
     final d = state is Map ? state : const {};
     final km = d['km'], sec = d['sec'], lat = d['lat'], lng = d['lng'];
     final at = d['at'];
+    // 튄 위치(순간이동)는 길에서 빼고, 지금 위치가 튀었으면 길의 마지막 점에 둡니다(route_spikes.dart).
+    final points = dropSpikes(
+      cache == null ? routeFrom(route) : cache.of(uid, route),
+    );
     return LiveRun(
       uid: uid,
       distanceKm: km is num ? km.toDouble() : 0,
       movingSeconds: sec is num ? sec.toInt() : 0,
       paused: d['paused'] == true,
-      position: lat is num && lng is num
-          ? (lat.toDouble(), lng.toDouble())
-          : null,
-      route: cache == null ? routeFrom(route) : cache.of(uid, route),
+      position: steadyPosition(
+        lat is num && lng is num ? (lat.toDouble(), lng.toDouble()) : null,
+        points,
+      ),
+      route: points,
       updatedAt: at is num
           ? DateTime.fromMillisecondsSinceEpoch(at.toInt())
           : null,

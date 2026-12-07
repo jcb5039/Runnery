@@ -93,6 +93,13 @@ test('준비 완료와 상관없이 나갈 수 있어요', () => {
   assert.deepStrictEqual(r.lockClear, ['b']);
 });
 
+test('이미 나간 사람이 나가기를 다시 보내도 오류 없이 넘어가요(몰릴 때 앱이 다시 보냄)', () => {
+  const run = open({ members: ['a'] });
+  assert.deepStrictEqual(decide({ ...base, action: 'leave', uid: 'b', run }), {});
+  // 나가기가 아닌 요청은 그대로 막습니다.
+  assert.throws(() => decide({ ...base, action: 'color', uid: 'b', run, data: { color: 3 } }), /참여하지 않았어요/);
+});
+
 test('들어오면 바로 준비된 것으로 적혀서 예전 앱 팀장도 시작할 수 있어요', () => {
   const r = decide({ ...base, action: 'join', uid: 'b', run: open() });
   assert.strictEqual(r.run.ready.b, true);
