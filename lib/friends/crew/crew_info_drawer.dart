@@ -8,16 +8,14 @@ import '../../design_system/app_colors.dart';
 import '../../design_system/inline_notice.dart';
 import '../../home/running/running_start_page.dart' show runningNumberStyle;
 import '../../record/list/detail/record_detail_page.dart' show recordDelete;
-import '../../record/models/running_record.dart' show clockText;
 import '../data/crew_store.dart';
 import '../data/friend_store.dart';
 import '../widgets/friend_widgets.dart';
 import 'crew_new_page.dart' show CrewInvitePage;
 import 'crew_records_page.dart';
 import 'crew_tab.dart' show CrewTile;
-import 'crew_team_result_page.dart';
 
-/// 17-11 크루 채팅방 서랍: 크루 이름·인원, 공지(크루장만 씀), 함께 달린 기록, 멤버(크루장은 내보내기),
+/// 17-11 크루 채팅방 서랍: 크루 이름·인원, 기록 보기 버튼, 공지(크루장만 씀), 멤버(크루장은 내보내기),
 /// 초대 코드(복사, 크루장은 바꾸기), 멤버 초대, 나가기, 알림 켜고 끄기(종 아이콘).
 class CrewInfoDrawer extends StatefulWidget {
   const CrewInfoDrawer({
@@ -48,8 +46,6 @@ class _CrewInfoDrawerState extends State<CrewInfoDrawer> {
 
   List<CrewMember>? _members;
 
-  /// 팀 기록이 끝난 모집들. 불러오는 중이면 null.
-  List<CrewRun>? _runs;
   bool _allMembers = false;
 
   /// 안 되면 누른 곳 바로 아래(맨 아래 버튼이면 위)에 빨간 글씨로 알립니다.
@@ -73,7 +69,6 @@ class _CrewInfoDrawerState extends State<CrewInfoDrawer> {
   void initState() {
     super.initState();
     unawaited(_loadMembers());
-    unawaited(_loadRuns());
     // 코드가 없는 예전 크루는 크루장이 서랍을 열 때 코드를 만듭니다.
     final me = _store.me?.uid;
     if (_crew.code == null && me != null && _crew.isOwner(me)) {
@@ -107,15 +102,6 @@ class _CrewInfoDrawerState extends State<CrewInfoDrawer> {
     );
     if (ok != true || !mounted) return;
     await _run('code', () => _store.issueCode(_crew));
-  }
-
-  Future<void> _loadRuns() async {
-    try {
-      final runs = await _store.endedRuns(_crew.id);
-      if (mounted) setState(() => _runs = runs);
-    } on FriendException {
-      if (mounted) setState(() => _runs = const []);
-    }
   }
 
   @override
@@ -307,7 +293,7 @@ class _CrewInfoDrawerState extends State<CrewInfoDrawer> {
           : ordered.take(CrewInfoDrawer.previewMembers).toList();
       final muted = _store.muted(_crew.id);
       final notice = _crew.notice;
-      // 17-11 서랍: 폭 310, 위쪽 크루 얼굴·이름, 공지·초대 코드·함께 달린 기록·멤버, 아래 나가기·알림.
+      // 17-11 서랍: 폭 310, 위쪽 크루 얼굴·이름과 '기록 보기', 공지·초대 코드·멤버, 아래 나가기·알림.
       return Drawer(
         backgroundColor: AppColors.background,
         width: 310,
@@ -359,6 +345,35 @@ class _CrewInfoDrawerState extends State<CrewInfoDrawer> {
                         ),
                       ],
                     ),
+                    const SizedBox(height: 20),
+                    // 크루 기록(주간·월간·연간)은 따로 화면에서 봅니다(2026-12-07).
+                    // 크루 탭 '코드로 참가'와 같은 주황 둥근 버튼입니다.
+                    SizedBox(
+                      height: 44,
+                      child: FilledButton.icon(
+                        onPressed: () => Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => CrewRecordsPage(
+                              crew: widget.crew,
+                              store: widget.store,
+                            ),
+                          ),
+                        ),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          foregroundColor: const Color(0xFF0B0B0B),
+                          shape: const StadiumBorder(),
+                          textStyle: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.18,
+                          ),
+                        ),
+                        icon: const Icon(Icons.bar_chart_rounded, size: 20),
+                        label: const Text('기록 보기'),
+                      ),
+                    ),
                     const SizedBox(height: 22),
                     FriendSectionHeader(
                       title: '공지',
@@ -374,82 +389,6 @@ class _CrewInfoDrawerState extends State<CrewInfoDrawer> {
                     const SizedBox(height: 10),
                     _codeCard(owner),
                     NoticeSlot(notices: _notices, id: 'code'),
-                    const SizedBox(height: 22),
-                    // 17-11: '10월 · 전체 보기'를 누르면 17-11-1 크루 함께 달린 기록.
-                    Semantics(
-                      button: true,
-                      label: '기록 전체 보기',
-                      excludeSemantics: true,
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute<void>(
-                            builder: (_) => CrewRecordsPage(
-                              crew: widget.crew,
-                              store: widget.store,
-                            ),
-                          ),
-                        ),
-                        // 서랍이 좁아 오른쪽 글자가 넘치면 그만큼만 줄입니다.
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 6),
-                          child: Row(
-                            children: [
-                              const Text(
-                                '기록',
-                                style: TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: -0.225,
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Divider(
-                                  height: 1,
-                                  thickness: 1,
-                                  color: AppColors.borderDefault,
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  maxWidth: 110,
-                                ),
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Text(
-                                    '${_store.now.month}월 · 전체 보기',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w500,
-                                      color: AppColors.primaryText,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    _CrewRecords(
-                      runs: _runs,
-                      me: me,
-                      now: _store.now,
-                      onOpen: (run) => Navigator.push(
-                        context,
-                        MaterialPageRoute<void>(
-                          builder: (_) => CrewTeamResultPage(
-                            crewId: widget.crew.id,
-                            runId: run.id,
-                            crewName: widget.crew.name,
-                            store: widget.store,
-                          ),
-                        ),
-                      ),
-                    ),
                     const SizedBox(height: 22),
                     FriendSectionHeader(
                       title: '멤버',
@@ -876,192 +815,6 @@ class _NoticeSheetState extends State<_NoticeSheet> {
           ],
         ),
       ),
-    ),
-  );
-}
-
-/// 서랍의 '함께 달린 기록': 이번 달 크루 함께 달리기 횟수, 내가 함께 뛴 거리, 최근 기록.
-/// 팀 기록(팀장이 끝낸 때)을 보여 주고, 이 기록은 크루방 안에서만 봅니다.
-class _CrewRecords extends StatelessWidget {
-  const _CrewRecords({
-    required this.runs,
-    required this.me,
-    required this.now,
-    required this.onOpen,
-  });
-
-  final List<CrewRun>? runs;
-
-  /// 기록 한 줄을 누르면 17-6 함께 달린 기록을 엽니다.
-  final ValueChanged<CrewRun> onOpen;
-  final String me;
-  final DateTime now;
-
-  @override
-  Widget build(BuildContext context) {
-    final list = runs;
-    if (list == null) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 16),
-        child: Center(
-          child: SizedBox.square(
-            dimension: 18,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-        ),
-      );
-    }
-    if (list.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        child: Text(
-          '아직 크루로 함께 달린 기록이 없어요',
-          style: TextStyle(fontSize: 13, color: AppColors.textTertiary),
-        ),
-      );
-    }
-    DateTime at(CrewRun r) => r.startedAt ?? r.endedAt ?? now;
-    final month = [
-      for (final r in list)
-        if (at(r).year == now.year && at(r).month == now.month) r,
-    ];
-    final myKm = month.fold<double>(
-      0,
-      (sum, r) => sum + (r.team[me]?.distanceKm ?? 0),
-    );
-    const weekdays = ['월', '화', '수', '목', '금', '토', '일'];
-    final recent = list.take(5).toList();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(child: _stat('크루가 달린 횟수', '${month.length}', '번')),
-            const SizedBox(width: 8),
-            Expanded(child: _stat('내가 함께 뛴 거리', myKm.toStringAsFixed(2), 'km')),
-          ],
-        ),
-        const SizedBox(height: 4),
-        for (final (i, r) in recent.indexed)
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => onOpen(r),
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              decoration: BoxDecoration(
-                border: Border(
-                  top: BorderSide(
-                    color: i == 0 ? Colors.transparent : AppColors.divider,
-                  ),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${at(r).month}월 ${at(r).day}일 (${weekdays[at(r).weekday - 1]})',
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            height: 1,
-                            letterSpacing: -0.13,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          '${r.members.length}명 · ${clockText(at(r))}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            height: 1,
-                            color: AppColors.textTertiary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  _number(
-                    r.team[me] == null
-                        ? '–'
-                        : r.team[me]!.distanceKm.toStringAsFixed(2),
-                    'km',
-                    size: 18,
-                    unitSize: 11,
-                  ),
-                ],
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-
-  /// 숫자(Archivo 좁은 글꼴)와 단위.
-  Widget _number(
-    String value,
-    String unit, {
-    required double size,
-    required double unitSize,
-  }) => Row(
-    mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment: CrossAxisAlignment.baseline,
-    textBaseline: TextBaseline.alphabetic,
-    children: [
-      Text(
-        value,
-        style: runningNumberStyle(
-          size,
-          weight: FontWeight.w600,
-        ).copyWith(height: 0.8, letterSpacing: -0.01 * size),
-      ),
-      const SizedBox(width: 3),
-      Text(
-        unit,
-        style: TextStyle(
-          fontSize: unitSize,
-          fontWeight: FontWeight.w600,
-          height: 1,
-          color: AppColors.textSecondary,
-        ),
-      ),
-    ],
-  );
-
-  /// 회색 카드 안의 통계(제목 12, 숫자 26).
-  Widget _stat(String label, String value, String unit) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-    decoration: BoxDecoration(
-      color: AppColors.card,
-      borderRadius: BorderRadius.circular(14),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            height: 1,
-            letterSpacing: -0.06,
-            color: AppColors.textSecondary,
-          ),
-        ),
-        const SizedBox(height: 10),
-        // 숫자가 길어 칸을 넘치면 그만큼만 줄입니다.
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: _number(value, unit, size: 26, unitSize: 13),
-        ),
-      ],
     ),
   );
 }

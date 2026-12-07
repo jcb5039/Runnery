@@ -1,42 +1,100 @@
 import 'package:flutter/material.dart';
 
 import '../../design_system/app_colors.dart';
+import '../../design_system/app_component_metrics.dart';
+import '../../design_system/app_radius.dart';
 import '../../home/running/running_start_page.dart' show runningNumberStyle;
-import '../../record/models/running_record.dart' show clockText;
+import '../../record/models/running_record.dart' show clockText, paceText;
 import '../data/crew_store.dart';
 import '../data/friend_backend.dart' show FriendException;
 import '../widgets/friend_widgets.dart';
 import 'crew_tab.dart' show CrewTile;
 import 'crew_team_result_page.dart';
 
-/// 한 달의 크루 함께 달리기 숫자(시안 17-11-1).
+/// 고른 기간(주·달·해)의 크루 함께 달리기 숫자(크루 / 나).
 @immutable
-class CrewMonthStats {
-  const CrewMonthStats({
+class CrewStats {
+  const CrewStats({
     required this.runs,
     required this.crewKm,
-    required this.myKm,
+    required this.crewSeconds,
     required this.joined,
+    required this.myKm,
+    required this.mySeconds,
   });
 
-  /// 크루 함께 달리기 횟수.
+  /// 크루가 달린 횟수.
   final int runs;
 
-  /// 크루가 달린 거리: 함께 달리기마다 연 사람(팀장)의 기록을 더합니다.
+  /// 크루 누적 거리·총 달린 시간: 함께 달리기마다 연 사람(팀장)의 기록을 더합니다.
   final double crewKm;
+  final int crewSeconds;
 
-  /// 내가 함께 뛴 거리(팀 기록 기준).
-  final double myKm;
-
-  /// 내가 참여한 횟수.
+  /// 내가 달린 횟수(참여한 함께 달리기 수).
   final int joined;
 
-  factory CrewMonthStats.of(List<CrewRun> runs, String me) => CrewMonthStats(
+  /// 내가 달린 거리·총 달린 시간(팀 기록 기준).
+  final double myKm;
+  final int mySeconds;
+
+  /// 평균 페이스(1km당 초). 거리가 없으면 null.
+  static int? pace(double km, int seconds) =>
+      km < .01 || seconds == 0 ? null : (seconds / km).round();
+
+  int? get crewPace => pace(crewKm, crewSeconds);
+  int? get myPace => pace(myKm, mySeconds);
+
+  factory CrewStats.of(List<CrewRun> runs, String me) => CrewStats(
     runs: runs.length,
     crewKm: runs.fold(0, (s, r) => s + (r.team[r.host]?.distanceKm ?? 0)),
-    myKm: runs.fold(0, (s, r) => s + (r.team[me]?.distanceKm ?? 0)),
+    crewSeconds: runs.fold(
+      0,
+      (s, r) => s + (r.team[r.host]?.movingSeconds ?? 0),
+    ),
     joined: runs.where((r) => r.team.containsKey(me)).length,
+    myKm: runs.fold(0, (s, r) => s + (r.team[me]?.distanceKm ?? 0)),
+    mySeconds: runs.fold(0, (s, r) => s + (r.team[me]?.movingSeconds ?? 0)),
   );
+}
+
+/// 기록 화면의 기간 칸: 주간 · 월간 · 연간.
+enum CrewPeriod {
+  week('주간', '주'),
+  month('월간', '달'),
+  year('연간', '해');
+
+  const CrewPeriod(this.label, this.unit);
+  final String label;
+
+  /// '이전 주', '이 달에는' 같은 말에 씁니다.
+  final String unit;
+
+  /// [at]이 든 기간의 첫날(주는 월요일부터).
+  DateTime startOf(DateTime at) => switch (this) {
+    week => DateTime(at.year, at.month, at.day - (at.weekday - 1)),
+    month => DateTime(at.year, at.month),
+    year => DateTime(at.year),
+  };
+
+  /// [start]에서 [n]칸 옮긴 기간의 첫날.
+  DateTime move(DateTime start, int n) => switch (this) {
+    week => DateTime(start.year, start.month, start.day + 7 * n),
+    month => DateTime(start.year, start.month + n),
+    year => DateTime(start.year + n),
+  };
+
+  /// 기간 넘기기 가운데 글자: '12월 7일 ~ 12월 13일', '2026년 12월', '2026년'.
+  String title(DateTime start) {
+    switch (this) {
+      case week:
+        final last = DateTime(start.year, start.month, start.day + 6);
+        return '${start.month}월 ${start.day}일 ~ ${last.month}월 ${last.day}일';
+      case month:
+        return '${start.year}년 ${start.month}월';
+      case year:
+        return '${start.year}년';
+    }
+  }
 }
 
 /// 목록 한 줄에 보일 거리: 내가 달린 날은 내 기록, 아니면 연 사람의 기록.
@@ -45,8 +103,8 @@ double crewRunShownKm(CrewRun r, String me) =>
 
 const _weekdays = ['월', '화', '수', '목', '금', '토', '일'];
 
-/// 17-11-1 크루 · 함께 달린 기록: 달마다 크루 함께 달리기 횟수·거리·내 참여와 날짜별 목록.
-/// 채팅방 서랍의 '함께 달린 기록 · 전체 보기'에서 엽니다. 줄을 누르면 17-6 팀 기록을 엽니다.
+/// 17-11-1 크루 기록: 주간·월간·연간으로 크루 숫자와 내 숫자, 날짜별 목록.
+/// 채팅방 서랍의 '기록 보기'에서 엽니다. 줄을 누르면 17-6 팀 기록을 엽니다.
 class CrewRecordsPage extends StatefulWidget {
   const CrewRecordsPage({super.key, required this.crew, this.store});
 
@@ -63,13 +121,15 @@ class _CrewRecordsPageState extends State<CrewRecordsPage> {
   CrewStore get _store => widget.store ?? CrewStore.instance;
   String get _me => _store.me?.uid ?? '';
 
-  late DateTime _month = DateTime(_store.now.year, _store.now.month);
+  /// 처음에는 월간, 이번 달.
+  CrewPeriod _period = CrewPeriod.month;
+  late DateTime _start = _period.startOf(_store.now);
 
-  /// 고른 달의 기록. 불러오는 중이면 null.
+  /// 고른 기간의 기록. 불러오는 중이면 null.
   List<CrewRun>? _runs;
   String? _error;
 
-  /// 늦게 온 응답이 다른 달 화면을 덮지 않게 합니다.
+  /// 늦게 온 응답이 다른 기간 화면을 덮지 않게 합니다.
   int _request = 0;
 
   @override
@@ -96,7 +156,11 @@ class _CrewRecordsPageState extends State<CrewRecordsPage> {
       _error = null;
     });
     try {
-      final runs = await _store.runsInMonth(widget.crew.id, _month);
+      final runs = await _store.runsBetween(
+        widget.crew.id,
+        _start,
+        _period.move(_start, 1),
+      );
       if (!mounted || request != _request) return;
       setState(() => _runs = runs);
       await _store.loadPeople({for (final r in runs) ...r.team.keys});
@@ -105,11 +169,18 @@ class _CrewRecordsPageState extends State<CrewRecordsPage> {
     }
   }
 
-  bool get _isThisMonth =>
-      _month.year == _store.now.year && _month.month == _store.now.month;
+  /// 지금 기간이면 다음으로 넘어가지 않습니다.
+  bool get _isCurrent => _period.move(_start, 1).isAfter(_store.now);
 
-  void _move(int months) {
-    _month = DateTime(_month.year, _month.month + months);
+  void _move(int n) {
+    _start = _period.move(_start, n);
+    _load();
+  }
+
+  void _pick(CrewPeriod period) {
+    if (period == _period) return;
+    _period = period;
+    _start = period.startOf(_store.now);
     _load();
   }
 
@@ -194,8 +265,10 @@ class _CrewRecordsPageState extends State<CrewRecordsPage> {
             ],
           ),
           const SizedBox(height: 24),
-          _monthBar(),
-          const SizedBox(height: 16),
+          _periodSegment(),
+          const SizedBox(height: 8),
+          _periodBar(),
+          const SizedBox(height: 12),
           if (runs == null && _error == null)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 40),
@@ -222,7 +295,7 @@ class _CrewRecordsPageState extends State<CrewRecordsPage> {
               ),
             )
           else ...[
-            _stats(CrewMonthStats.of(runs!, _me)),
+            ..._stats(CrewStats.of(runs!, _me)),
             const SizedBox(height: 30),
             FriendSectionHeader(title: '함께 달린 날', meta: '${runs.length}번'),
             const SizedBox(height: 4),
@@ -230,7 +303,7 @@ class _CrewRecordsPageState extends State<CrewRecordsPage> {
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 24),
                 child: Text(
-                  '이 달에는 크루로 함께 달린 기록이 없어요',
+                  '이 ${_period.unit}에는 크루로 함께 달린 기록이 없어요',
                   style: TextStyle(fontSize: 13, color: AppColors.textTertiary),
                 ),
               )
@@ -242,20 +315,67 @@ class _CrewRecordsPageState extends State<CrewRecordsPage> {
     );
   }
 
-  /// '<  2026년 10월  >'. 이번 달보다 뒤로는 가지 않습니다.
-  Widget _monthBar() => Row(
+  /// 주간 · 월간 · 연간. 러닝 홈의 모드 칸과 같은 모양(높이 44, 고른 칸은 검정)입니다.
+  Widget _periodSegment() => Container(
+    height: AppComponentMetrics.segmentHeights[1],
+    padding: const EdgeInsets.all(3),
+    decoration: BoxDecoration(
+      borderRadius: AppRadius.pillBorder,
+      border: Border.all(color: AppColors.borderDefault),
+    ),
+    child: Row(
+      children: [
+        for (final period in CrewPeriod.values)
+          Expanded(
+            child: Semantics(
+              button: true,
+              selected: period == _period,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => _pick(period),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 150),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: period == _period
+                        ? AppColors.textPrimary
+                        : Colors.transparent,
+                    borderRadius: AppRadius.pillBorder,
+                  ),
+                  child: Text(
+                    period.label,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: period == _period
+                          ? FontWeight.w700
+                          : FontWeight.w500,
+                      color: period == _period
+                          ? AppColors.onInverse
+                          : AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+
+  /// '<  2026년 12월  >'. 지금 기간보다 뒤로는 가지 않습니다.
+  Widget _periodBar() => Row(
     children: [
       Transform.translate(
         offset: const Offset(-4, 0),
         child: FriendIconButton(
           icon: FriendIconKind.back,
-          tooltip: '이전 달',
+          tooltip: '이전 ${_period.unit}',
           onPressed: () => _move(-1),
         ),
       ),
       Expanded(
         child: Text(
-          '${_month.year}년 ${_month.month}월',
+          _period.title(_start),
           textAlign: TextAlign.center,
           style: const TextStyle(
             fontSize: 17,
@@ -268,20 +388,20 @@ class _CrewRecordsPageState extends State<CrewRecordsPage> {
       Transform.translate(
         offset: const Offset(4, 0),
         child: Opacity(
-          opacity: _isThisMonth ? 0.3 : 1,
+          opacity: _isCurrent ? 0.3 : 1,
           child: FriendIconButton(
             icon: FriendIconKind.chevronRight,
-            tooltip: '다음 달',
-            onPressed: _isThisMonth ? null : () => _move(1),
+            tooltip: '다음 ${_period.unit}',
+            onPressed: _isCurrent ? null : () => _move(1),
           ),
         ),
       ),
     ],
   );
 
-  /// 숫자 카드 2×2.
-  Widget _stats(CrewMonthStats s) {
-    Widget card(String label, String value, String unit) => Container(
+  /// 크루 숫자 2×2와 내 숫자 2×2.
+  List<Widget> _stats(CrewStats s) {
+    Widget card(String label, Widget value) => Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: AppColors.card,
@@ -292,6 +412,8 @@ class _CrewRecordsPageState extends State<CrewRecordsPage> {
         children: [
           Text(
             label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w600,
@@ -305,34 +427,65 @@ class _CrewRecordsPageState extends State<CrewRecordsPage> {
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: _number(value, unit, size: 28, unitSize: 13),
+            child: value,
           ),
         ],
       ),
     );
-    return Column(
+    Widget number(String value, String unit) =>
+        _number(value, unit, size: 28, unitSize: 13);
+    Widget km(double v) => number(v.toStringAsFixed(2), 'km');
+    Widget pace(int? p) => number(p == null ? '—' : paceText(p), '/km');
+    // '14시간 20분', 1시간이 안 되면 '32분'.
+    Widget time(int seconds) {
+      final h = seconds ~/ 3600, m = seconds ~/ 60 % 60;
+      if (h == 0) return number('$m', '분');
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        children: [
+          number('$h', '시간'),
+          const SizedBox(width: 6),
+          number('$m', '분'),
+        ],
+      );
+    }
+
+    Widget grid(List<Widget> cells) => Column(
       children: [
-        Row(
-          children: [
-            Expanded(child: card('크루 함께 달리기', '${s.runs}', '번')),
-            const SizedBox(width: 8),
-            Expanded(
-              child: card('크루가 달린 거리', s.crewKm.toStringAsFixed(2), 'km'),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: card('내가 함께 뛴 거리', s.myKm.toStringAsFixed(2), 'km'),
-            ),
-            const SizedBox(width: 8),
-            Expanded(child: card('내 참여', '${s.joined}/${s.runs}', '번')),
-          ],
-        ),
+        for (var i = 0; i < cells.length; i += 2) ...[
+          if (i > 0) const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(child: cells[i]),
+              const SizedBox(width: 8),
+              Expanded(child: cells[i + 1]),
+            ],
+          ),
+        ],
       ],
     );
+
+    return [
+      const FriendSectionHeader(title: '크루'),
+      const SizedBox(height: 10),
+      grid([
+        card('크루 누적 거리', km(s.crewKm)),
+        card('크루 평균 페이스', pace(s.crewPace)),
+        card('크루 총 달린 시간', time(s.crewSeconds)),
+        card('크루가 달린 횟수', number('${s.runs}', '번')),
+      ]),
+      const SizedBox(height: 24),
+      const FriendSectionHeader(title: '나'),
+      const SizedBox(height: 10),
+      grid([
+        card('내가 달린 횟수', number('${s.joined}', '번')),
+        card('내가 달린 거리', km(s.myKm)),
+        card('내 평균 페이스', pace(s.myPace)),
+        card('내 총 달린 시간', time(s.mySeconds)),
+      ]),
+    ];
   }
 
   /// 숫자(Archivo 좁은 글꼴)와 단위.
