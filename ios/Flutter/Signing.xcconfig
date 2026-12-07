@@ -1,13 +1,13 @@
 // 아이폰 서명 기본값입니다. 이 파일은 GitHub에 올라가요.
 // 각자 Apple 계정의 팀 아이디와 앱 아이디는 같은 폴더의 Signing.local.xcconfig에 적어요.
 // (Signing.local.xcconfig는 GitHub에 올리지 않습니다. 예시는 Signing.local.xcconfig.example)
-JUMP_BUNDLE_ID = com.runnery.app
+JUMP_BUNDLE_ID = com.chanbeom.jump
 DEVELOPMENT_TEAM =
 
-// 구글 로그인: Firebase에 이 앱 아이디(com.runnery.app)로 등록한 아이폰 앱의 클라이언트 ID.
+// 구글 로그인: Firebase에 이 앱 아이디(com.chanbeom.jump)로 등록한 아이폰 앱의 클라이언트 ID.
 // 앱 아이디를 바꿔 쓰는 사람은 Firebase에 그 아이디로 아이폰 앱을 등록하고 Signing.local.xcconfig에 덮어써요.
-GOOGLE_IOS_CLIENT_ID = 1007882678480-b40jn2drume0o7k02f5don2lt8avcan3.apps.googleusercontent.com
-GOOGLE_REVERSED_CLIENT_ID = com.googleusercontent.apps.1007882678480-b40jn2drume0o7k02f5don2lt8avcan3
+GOOGLE_IOS_CLIENT_ID = 1007882678480-26rqsfvggc4tbqn4dnmsqddrnsjk4k57.apps.googleusercontent.com
+GOOGLE_REVERSED_CLIENT_ID = com.googleusercontent.apps.1007882678480-26rqsfvggc4tbqn4dnmsqddrnsjk4k57
 
 // 홈 화면에 보이는 앱 이름(Info.plist의 CFBundleDisplayName).
 JUMP_DISPLAY_NAME = JUMP

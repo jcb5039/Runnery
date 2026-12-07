@@ -9,6 +9,11 @@
   - 서명 설정 변수도 `RUNNERY_BUNDLE_ID`, `RUNNERY_DISPLAY_NAME`, `RUNNERY_KAKAO_SCHEME` → `JUMP_…`입니다. **각자 맥의 `ios/Flutter/Signing.local.xcconfig`에서 `RUNNERY_BUNDLE_ID`를 `JUMP_BUNDLE_ID`로 고쳐야 합니다.** 안 고치면 기본값 `com.runnery.app`으로 빌드됩니다.
   - **아직 그대로인 것**: 앱 아이디(`com.runnery.app`, `com.chanbeom.runnery`)와 안드로이드 패키지 경로(앱 아이디와 같이 바꿈, 새 아이디를 정하고 Firebase·카카오·구글·애플에 다시 등록해야 함), Firebase 프로젝트 아이디 `runnery-f0faf`(만든 뒤에는 바꿀 수 없음)와 설정 파일, GitHub 저장소 이름.
   - 카카오 개발자 콘솔, Firebase 콘솔(공개 이름, 인증 메일), App Store Connect에 보이는 앱 이름은 각 콘솔에서 따로 바꿔야 합니다.
+- **앱 아이디도 `com.chanbeom.jump`로 바꿨습니다. 러너리라는 이름은 이제 쓰지 않습니다**(사용자 결정). 아이폰(`Signing.xcconfig` 기본값, 테스트 타깃), 안드로이드(`applicationId`·`namespace`, 코드 폴더 `com/chanbeom/jump`), 맥·리눅스 앱 아이디, 실험용 앱 스크립트(`JUMP_*`, 이름 '점프 테스트'), 문서의 RUNNERY·러너리를 바꿨습니다. 각자 `Signing.local.xcconfig`의 `JUMP_BUNDLE_ID`도 새 아이디로 바꿔야 합니다.
+  - Firebase에 새 아이폰·안드로이드 앱(`JUMP (ios)`·`JUMP (android)`)을 등록하고 `google-services.json`, `firebase_options.dart`, 구글 로그인 클라이언트 ID(`Signing.xcconfig`)를 바꿨습니다. 안드로이드 앱에는 아직 SHA-1이 없어 갤럭시 구글 로그인은 안 됩니다.
+  - 카카오 네이티브 앱 키의 번들 ID·패키지명을 `com.chanbeom.jump`로 바꿨습니다(새 콘솔은 키 하나에 하나씩만 등록됨 → 예전 앱의 카카오 로그인은 안 됨). Apple에 App ID `com.chanbeom.jump`(Sign In with Apple·HealthKit)와 키 `TAVDWA2276`을 만들고 Firebase Apple 설정(서비스 ID 칸에 앱 아이디)에 넣었습니다. 아이폰 14 Pro에 새 앱으로 설치함(로그인 확인 전).
+  - **아직 남은 것**: 안드로이드 SHA-1·카카오 키 해시, 예전 runnery 등록(Apple·Firebase·카카오·구글) 정리.
+  - Firebase 프로젝트 ID `runnery-f0faf`는 바꿀 수 없어 서버 주소에 남습니다(화면에는 안 보임).
 
 ## 2026-12-05
 
