@@ -1,4 +1,4 @@
-# RUNNERY 디자인 가이드 추출본
+# JUMP 디자인 가이드 추출본
 
 원본: 가이드라인.zip, RUNNERY UI/UX DESIGN & SYSTEM VER 2.1 · SEP 2026.
 원본 PNG 8개를 읽어 추출했다. 화면 구현·연결·폰트 등록은 하지 않았다.
@@ -34,7 +34,7 @@ ThemeData는 const 생성자가 없어 AppTheme.dark만 static final이다. 나�
 
 ## 브랜드와 디자인 원칙 (S01, S02P)
 
-- 이름: RUNNERY / 러너리. 슬로건: 한 줄씩, 한 킬로미터씩. KM BY KM.
+- 이름: JUMP / 점프. 슬로건: 한 줄씩, 한 킬로미터씩. KM BY KM.
 - 키워드: BLACK, MINIMAL, MODERN, SPORT, PREMIUM, BRUTALIST.
 - iOS·Android, 기준 프레임 390 × 844.
 - 직선의 화면, 곡선의 길: 얇은 선·큰 숫자·넓은 여백, 주황 GPS 경로를 중심에 둔다.
@@ -91,8 +91,8 @@ HEX는 Dart의 불투명 Color(0xFFRRGGBB)로 저장한다. 원본 rgba의 16%�
 | 스탯 라벨 | Pretendard 12–13 |
 | 입력 라벨 / 값 / 안내 문구 | 13 / 17 / 12 |
 | 로그인·회원가입 영문 라벨 | Archivo 폭 125, 11px, 자간 14% |
-| 앱 내부 러너리 로고 | Pretendard ExtraBold, 자간 -4% |
-| RUNNERY 워드마크 | Archivo 폭 125, ExtraBold, 자간 6% |
+| 앱 내부 점프 로고 | Pretendard ExtraBold, 자간 -4% |
+| JUMP 워드마크 | Archivo 폭 125, ExtraBold, 자간 6% |
 | 실시간 큰 숫자 | 작은 화면 56, 기준 64, Pro Max 72, Android 60 |
 
 폭 75·125는 글자 크기가 아니다. 코드는 FontVariation('wdth', 값)으로 저장했다. 실제 폰트 파일이 해당 축을 지원해야 한다. ExtraBold는 FontWeight.w800으로 옮겼다. 자간 14% × 11px은 Flutter letterSpacing 1.54다. 로고·워드마크는 글자 크기가 없어서 비율만 보관한다. 모든 행간과 미명시 굵기는 지정하지 않았다.

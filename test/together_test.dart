@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:runnery_new/friends/data/friend_store.dart';
-import 'package:runnery_new/friends/data/together_store.dart';
-import 'package:runnery_new/friends/friends_page.dart';
-import 'package:runnery_new/friends/together/together_done_page.dart';
-import 'package:runnery_new/friends/together/together_invite.dart';
-import 'package:runnery_new/friends/together/together_lobby_page.dart';
-import 'package:runnery_new/friends/together/together_new_page.dart';
-import 'package:runnery_new/record/models/running_record.dart';
+import 'package:jump/friends/data/friend_store.dart';
+import 'package:jump/friends/data/together_store.dart';
+import 'package:jump/friends/friends_page.dart';
+import 'package:jump/friends/together/together_done_page.dart';
+import 'package:jump/friends/together/together_invite.dart';
+import 'package:jump/friends/together/together_lobby_page.dart';
+import 'package:jump/friends/together/together_new_page.dart';
+import 'package:jump/record/models/running_record.dart';
 
 import 'support/fake_friend_backend.dart';
 

@@ -12,7 +12,7 @@ class RunningWatchLink {
     @visibleForTesting MethodChannel? channel,
     @visibleForTesting DateTime Function()? now,
     @visibleForTesting bool? supported,
-  }) : _channel = channel ?? const MethodChannel('runnery/watch'),
+  }) : _channel = channel ?? const MethodChannel('jump/watch'),
        _now = now ?? DateTime.now,
        _supported =
            supported ??

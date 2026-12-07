@@ -106,7 +106,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: '러너리',
+    title: 'JUMP',
     debugShowCheckedModeBanner: false,
     theme: AppTheme.current,
     home: const AppStartPage(),

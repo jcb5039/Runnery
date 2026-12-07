@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:runnery_new/friends/data/friend_models.dart';
-import 'package:runnery_new/friends/data/friend_store.dart';
+import 'package:jump/friends/data/friend_models.dart';
+import 'package:jump/friends/data/friend_store.dart';
 
 /// 테스트용 가짜 친구 서버. 메모리에만 있고, 같은 인스턴스를 여러 FriendStore가 나눠 쓰면
 /// 서로 다른 폰의 두 사람처럼 동작합니다.

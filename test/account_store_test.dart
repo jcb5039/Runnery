@@ -1,10 +1,10 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:runnery_new/account/account_store.dart';
-import 'package:runnery_new/login/auth_ui/auth_ui.dart';
-import 'package:runnery_new/record/data/running_record_store.dart';
-import 'package:runnery_new/record/models/running_record.dart';
+import 'package:jump/account/account_store.dart';
+import 'package:jump/login/auth_ui/auth_ui.dart';
+import 'package:jump/record/data/running_record_store.dart';
+import 'package:jump/record/models/running_record.dart';
 
 import 'support/fake_account_backend.dart';
 
@@ -42,7 +42,7 @@ void main() {
   );
 
   setUp(() async {
-    directory = await Directory.systemTemp.createTemp('runnery_account_test_');
+    directory = await Directory.systemTemp.createTemp('jump_account_test_');
     records = RunningRecordStore(directory: () async => directory);
     backend = FakeAccountBackend();
   });

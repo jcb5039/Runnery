@@ -1,9 +1,9 @@
-import 'package:runnery_new/record/data/running_record_store.dart';
+import 'package:jump/record/data/running_record_store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:runnery_new/record/list/record_list_page.dart';
-import 'package:runnery_new/record/list/detail/record_detail_page.dart';
-import 'package:runnery_new/record/record_calendar_page.dart';
+import 'package:jump/record/list/record_list_page.dart';
+import 'package:jump/record/list/detail/record_detail_page.dart';
+import 'package:jump/record/record_calendar_page.dart';
 
 void main() {
   testWidgets('select mode deletes several records at once', (tester) async {

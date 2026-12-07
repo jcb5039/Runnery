@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:runnery_new/record/data/record_backend.dart';
-import 'package:runnery_new/record/models/running_record.dart';
+import 'package:jump/record/data/record_backend.dart';
+import 'package:jump/record/models/running_record.dart';
 
 class _Doc {
   _Doc(this.updatedAt, this.record);

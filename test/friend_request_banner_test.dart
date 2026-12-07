@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:runnery_new/friends/data/crew_store.dart';
-import 'package:runnery_new/friends/data/friend_store.dart';
-import 'package:runnery_new/friends/notifications/friend_request_banner.dart';
+import 'package:jump/friends/data/crew_store.dart';
+import 'package:jump/friends/data/friend_store.dart';
+import 'package:jump/friends/notifications/friend_request_banner.dart';
 
 import 'support/fake_crew_backend.dart';
 import 'support/fake_friend_backend.dart';

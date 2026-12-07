@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
-import 'package:runnery_new/account/account_backend.dart' show consentRecord;
-import 'package:runnery_new/account/account_store.dart';
+import 'package:jump/account/account_backend.dart' show consentRecord;
+import 'package:jump/account/account_store.dart';
 
 class _FakeUser {
   _FakeUser(this.uid, this.email, this.password, this.verified);

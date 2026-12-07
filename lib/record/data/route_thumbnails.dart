@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../design_system/app_colors.dart';
-import '../../home/running/running_home_page.dart' show runneryThumbnailStyle;
+import '../../home/running/running_home_page.dart' show jumpThumbnailStyle;
 import '../models/running_record.dart';
 import 'route_smoothing.dart';
 import 'running_record_store.dart';
@@ -17,7 +17,7 @@ class RouteThumbnails {
     : _store = store ?? RunningRecordStore.instance;
 
   static final instance = RouteThumbnails();
-  static const _channel = MethodChannel('runnery/route_snapshot');
+  static const _channel = MethodChannel('jump/route_snapshot');
 
   /// 썸네일 칸 크기(pt). 화면 배율은 iOS가 맞춥니다.
   static const size = 88.0;
@@ -145,7 +145,7 @@ class RouteThumbnails {
     final made = _queue.then((_) async {
       try {
         final ok = await _channel.invokeMethod<bool>('snapshot', {
-          'style': runneryThumbnailStyle(),
+          'style': jumpThumbnailStyle(),
           'light': !AppColors.isDark,
           'lat': [for (final p in points) p.$1],
           'lng': [for (final p in points) p.$2],

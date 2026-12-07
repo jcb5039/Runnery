@@ -2,16 +2,16 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:runnery_new/account/account_store.dart';
-import 'package:runnery_new/main.dart';
-import 'package:runnery_new/app_start.dart';
-import 'package:runnery_new/design_system/app_motion.dart';
-import 'package:runnery_new/login/login.dart';
-import 'package:runnery_new/login/sign_up/basic_info.dart';
-import 'package:runnery_new/login/sign_up/account.dart';
-import 'package:runnery_new/login/sign_up/running_info.dart';
-import 'package:runnery_new/login/sign_up/sign_up_choice.dart';
-import 'package:runnery_new/login/sign_up/terms_consent.dart';
+import 'package:jump/account/account_store.dart';
+import 'package:jump/main.dart';
+import 'package:jump/app_start.dart';
+import 'package:jump/design_system/app_motion.dart';
+import 'package:jump/login/login.dart';
+import 'package:jump/login/sign_up/basic_info.dart';
+import 'package:jump/login/sign_up/account.dart';
+import 'package:jump/login/sign_up/running_info.dart';
+import 'package:jump/login/sign_up/sign_up_choice.dart';
+import 'package:jump/login/sign_up/terms_consent.dart';
 
 import 'support/fake_account_backend.dart';
 
@@ -24,7 +24,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     // 계정 파일 읽기는 실제 비동기 I/O라서 runAsync에서 먼저 끝냅니다.
-    final dir = Directory.systemTemp.createTempSync('runnery_start_test_');
+    final dir = Directory.systemTemp.createTempSync('jump_start_test_');
     addTearDown(() => dir.deleteSync(recursive: true));
     // 카카오 로그인 창을 닫은 것처럼(아무 일도 일어나지 않음) 둡니다.
     AccountStore.instance = AccountStore(

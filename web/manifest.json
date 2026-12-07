@@ -1,6 +1,6 @@
 {
-    "name": "runnery_new",
-    "short_name": "runnery_new",
+    "name": "jump",
+    "short_name": "jump",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",

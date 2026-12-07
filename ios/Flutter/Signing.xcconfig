@@ -10,7 +10,7 @@ GOOGLE_IOS_CLIENT_ID = 1007882678480-b40jn2drume0o7k02f5don2lt8avcan3.apps.googl
 GOOGLE_REVERSED_CLIENT_ID = com.googleusercontent.apps.1007882678480-b40jn2drume0o7k02f5don2lt8avcan3
 
 // 홈 화면에 보이는 앱 이름(Info.plist의 CFBundleDisplayName).
-RUNNERY_DISPLAY_NAME = Runnery
+RUNNERY_DISPLAY_NAME = JUMP
 
 // 카카오 로그인 후 앱으로 돌아오는 주소(kakao + 네이티브 앱 키, 공개 값). Info.plist가 씁니다.
 RUNNERY_KAKAO_SCHEME = kakao9afd11768de18e3fa3981b8c2ce220b2

@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:runnery_new/friends/crew/crew_room_page.dart';
-import 'package:runnery_new/friends/data/crew_store.dart';
-import 'package:runnery_new/friends/data/friend_store.dart';
-import 'package:runnery_new/friends/data/together_store.dart';
-import 'package:runnery_new/friends/friends_feature.dart';
-import 'package:runnery_new/home/home_page.dart';
-import 'package:runnery_new/home/main_tabs.dart';
-import 'package:runnery_new/record/list/record_list_page.dart';
+import 'package:jump/friends/crew/crew_room_page.dart';
+import 'package:jump/friends/data/crew_store.dart';
+import 'package:jump/friends/data/friend_store.dart';
+import 'package:jump/friends/data/together_store.dart';
+import 'package:jump/friends/friends_feature.dart';
+import 'package:jump/home/home_page.dart';
+import 'package:jump/home/main_tabs.dart';
+import 'package:jump/record/list/record_list_page.dart';
 
 import 'support/fake_crew_backend.dart';
 import 'support/fake_friend_backend.dart';

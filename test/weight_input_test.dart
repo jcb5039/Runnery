@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:runnery_new/login/sign_up/running_info.dart';
+import 'package:jump/login/sign_up/running_info.dart';
 
 void main() {
   Future<void> open(WidgetTester tester) async {

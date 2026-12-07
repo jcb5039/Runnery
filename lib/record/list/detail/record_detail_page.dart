@@ -16,8 +16,8 @@ import '../../../home/running/running_home_page.dart'
         MapMarkerKind,
         MapZoom,
         RouteWidth,
-        RunneryMap,
-        RunneryMapController;
+        JumpMap,
+        JumpMapController;
 import '../../models/running_record.dart';
 export '../../models/running_record.dart';
 
@@ -386,7 +386,7 @@ class _RecordBasemap extends StatefulWidget {
 }
 
 class _RecordBasemapState extends State<_RecordBasemap> {
-  final _controller = RunneryMapController();
+  final _controller = JumpMapController();
 
   @override
   void dispose() {
@@ -405,7 +405,7 @@ class _RecordBasemapState extends State<_RecordBasemap> {
       if (i == 0 || widget.route[i].startsSegment) segments.add([]);
       segments.last.add(points[i]);
     }
-    return RunneryMap(
+    return JumpMap(
       controller: _controller,
       initialCenter: points.first,
       initialZoom: MapZoom.basic,

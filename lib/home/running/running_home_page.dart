@@ -174,7 +174,7 @@ class _RunningHomePageState extends State<RunningHomePage> {
   static const _fallbackCenter = LatLng(37.5665, 126.9780);
   static const _initialZoom = MapZoom.start;
 
-  final _map = RunneryMapController();
+  final _map = JumpMapController();
   StreamSubscription<Position>? _positionSub;
   RunningLocationState _locationState = RunningLocationState.checking;
   Position? _position;
@@ -400,7 +400,7 @@ class _RunningHomePageState extends State<RunningHomePage> {
         // 시트·버튼을 지도 children에 두면 그 위의 드래그가 지도를 움직이므로 위에 겹칩니다.
         body: Stack(
           children: [
-            RunneryMap(
+            JumpMap(
               controller: _map,
               initialCenter: point ?? _fallbackCenter,
               initialZoom: _initialZoom,
@@ -1693,7 +1693,7 @@ class PrimaryButton extends StatelessWidget {
 }
 
 // ═════════════════════════════════════════════════════
-// 러너리 지도: MapLibre + OpenFreeMap 벡터 타일 (API 키 불필요)
+// 점프 지도: MapLibre + OpenFreeMap 벡터 타일 (API 키 불필요)
 // 스타일 출처: '10 지도 · 스타일 가이드 — 어두운 지도, 가장 선명한 길'
 // ═════════════════════════════════════════════════════
 
@@ -1827,8 +1827,8 @@ class MapViewport {
 }
 
 /// 화면이 지도 카메라를 움직이고, 축척 막대가 카메라 값을 구독할 때 씁니다.
-class RunneryMapController extends ValueNotifier<MapViewport?> {
-  RunneryMapController() : super(null);
+class JumpMapController extends ValueNotifier<MapViewport?> {
+  JumpMapController() : super(null);
 
   MapLibreMapController? _map;
   bool _disposed = false;
@@ -1849,7 +1849,7 @@ class RunneryMapController extends ValueNotifier<MapViewport?> {
   Future<void> follow(LatLng target) async {
     final last = _followed;
     if (last != null &&
-        _RunneryMapState._metersBetween(last, target) < followMeters) {
+        _JumpMapState._metersBetween(last, target) < followMeters) {
       return;
     }
     _followed = target;
@@ -1881,9 +1881,9 @@ class RunneryMapController extends ValueNotifier<MapViewport?> {
   }
 }
 
-/// 러너리 스타일 지도. 경로·마커·지명 칩·내 위치는 지도 엔진이 직접 그립니다.
-class RunneryMap extends StatefulWidget {
-  const RunneryMap({
+/// 점프 스타일 지도. 경로·마커·지명 칩·내 위치는 지도 엔진이 직접 그립니다.
+class JumpMap extends StatefulWidget {
+  const JumpMap({
     super.key,
     required this.controller,
     required this.initialCenter,
@@ -1911,7 +1911,7 @@ class RunneryMap extends StatefulWidget {
   /// 지명·도로명이 깜빡이므로, 러닝 중처럼 경로가 계속 늘어날 때는 간격을 둡니다.
   final Duration routeUpdateInterval;
 
-  final RunneryMapController controller;
+  final JumpMapController controller;
   final LatLng initialCenter;
   final double initialZoom;
   final bool interactive;
@@ -1940,20 +1940,22 @@ class RunneryMap extends StatefulWidget {
   final VoidCallback? onUserGesture;
 
   @override
-  State<RunneryMap> createState() => _RunneryMapState();
+  State<JumpMap> createState() => _JumpMapState();
 }
 
-class _RunneryMapState extends State<RunneryMap> {
-  static const _routeSource = 'runnery-route';
-  static const _markerSource = 'runnery-markers';
-  static const _labelSource = 'runnery-labels';
-  static const _friendRouteSource = 'runnery-friend-route';
-  static const _friendSource = 'runnery-friends';
+class _JumpMapState extends State<JumpMap> {
+  static const _routeSource = 'jump-route';
+  static const _markerSource = 'jump-markers';
+  static const _labelSource = 'jump-labels';
+  static const _friendRouteSource = 'jump-friend-route';
+  static const _friendSource = 'jump-friends';
 
   // 화면 모드마다 스타일이 달라 모드별로 한 번씩 만듭니다.
   final _styles = <Brightness, String>{};
-  String get _style => _styles[AppColors.current.brightness] ??=
-      _runneryMapStyle(widget.routeWidth, widget.routeOpacity);
+  String get _style => _styles[AppColors.current.brightness] ??= _jumpMapStyle(
+    widget.routeWidth,
+    widget.routeOpacity,
+  );
 
   MapLibreMapController? _map;
   Brightness? _mapBrightness;
@@ -1983,7 +1985,7 @@ class _RunneryMapState extends State<RunneryMap> {
   double _gestureDistance = 0;
 
   @override
-  void didUpdateWidget(RunneryMap old) {
+  void didUpdateWidget(JumpMap old) {
     super.didUpdateWidget(old);
     _sync();
   }
@@ -2352,9 +2354,9 @@ const _labelLayerIds = [
 ];
 
 /// 기록 목록 썸네일 지도 사진용 스타일. 작은 칸에서는 글자를 읽을 수 없어 지명·도로명을 뺍니다.
-String runneryThumbnailStyle() {
+String jumpThumbnailStyle() {
   final style =
-      jsonDecode(_runneryMapStyle(RouteWidth.preview)) as Map<String, dynamic>;
+      jsonDecode(_jumpMapStyle(RouteWidth.preview)) as Map<String, dynamic>;
   style['layers'] = [
     for (final layer in style['layers'] as List)
       if ((layer as Map)['type'] != 'symbol') layer,
@@ -2362,7 +2364,7 @@ String runneryThumbnailStyle() {
   return jsonEncode(style);
 }
 
-String _runneryMapStyle(double routeWidth, [double routeOpacity = 1]) {
+String _jumpMapStyle(double routeWidth, [double routeOpacity = 1]) {
   const name = [
     'coalesce',
     ['get', 'name:ko'],
@@ -2564,15 +2566,15 @@ String _runneryMapStyle(double routeWidth, [double routeOpacity = 1]) {
 
   return jsonEncode({
     'version': 8,
-    'name': 'Runnery Dark',
+    'name': 'JUMP Dark',
     'glyphs': 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
     'sources': {
       'omt': {'type': 'vector', 'url': 'https://tiles.openfreemap.org/planet'},
-      _RunneryMapState._routeSource: geojson(),
-      _RunneryMapState._markerSource: geojson(),
-      _RunneryMapState._labelSource: geojson(),
-      _RunneryMapState._friendRouteSource: geojson(),
-      _RunneryMapState._friendSource: geojson(),
+      _JumpMapState._routeSource: geojson(),
+      _JumpMapState._markerSource: geojson(),
+      _JumpMapState._labelSource: geojson(),
+      _JumpMapState._friendRouteSource: geojson(),
+      _JumpMapState._friendSource: geojson(),
     },
     'layers': [
       {
@@ -2751,7 +2753,7 @@ String _runneryMapStyle(double routeWidth, [double routeOpacity = 1]) {
       {
         'id': 'friend-route-casing',
         'type': 'line',
-        'source': _RunneryMapState._friendRouteSource,
+        'source': _JumpMapState._friendRouteSource,
         'layout': {'line-cap': 'round', 'line-join': 'round'},
         'paint': {
           'line-color': '#000000',
@@ -2767,7 +2769,7 @@ String _runneryMapStyle(double routeWidth, [double routeOpacity = 1]) {
       {
         'id': 'friend-route',
         'type': 'line',
-        'source': _RunneryMapState._friendRouteSource,
+        'source': _JumpMapState._friendRouteSource,
         'layout': {'line-cap': 'round', 'line-join': 'round'},
         'paint': {
           // 팀원이 고른 색이 있으면 그 색, 없으면 흰색(친구 약속).
@@ -2790,7 +2792,7 @@ String _runneryMapStyle(double routeWidth, [double routeOpacity = 1]) {
       {
         'id': 'route-casing',
         'type': 'line',
-        'source': _RunneryMapState._routeSource,
+        'source': _JumpMapState._routeSource,
         'layout': {'line-cap': 'round', 'line-join': 'round'},
         'paint': {
           // 경로 아래 테두리: 다크는 검정, 라이트는 흰색.
@@ -2802,7 +2804,7 @@ String _runneryMapStyle(double routeWidth, [double routeOpacity = 1]) {
       {
         'id': 'route',
         'type': 'line',
-        'source': _RunneryMapState._routeSource,
+        'source': _JumpMapState._routeSource,
         'layout': {'line-cap': 'round', 'line-join': 'round'},
         'paint': {
           'line-color': '#FF7A00',
@@ -2813,7 +2815,7 @@ String _runneryMapStyle(double routeWidth, [double routeOpacity = 1]) {
       {
         'id': 'friend-dots',
         'type': 'symbol',
-        'source': _RunneryMapState._friendSource,
+        'source': _JumpMapState._friendSource,
         'filter': [
           '!',
           ['has', 'chip'],
@@ -2835,7 +2837,7 @@ String _runneryMapStyle(double routeWidth, [double routeOpacity = 1]) {
       {
         'id': 'friend-chips',
         'type': 'symbol',
-        'source': _RunneryMapState._friendSource,
+        'source': _JumpMapState._friendSource,
         'filter': ['has', 'chip'],
         'layout': {
           'icon-image': ['get', 'icon'],
@@ -2856,7 +2858,7 @@ String _runneryMapStyle(double routeWidth, [double routeOpacity = 1]) {
       {
         'id': 'markers',
         'type': 'symbol',
-        'source': _RunneryMapState._markerSource,
+        'source': _JumpMapState._markerSource,
         'layout': {
           'icon-image': ['get', 'icon'],
           'icon-allow-overlap': true,
@@ -2871,7 +2873,7 @@ String _runneryMapStyle(double routeWidth, [double routeOpacity = 1]) {
         {
           'id': id,
           'type': 'symbol',
-          'source': _RunneryMapState._labelSource,
+          'source': _JumpMapState._labelSource,
           'filter': [
             '==',
             ['get', 'anchor'],

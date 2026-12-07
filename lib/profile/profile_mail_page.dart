@@ -9,7 +9,7 @@ import '../design_system/app_colors.dart';
 import '../design_system/app_text_styles.dart';
 import '../home/home_page.dart';
 import '../home/running/running_home_page.dart'
-    show MapZoom, RouteWidth, RunneryMap, RunneryMapController;
+    show MapZoom, RouteWidth, JumpMap, JumpMapController;
 import '../login/login.dart';
 import '../record/data/running_record_store.dart';
 import '../record/models/running_record.dart';
@@ -705,7 +705,7 @@ List<LatLng> _fitPoints(List<List<LatLng>> segments) {
 }
 
 class _RunningRoutesMapState extends State<_RunningRoutesMap> {
-  final _controller = RunneryMapController();
+  final _controller = JumpMapController();
 
   @override
   void dispose() {
@@ -736,7 +736,7 @@ class _RunningRoutesMapState extends State<_RunningRoutesMap> {
       return CustomPaint(painter: _RoutesPainter(segments, fit));
     }
     // 기록이 바뀌면 지도를 새로 만들어 다시 맞춥니다(fitPoints는 처음 한 번만 적용).
-    return RunneryMap(
+    return JumpMap(
       key: ValueKey(widget.records.map((r) => r.id).join(',')),
       controller: _controller,
       initialCenter: fit.first,
@@ -763,7 +763,7 @@ class _RunningRoutesMapPage extends StatefulWidget {
 }
 
 class _RunningRoutesMapPageState extends State<_RunningRoutesMapPage> {
-  final _controller = RunneryMapController();
+  final _controller = JumpMapController();
 
   @override
   void dispose() {
@@ -782,7 +782,7 @@ class _RunningRoutesMapPageState extends State<_RunningRoutesMapPage> {
         backgroundColor: AppColors.background,
       ),
       body: RecordRouteMap.basemapEnabled
-          ? RunneryMap(
+          ? JumpMap(
               controller: _controller,
               initialCenter: fit.first,
               initialZoom: MapZoom.basic,

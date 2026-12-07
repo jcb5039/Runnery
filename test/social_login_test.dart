@@ -3,14 +3,14 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:runnery_new/account/account_store.dart';
-import 'package:runnery_new/login/auth_ui/auth_ui.dart';
-import 'package:runnery_new/login/login.dart';
-import 'package:runnery_new/login/sign_up/account.dart';
-import 'package:runnery_new/login/sign_up/basic_info.dart';
-import 'package:runnery_new/login/sign_up/sign_up_choice.dart';
-import 'package:runnery_new/login/sign_up/terms_consent.dart';
-import 'package:runnery_new/record/data/running_record_store.dart';
+import 'package:jump/account/account_store.dart';
+import 'package:jump/login/auth_ui/auth_ui.dart';
+import 'package:jump/login/login.dart';
+import 'package:jump/login/sign_up/account.dart';
+import 'package:jump/login/sign_up/basic_info.dart';
+import 'package:jump/login/sign_up/sign_up_choice.dart';
+import 'package:jump/login/sign_up/terms_consent.dart';
+import 'package:jump/record/data/running_record_store.dart';
 
 import 'support/fake_account_backend.dart';
 
@@ -34,7 +34,7 @@ void main() {
   );
 
   setUp(() async {
-    directory = await Directory.systemTemp.createTemp('runnery_kakao_test_');
+    directory = await Directory.systemTemp.createTemp('jump_kakao_test_');
     backend = FakeAccountBackend();
   });
   tearDown(() => directory.delete(recursive: true));

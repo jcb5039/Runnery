@@ -42,7 +42,7 @@
 
 ## 명령어
 
-Flutter 앱(Dart SDK ^3.13.3)이며 UI는 한국어("러너리 / RUNNERY")입니다. `analysis_options.yaml`에서 플랫폼 폴더를 제외하므로 `lib/`와 `test/`만 분석합니다.
+Flutter 앱(Dart SDK ^3.13.3)이며 UI는 한국어("점프 / JUMP")입니다. `analysis_options.yaml`에서 플랫폼 폴더를 제외하므로 `lib/`와 `test/`만 분석합니다.
 
 ```
 flutter pub get

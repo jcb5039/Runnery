@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:runnery_new/home/running/stretch/stretch_figure.dart';
-import 'package:runnery_new/home/running/stretch/stretch_pages.dart';
+import 'package:jump/home/running/stretch/stretch_figure.dart';
+import 'package:jump/home/running/stretch/stretch_pages.dart';
 
 void main() {
   test('스트레칭 그림: 디자인에서 옮긴 경로와 움직임을 모두 읽을 수 있어요', () {

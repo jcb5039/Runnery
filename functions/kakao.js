@@ -1,6 +1,6 @@
 // 카카오 로그인 확인: 앱이 보낸 카카오 확인 표(액세스 토큰)가 진짜이고 우리 앱에서 받은 것인지 카카오에 묻습니다.
 
-/** 카카오 개발자 콘솔의 러너리 앱 ID. 공개 값이라 코드에 둡니다. */
+/** 카카오 개발자 콘솔의 점프 앱 ID. 공개 값이라 코드에 둡니다. */
 const KAKAO_APP_ID = 1660545;
 
 class KakaoTokenError extends Error {}
@@ -31,7 +31,7 @@ async function verifyKakaoToken(accessToken, fetchImpl = fetch) {
   const info = await response.json();
   // 다른 앱에서 받은 토큰으로 우리 계정에 들어오지 못하게 앱 ID를 확인합니다.
   if (Number(info.app_id) !== KAKAO_APP_ID || info.id == null) {
-    throw new KakaoTokenError('러너리에서 받은 카카오 로그인이 아니에요');
+    throw new KakaoTokenError('점프에서 받은 카카오 로그인이 아니에요');
   }
   return String(info.id);
 }

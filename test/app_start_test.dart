@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:runnery_new/app_start.dart';
-import 'package:runnery_new/design_system/app_motion.dart';
+import 'package:jump/app_start.dart';
+import 'package:jump/design_system/app_motion.dart';
 
 void main() {
   Widget app({bool reduceMotion = false}) => MaterialApp(

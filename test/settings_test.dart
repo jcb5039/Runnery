@@ -2,12 +2,12 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:runnery_new/design_system/app_colors.dart';
-import 'package:runnery_new/profile/setting/profile_setting.dart';
+import 'package:jump/design_system/app_colors.dart';
+import 'package:jump/profile/setting/profile_setting.dart';
 
 void main() {
   test('settings survive a restart and map countdown to seconds', () async {
-    final dir = await Directory.systemTemp.createTemp('runnery_settings_');
+    final dir = await Directory.systemTemp.createTemp('jump_settings_');
     addTearDown(() => dir.delete(recursive: true));
     final first = ProfileSettings(directory: () async => dir);
     await first.load();
@@ -35,7 +35,7 @@ void main() {
   });
 
   test('스트레칭 안내: 처음은 켜져 있고, 끄면 저장돼요', () async {
-    final dir = await Directory.systemTemp.createTemp('runnery_stretch_');
+    final dir = await Directory.systemTemp.createTemp('jump_stretch_');
     addTearDown(() => dir.delete(recursive: true));
     final first = ProfileSettings(directory: () async => dir);
     await first.load();
@@ -59,7 +59,7 @@ void main() {
   });
 
   test('화면 모드: 처음은 라이트, 고른 모드가 저장되고 시스템 설정은 아이폰을 따라요', () async {
-    final dir = await Directory.systemTemp.createTemp('runnery_theme_');
+    final dir = await Directory.systemTemp.createTemp('jump_theme_');
     addTearDown(() => dir.delete(recursive: true));
     final first = ProfileSettings(directory: () async => dir);
     await first.load();

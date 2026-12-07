@@ -13,8 +13,8 @@ import '../../home/running/running_home_page.dart'
         MapScaleBar,
         MapZoom,
         RouteWidth,
-        RunneryMap,
-        RunneryMapController;
+        JumpMap,
+        JumpMapController;
 import '../../home/running/running_start_page.dart' show runningNumberStyle;
 import '../../record/list/detail/record_detail_page.dart' show RecordRouteMap;
 import '../../record/models/running_record.dart' show clockText, paceText;
@@ -164,7 +164,7 @@ class _CrewTeamResultPageState extends State<CrewTeamResultPage> {
   TeamSort _sort = TeamSort.overall;
   bool _sharing = false, _shared = false;
   final _notices = Notices();
-  final _map = RunneryMapController();
+  final _map = JumpMapController();
 
   /// 경로가 없는 사람을 눌렀을 때 지도 위에 잠깐 보여 주는 안내.
   bool _noRoute = false;
@@ -672,7 +672,7 @@ class _CrewTeamResultPageState extends State<CrewTeamResultPage> {
                             )
                           : null,
                     )
-                  : RunneryMap(
+                  : JumpMap(
                       controller: _map,
                       initialCenter: points.first,
                       initialZoom: MapZoom.basic,
@@ -1124,7 +1124,7 @@ class CrewRouteMapPage extends StatefulWidget {
 }
 
 class _CrewRouteMapPageState extends State<CrewRouteMapPage> {
-  final _map = RunneryMapController();
+  final _map = JumpMapController();
   late String? _focus = widget.focus;
   bool _noRoute = false;
   Timer? _noRouteTimer;
@@ -1182,7 +1182,7 @@ class _CrewRouteMapPageState extends State<CrewRouteMapPage> {
             Positioned.fill(
               child: !RecordRouteMap.basemapEnabled || all.isEmpty
                   ? const SizedBox.shrink()
-                  : RunneryMap(
+                  : JumpMap(
                       controller: _map,
                       initialCenter: fit.first,
                       initialZoom: MapZoom.basic,

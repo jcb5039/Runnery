@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:runnery_new/design_system/app_theme.dart';
-import 'package:runnery_new/home/running/calorie_quest.dart';
+import 'package:jump/design_system/app_theme.dart';
+import 'package:jump/home/running/calorie_quest.dart';
 
 void main() {
   group('단계 계산', () {

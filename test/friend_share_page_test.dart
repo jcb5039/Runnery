@@ -2,12 +2,12 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:runnery_new/friends/data/friend_store.dart';
-import 'package:runnery_new/friends/data/record_share.dart';
-import 'package:runnery_new/friends/friends_page.dart';
-import 'package:runnery_new/profile/setting/profile_setting.dart';
-import 'package:runnery_new/friends/share/share_record_sheet.dart';
-import 'package:runnery_new/record/models/running_record.dart';
+import 'package:jump/friends/data/friend_store.dart';
+import 'package:jump/friends/data/record_share.dart';
+import 'package:jump/friends/friends_page.dart';
+import 'package:jump/profile/setting/profile_setting.dart';
+import 'package:jump/friends/share/share_record_sheet.dart';
+import 'package:jump/record/models/running_record.dart';
 
 import 'support/fake_friend_backend.dart';
 

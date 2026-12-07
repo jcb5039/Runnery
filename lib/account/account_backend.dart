@@ -663,7 +663,7 @@ class FirebaseAccountBackend implements AccountBackend {
           )
           .call<Map<String, dynamic>>(data);
     } on FirebaseFunctionsException catch (e) {
-      // 다른 카카오 계정으로 로그인했다면 그 카카오 로그인은 끊어 둡니다(러너리 로그인은 그대로).
+      // 다른 카카오 계정으로 로그인했다면 그 카카오 로그인은 끊어 둡니다(점프 로그인은 그대로).
       if (method == LoginMethod.kakao) await _kakaoLogout();
       throw AuthException(e.message ?? '탈퇴하지 못했어요. 다시 시도해주세요');
     } catch (e) {

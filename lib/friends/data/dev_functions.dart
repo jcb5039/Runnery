@@ -6,7 +6,7 @@ import 'package:firebase_core/firebase_core.dart';
 
 import 'friend_backend.dart' show FriendException;
 
-/// 실험용 앱('러너리 테스트', tool/build_dev_ios.sh)에서만 쓰는 서버 함수 부르기.
+/// 실험용 앱('점프 테스트', tool/build_dev_ios.sh)에서만 쓰는 서버 함수 부르기.
 ///
 /// 진짜 폰이 맥의 연습 서버(에뮬레이터)를 쓸 때, 아이폰의 Firebase 서버 함수 도구는
 /// "Refusing to send Auth ... tokens over HTTP to non-loopback host"로 로그인 정보를

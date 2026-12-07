@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:runnery_new/record/data/route_thumbnails.dart';
+import 'package:jump/record/data/route_thumbnails.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -19,14 +19,12 @@ void main() {
         const MethodChannel('plugins.flutter.io/path_provider'),
         (_) async => tmp.path,
       )
-      ..setMockMethodCallHandler(
-        const MethodChannel('runnery/route_snapshot'),
-        (call) async {
-          File((call.arguments as Map)['output'] as String)
-              .writeAsBytesSync([1]);
-          return true;
-        },
-      );
+      ..setMockMethodCallHandler(const MethodChannel('jump/route_snapshot'), (
+        call,
+      ) async {
+        File((call.arguments as Map)['output'] as String).writeAsBytesSync([1]);
+        return true;
+      });
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     try {
       final photo = await RouteThumbnails()

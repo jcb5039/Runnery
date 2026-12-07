@@ -16,8 +16,8 @@ import '../../home/running/running_home_page.dart'
         MapCircleButton,
         MapUserLocation,
         MapZoom,
-        RunneryMap,
-        RunneryMapController,
+        JumpMap,
+        JumpMapController,
         RunningLocationState,
         RunningMode,
         RunningStartOptions,
@@ -1191,7 +1191,7 @@ class _CrewLobbyPageState extends State<CrewLobbyPage> {
 
   /// 지도 바탕에 쓸 마지막 위치(위치 권한이 있을 때).
   Position? _position;
-  final _map = RunneryMapController();
+  final _map = JumpMapController();
 
   /// 안 되면 누른 곳 가까이에 빨간 글씨로 알립니다.
   /// 자리: 'top' 뒤로 가기가 있는 제목 줄 아래, 'me' 내 색상 아래(큰 모집은 조 칸 아래),
@@ -1452,7 +1452,7 @@ class _CrewLobbyPageState extends State<CrewLobbyPage> {
     final p = _position;
     final point = p == null ? null : LatLng(p.latitude, p.longitude);
     return IgnorePointer(
-      child: RunneryMap(
+      child: JumpMap(
         controller: _map,
         initialCenter: point ?? const LatLng(37.5665, 126.9780),
         initialZoom: MapZoom.basic,

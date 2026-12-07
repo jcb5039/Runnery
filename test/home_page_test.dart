@@ -2,14 +2,14 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:runnery_new/home/home_page.dart';
-import 'package:runnery_new/home/running/calorie_quest.dart';
-import 'package:runnery_new/profile/setting/profile_setting.dart';
-import 'package:runnery_new/record/list/detail/record_detail_page.dart';
-import 'package:runnery_new/account/account_store.dart';
-import 'package:runnery_new/login/auth_ui/auth_ui.dart';
-import 'package:runnery_new/login/login.dart';
-import 'package:runnery_new/record/data/running_record_store.dart';
+import 'package:jump/home/home_page.dart';
+import 'package:jump/home/running/calorie_quest.dart';
+import 'package:jump/profile/setting/profile_setting.dart';
+import 'package:jump/record/list/detail/record_detail_page.dart';
+import 'package:jump/account/account_store.dart';
+import 'package:jump/login/auth_ui/auth_ui.dart';
+import 'package:jump/login/login.dart';
+import 'package:jump/record/data/running_record_store.dart';
 
 import 'support/fake_account_backend.dart';
 
@@ -148,7 +148,7 @@ void main() {
     WidgetTester tester, {
     bool withAccount = false,
   }) async {
-    final dir = Directory.systemTemp.createTempSync('runnery_login_test_');
+    final dir = Directory.systemTemp.createTempSync('jump_login_test_');
     addTearDown(() {
       try {
         dir.deleteSync(recursive: true);

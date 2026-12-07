@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:runnery_new/friends/data/friend_models.dart';
-import 'package:runnery_new/friends/data/friend_store.dart';
+import 'package:jump/friends/data/friend_models.dart';
+import 'package:jump/friends/data/friend_store.dart';
 
 import 'support/fake_friend_backend.dart';
 

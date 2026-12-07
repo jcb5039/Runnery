@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:runnery_new/home/running/running_start_page.dart';
+import 'package:jump/home/running/running_start_page.dart';
 
 void main() {
   test('집중 화면: 시속 8km 이상이 3초 넘게 이어지면 켜지고, 8km 미만이 3초 넘게 이어지면 꺼져요', () {

@@ -1078,7 +1078,7 @@ class _RecordMap extends StatefulWidget {
 }
 
 class _RecordMapState extends State<_RecordMap> {
-  final _controller = RunneryMapController();
+  final _controller = JumpMapController();
 
   @override
   void dispose() {
@@ -1096,7 +1096,7 @@ class _RecordMapState extends State<_RecordMap> {
     final finishIsNorth =
         first != null && last != null && last.latitude > first.latitude;
 
-    final map = RunneryMap(
+    final map = JumpMap(
       controller: _controller,
       initialCenter:
           first ??

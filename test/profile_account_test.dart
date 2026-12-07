@@ -2,18 +2,18 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:runnery_new/account/account_store.dart';
-import 'package:runnery_new/design_system/app_theme.dart';
-import 'package:runnery_new/login/auth_ui/auth_ui.dart';
-import 'package:runnery_new/login/login.dart';
-import 'package:runnery_new/profile/profile_mail_page.dart';
-import 'package:runnery_new/record/data/running_record_store.dart';
-import 'package:runnery_new/record/models/running_record.dart';
+import 'package:jump/account/account_store.dart';
+import 'package:jump/design_system/app_theme.dart';
+import 'package:jump/login/auth_ui/auth_ui.dart';
+import 'package:jump/login/login.dart';
+import 'package:jump/profile/profile_mail_page.dart';
+import 'package:jump/record/data/running_record_store.dart';
+import 'package:jump/record/models/running_record.dart';
 
 import 'support/fake_account_backend.dart';
 import 'support/fake_record_backend.dart';
 
-import 'package:runnery_new/record/data/record_sync.dart';
+import 'package:jump/record/data/record_sync.dart';
 
 void main() {
   testWidgets('profile shows the signed-in account and real totals', (
@@ -23,7 +23,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    final dir = Directory.systemTemp.createTempSync('runnery_profile_test_');
+    final dir = Directory.systemTemp.createTempSync('jump_profile_test_');
     addTearDown(() {
       try {
         dir.deleteSync(recursive: true);
@@ -115,7 +115,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    final dir = Directory.systemTemp.createTempSync('runnery_logout_test_');
+    final dir = Directory.systemTemp.createTempSync('jump_logout_test_');
     addTearDown(() {
       try {
         dir.deleteSync(recursive: true);
@@ -192,7 +192,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    final dir = Directory.systemTemp.createTempSync('runnery_unsynced_test_');
+    final dir = Directory.systemTemp.createTempSync('jump_unsynced_test_');
     addTearDown(() {
       try {
         dir.deleteSync(recursive: true);

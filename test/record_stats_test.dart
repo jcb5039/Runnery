@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:runnery_new/record/data/record_stats.dart';
-import 'package:runnery_new/record/models/running_record.dart';
+import 'package:jump/record/data/record_stats.dart';
+import 'package:jump/record/models/running_record.dart';
 
 RunningRecord _run(
   DateTime at,

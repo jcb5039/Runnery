@@ -1,9 +1,9 @@
 import 'dart:async';
 
-import 'package:runnery_new/friends/data/crew_store.dart';
-import 'package:runnery_new/friends/data/friend_models.dart'
+import 'package:jump/friends/data/crew_store.dart';
+import 'package:jump/friends/data/friend_models.dart'
     show LiveRun, TogetherResult, privateRoute;
-import 'package:runnery_new/friends/data/friend_store.dart';
+import 'package:jump/friends/data/friend_store.dart';
 
 import 'fake_friend_backend.dart';
 

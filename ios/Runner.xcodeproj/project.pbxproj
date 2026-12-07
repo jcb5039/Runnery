@@ -594,7 +594,7 @@
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = RunneryLiveActivity/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Runnery;
+				INFOPLIST_KEY_CFBundleDisplayName = JUMP;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -622,7 +622,7 @@
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = RunneryLiveActivity/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Runnery;
+				INFOPLIST_KEY_CFBundleDisplayName = JUMP;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -727,7 +727,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = RunneryWatch/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "러너리";
+				INFOPLIST_KEY_CFBundleDisplayName = JUMP;
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "러닝 중 심박을 보여 주려고 건강 데이터를 읽어요.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "러닝 중 화면이 꺼지지 않게 운동을 시작해요. 운동 기록은 저장하지 않아요.";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
@@ -968,7 +968,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = RunneryWatch/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "러너리";
+				INFOPLIST_KEY_CFBundleDisplayName = JUMP;
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "러닝 중 심박을 보여 주려고 건강 데이터를 읽어요.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "러닝 중 화면이 꺼지지 않게 운동을 시작해요. 운동 기록은 저장하지 않아요.";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
@@ -1000,7 +1000,7 @@
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = RunneryLiveActivity/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Runnery;
+				INFOPLIST_KEY_CFBundleDisplayName = JUMP;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.2;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -1031,7 +1031,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = RunneryWatch/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = "러너리";
+				INFOPLIST_KEY_CFBundleDisplayName = JUMP;
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "러닝 중 심박을 보여 주려고 건강 데이터를 읽어요.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "러닝 중 화면이 꺼지지 않게 운동을 시작해요. 운동 기록은 저장하지 않아요.";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";

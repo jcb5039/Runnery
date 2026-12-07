@@ -1,10 +1,10 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:runnery_new/home/running/running_watch_link.dart';
+import 'package:jump/home/running/running_watch_link.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  const channel = MethodChannel('runnery/watch_test');
+  const channel = MethodChannel('jump/watch_test');
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
 
