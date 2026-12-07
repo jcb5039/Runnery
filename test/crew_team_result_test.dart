@@ -220,7 +220,7 @@ void main() {
       expect(find.text('전체'), findsOneWidget);
       expect(find.text('3명 참여'), findsOneWidget);
       // '전체'는 사람이 많을 수 있어 경로 칩 대신 조를 고르고, 순위 줄에 조가 붙어요.
-      expect(find.text('닉네임을 누르면 그 팀원의 경로만 진하게 보여요'), findsNothing);
+      expect(find.text('닉네임을 누르면 그 팀원의 경로와 끝난 자리가 보여요'), findsNothing);
       await tester.scrollUntilVisible(find.text('완료'), 200);
       expect(find.text('팀원별 기록'), findsOneWidget);
       // 박하은 줄 옆에 '하위팀'이 붙어요.
@@ -237,7 +237,7 @@ void main() {
       // 상위팀(김민지·이서준)만 순위에 있고, 박하은(하위팀)은 없어요.
       expect(find.text('박하은'), findsNothing);
       expect(find.text('이서준'), findsWidgets);
-      expect(find.text('닉네임을 누르면 그 팀원의 경로만 진하게 보여요'), findsOneWidget);
+      expect(find.text('닉네임을 누르면 그 팀원의 경로와 끝난 자리가 보여요'), findsOneWidget);
     });
 
     testWidgets('아직 달리던 사람이 있을 때 끝난 기록: 안내와 종료 시점 기록 표시', (tester) async {

@@ -169,6 +169,23 @@ async function applyRunAction(uid, crewId, action, data) {
   let mirrorRun;
   // 이번에 모집이 닫혔으면 true(채팅방의 모집 카드를 지웁니다).
   let closed = false;
+  // 참여할 때의 차단 확인(이미 들어온 사람 × 2번 읽기)은 트랜잭션 밖에서 미리 합니다. 트랜잭션 안에서 읽으면
+  // 모집 문서를 잠근 채로 100명이면 200번을 읽는 동안 다른 사람이 모두 기다려서, 몰리면 대부분 실패했어요
+  // (2026-12-06·07 더미 99명 실험, QA.md). 그사이 새로 들어온 사람만 트랜잭션 안에서 확인합니다.
+  const blockChecked = new Map(); // 상대 uid → 차단 관계가 있으면 true
+  const readBlocked = async (get, m) => {
+    const [mine, theirs] = await Promise.all([
+      get(db.collection('users').doc(uid).collection('blocks').doc(m)),
+      get(db.collection('users').doc(m).collection('blocks').doc(uid)),
+    ]);
+    return mine.exists || theirs.exists;
+  };
+  if (action === 'join') {
+    const before = await runRef.get();
+    const members = before.exists ? before.get('members') || [] : [];
+    const found = await Promise.all(members.map((m) => readBlocked((ref) => ref.get(), m)));
+    members.forEach((m, i) => blockChecked.set(m, found[i]));
+  }
   {
     await db.runTransaction(async (t) => {
       endedRun = null;
@@ -188,11 +205,8 @@ async function applyRunAction(uid, crewId, action, data) {
       const blockedPairs = new Set();
       if (action === 'join' && run) {
         for (const m of run.members || []) {
-          const [mine, theirs] = await Promise.all([
-            t.get(db.collection('users').doc(uid).collection('blocks').doc(m)),
-            t.get(db.collection('users').doc(m).collection('blocks').doc(uid)),
-          ]);
-          if (mine.exists || theirs.exists) blockedPairs.add(m);
+          const blocked = blockChecked.has(m) ? blockChecked.get(m) : await readBlocked((ref) => t.get(ref), m);
+          if (blocked) blockedPairs.add(m);
         }
       }
       // 팀 끝내기·종료 투표·중간에 빠지기는 아직 달리는 사람의 지금 기록(실시간 상태)으로 기록을 남깁니다.

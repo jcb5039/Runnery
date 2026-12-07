@@ -145,8 +145,9 @@ void main() {
         position: (37.5003, 127.0),
         routePoint: (37.5003, 127.0),
       );
-      // 끝내면 마지막 자리까지 한 번 더 올리고, 지우지 않아요.
-      await runner.close();
+      // 끝내면 마지막 자리까지 한 번 더 올리고, 지우지 않아요. 직전에 올린 지 2초가 안 됐으면 2초를 채운 뒤
+      // 올려서(RTDB 규칙이 2초 안에 다시 보낸 상태를 받지 않음) 실제 시간으로 기다립니다.
+      await tester.runAsync(runner.close);
       await tester.runAsync(
         () => as(
           haeun,

@@ -50,11 +50,32 @@ function livePoints(live, chunks) {
   ];
 }
 
+/** 혼자 멀리 튀었다 돌아온 점(순간이동)을 거르는 기준(m). 앱의 route_spikes.dart와 같은 값입니다. */
+const SPIKE_METERS = 300;
+
 /**
- * 남길 길: 출발점에서 [trim] 안의 앞부분과 도착점에서 [trim] 안의 뒷부분을 잘라 내고, 점은 [maxPoints]개까지
+ * 튄 점 빼기: 앞 점에서도 뒤 점에서도 [limit]보다 먼데 앞·뒤 점끼리는 가까운 점. 길의 점은 15m마다 하나라서
+ * 정상적인 달리기에서는 생기지 않습니다(2026-12-07 더미 실험에서 지도에 대각선이 생김, QA.md).
+ */
+function dropSpikes(route, limit = SPIKE_METERS) {
+  if (!Array.isArray(route) || route.length < 3) return route;
+  const out = [route[0]];
+  for (let i = 1; i < route.length; i++) {
+    const p = route[i];
+    const next = route[i + 1];
+    const before = out[out.length - 1];
+    if (next && meters(before, p) > limit && meters(p, next) > limit && meters(before, next) <= limit) continue;
+    out.push(p);
+  }
+  return out;
+}
+
+/**
+ * 남길 길: 튄 점을 빼고, 출발점에서 [trim] 안의 앞부분과 도착점에서 [trim] 안의 뒷부분을 잘라 내고, 점은 [maxPoints]개까지
  * 고르게 남기며 좌표는 소수 다섯째 자리(약 1m)로 줄입니다. 남은 길이 짧으면 빈 목록입니다.
  */
 function privateRoute(route, trim = TRIM_METERS, maxPoints = MAX_POINTS) {
+  route = dropSpikes(route);
   if (!Array.isArray(route) || route.length < 2) return [];
   const start = route[0];
   const end = route[route.length - 1];
@@ -103,7 +124,9 @@ module.exports = {
   MAX_POINTS,
   CLEANUP_AFTER_MS,
   STILL_RUNNING_MS,
+  SPIKE_METERS,
   meters,
+  dropSpikes,
   parseLiveRoute,
   privateRoute,
   routeDoc,

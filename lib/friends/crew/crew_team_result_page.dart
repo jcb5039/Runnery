@@ -414,8 +414,8 @@ class _CrewTeamResultPageState extends State<CrewTeamResultPage> {
           const SizedBox(height: 10),
           Text(
             early
-                ? '닉네임을 누르면 그 팀원의 경로만 진하게 보여요 · 빈 점은 팀 종료 시점 위치예요'
-                : '닉네임을 누르면 그 팀원의 경로만 진하게 보여요',
+                ? '닉네임을 누르면 그 팀원의 경로와 끝난 자리가 보여요 · 빈 점은 팀 종료 시점 위치예요'
+                : '닉네임을 누르면 그 팀원의 경로와 끝난 자리가 보여요',
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w500,
@@ -676,7 +676,7 @@ class _CrewTeamResultPageState extends State<CrewTeamResultPage> {
                       controller: _map,
                       initialCenter: points.first,
                       initialZoom: MapZoom.basic,
-                      routeWidth: RouteWidth.detail,
+                      routeWidth: RouteWidth.team,
                       friends: friends,
                       fitPoints: points,
                       fitPadding: const EdgeInsets.all(28),
@@ -809,13 +809,18 @@ class _CrewTeamResultPageState extends State<CrewTeamResultPage> {
             children: [
               SizedBox(
                 width: 18,
+                // 순위는 길쭉한 러닝 숫자 글꼴 대신 이름과 같은 글꼴로(2026-12-07 사용자 결정).
                 child: Text(
                   '${row.rank}',
                   textAlign: TextAlign.center,
-                  style: runningNumberStyle(
-                    20,
-                    weight: FontWeight.w600,
-                  ).copyWith(height: 0.8, letterSpacing: -0.2),
+                  maxLines: 1,
+                  softWrap: false,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    height: 1,
+                    letterSpacing: -0.2,
+                  ),
                 ),
               ),
               const SizedBox(width: 10),
@@ -1006,6 +1011,9 @@ List<LatLng> teamRoutePoints(
         hollow: !(run.team[m]?.finished ?? true),
         // 끝난 자리가 모이면 이름표가 겹치므로, 한 사람을 골랐을 때 그 사람 것만 붙입니다.
         showName: focus == m,
+        // '전체'에서는 점 수십 개가 겹쳐 길을 가려서 길만 그리고, 한 사람을 고르면 그 사람의 끝난 자리만
+        // 점으로 보여 줍니다(2026-12-07 사용자 결정).
+        showDot: focus == m,
       ),
     );
   }
@@ -1186,7 +1194,7 @@ class _CrewRouteMapPageState extends State<CrewRouteMapPage> {
                       controller: _map,
                       initialCenter: fit.first,
                       initialZoom: MapZoom.basic,
-                      routeWidth: RouteWidth.detail,
+                      routeWidth: RouteWidth.team,
                       friends: friends,
                       fitPoints: fit,
                       fitPadding: EdgeInsets.fromLTRB(

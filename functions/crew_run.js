@@ -375,6 +375,9 @@ function decide(p) {
     };
   }
 
+  // 이미 나간 사람의 나가기는 그대로 둡니다. 몰릴 때 앱이 다시 보낸 요청이 앞의 요청보다 늦게 와도
+  // 오류가 되지 않게 합니다(2026-12-07).
+  if (!inRun && action === 'leave') return {};
   if (!inRun) throw new RunError('이 모집에 참여하지 않았어요');
   if (run.status !== 'open') throw new RunError('모집이 닫혔어요');
   const isHost = run.host === uid;

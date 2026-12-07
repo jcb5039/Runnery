@@ -220,13 +220,39 @@ class _CrewRoomPageState extends State<CrewRoomPage> {
     if (mounted) _closeRoom();
   }
 
+  /// 참여·팀 끝내기를 보내는 중인 모집. 카드 버튼을 '들어가는 중'으로 바꾸고 다시 누르지 못하게 합니다.
+  final Set<String> _joining = {}, _ending = {};
+
   Future<void> _join(CrewRun run) async {
+    if (!_joining.add(run.id)) return;
+    setState(() {});
     _notices.clear('run:${run.id}');
     try {
       await _store.joinRun(run);
       if (mounted) _openLobby(run.id);
     } on FriendException catch (e) {
       if (mounted) _notices.show('run:${run.id}', e.message);
+    } finally {
+      _joining.remove(run.id);
+      if (mounted) setState(() {});
+    }
+  }
+
+  /// 채팅방 카드의 '팀 끝내기'(B안). 결과 화면과 같은 확인 창을 띄우고, 안 되면 카드 바로 아래에 이유를 보여 줍니다.
+  Future<void> _endTeam(CrewRun run) async {
+    final me = _store.me?.uid;
+    final running = run.stillRunning.where((m) => m != me).length;
+    if (!await confirmEndTeam(context, running) || !mounted) return;
+    if (!_ending.add(run.id)) return;
+    setState(() {});
+    _notices.clear('run:${run.id}');
+    try {
+      await _store.endTeam(run.crewId, run.id);
+    } on FriendException catch (e) {
+      if (mounted) _notices.show('run:${run.id}', e.message);
+    } finally {
+      _ending.remove(run.id);
+      if (mounted) setState(() {});
     }
   }
 
@@ -371,6 +397,9 @@ class _CrewRoomPageState extends State<CrewRoomPage> {
                   at: at,
                   store: _store,
                   onJoin: _join,
+                  joining: _joining.contains(m.runId),
+                  onEndTeam: _endTeam,
+                  ending: _ending.contains(m.runId),
                   onOpen: (run) => _openLobby(run.id),
                   // 17-6 함께 달린 기록(팀원별 경로·기록).
                   onRecord: (run) => Navigator.push(
