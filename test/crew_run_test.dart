@@ -2,12 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jump/friends/crew/crew_lead_notice.dart';
 import 'package:jump/friends/crew/crew_room_page.dart';
 import 'package:jump/friends/crew/crew_run_pages.dart';
 import 'package:jump/friends/data/crew_store.dart';
 import 'package:jump/friends/data/friend_models.dart' show LiveRun;
 import 'package:jump/friends/data/friend_store.dart';
 import 'package:jump/friends/data/together_live.dart';
+import 'package:jump/profile/setting/profile_setting.dart';
 
 import 'support/fake_crew_backend.dart';
 import 'support/fake_friend_backend.dart';
@@ -381,6 +383,65 @@ void main() {
       await tester.tap(find.byTooltip('대기실 나가기'));
       await tester.pumpAndSettle();
       expect(crews.lobbies, isEmpty);
+    });
+
+    testWidgets('팀장에게만 대기실에서 필독 안내를 띄우고, 다시 표시하지 않음을 고르면 다음엔 안 띄워요', (
+      tester,
+    ) async {
+      CrewLeadNotice.enabled = true;
+      final settings = ProfileSettings.instance;
+      addTearDown(() {
+        CrewLeadNotice.enabled = false;
+        settings.crewLobbyNoticeHidden = false;
+      });
+      await tester.runAsync(setUpCrew);
+      friends = FriendStore(backend: server, me: () => minji);
+      store = storeFor(minji);
+      crews.actor = minji.uid;
+      await open(
+        tester,
+        CrewRoomPage(id: crewId, friends: friends, store: store),
+      );
+      await tester.tap(find.byTooltip('함께 시작'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, '물빛광장 5 km');
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, '만들기'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(CrewLobbyPage), findsOneWidget);
+      expect(find.text('필독!'), findsOneWidget);
+      expect(find.textContaining('크루 기록이 바로 저장돼요'), findsOneWidget);
+      expect(find.textContaining('모두 끝낼 때까지 기록이 정리되지 않아요'), findsOneWidget);
+      await tester.tap(find.text('다시 표시하지 않음'));
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, '확인했어요'));
+      await tester.pumpAndSettle();
+      expect(find.text('필독!'), findsNothing);
+      expect(settings.crewLobbyNoticeHidden, isTrue);
+      // 결과 화면 안내는 따로 기억해요.
+      expect(settings.crewResultNoticeHidden, isFalse);
+    });
+
+    testWidgets('팀원은 대기실에서 필독 안내를 보지 않아요', (tester) async {
+      CrewLeadNotice.enabled = true;
+      addTearDown(() => CrewLeadNotice.enabled = false);
+      await tester.runAsync(() async {
+        await setUpCrew();
+        crews.actor = minji.uid;
+        await storeFor(minji).openRun(crewId, '반포대교 한 바퀴 뛰어요');
+      });
+      friends = FriendStore(backend: server, me: () => haeun);
+      store = storeFor(haeun);
+      crews.actor = haeun.uid;
+      await open(
+        tester,
+        CrewRoomPage(id: crewId, friends: friends, store: store),
+      );
+      await tester.tap(find.widgetWithText(FilledButton, '참여'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CrewLobbyPage), findsOneWidget);
+      expect(find.text('필독!'), findsNothing);
     });
 
     testWidgets('위치 권한이 없으면 대기실에 안내가 보여요', (tester) async {

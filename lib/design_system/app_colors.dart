@@ -164,6 +164,10 @@ abstract final class AppColors {
   /// 러닝 집중 화면의 칼로리 퀘스트 진행 막대(노랑). 두 모드에서 같습니다.
   static const questBar = Color(0xFFFFC400);
 
+  /// 결과 화면 '팀 끝내기' 버튼 바탕(빨강, 글자는 검정). 검정 글자가 읽히도록 오류 빨강보다 조금 밝습니다.
+  /// 두 모드에서 같습니다(2026-12-08 사용자 결정).
+  static const teamEnd = Color(0xFFE5352A);
+
   /// 시트 뒤를 어둡게 덮는 색.
   static Color get scrim => current.scrim;
   static Color get mapLand => current.mapLand;

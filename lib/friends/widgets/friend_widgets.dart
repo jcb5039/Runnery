@@ -302,6 +302,8 @@ class FriendPillButton extends StatelessWidget {
     required this.onPressed,
     this.filled = true,
     this.semanticLabel,
+    this.fillColor,
+    this.textColor,
   });
 
   final String label;
@@ -309,12 +311,15 @@ class FriendPillButton extends StatelessWidget {
   final bool filled;
   final String? semanticLabel;
 
+  /// [filled] 버튼의 바탕·글자 색. 없으면 기본(검정·흰, 다크는 반대)입니다.
+  final Color? fillColor, textColor;
+
   @override
   Widget build(BuildContext context) {
     final style = filled
         ? FilledButton.styleFrom(
-            backgroundColor: AppColors.textPrimary,
-            foregroundColor: AppColors.background,
+            backgroundColor: fillColor ?? AppColors.textPrimary,
+            foregroundColor: textColor ?? AppColors.background,
             disabledBackgroundColor: AppColors.borderDefault,
           )
         : OutlinedButton.styleFrom(
