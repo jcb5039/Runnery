@@ -86,7 +86,7 @@ Future<bool> ensureRunningLocation(BuildContext context) async {
 }
 
 /// 가입·로그인 뒤 처음 홈에 들어올 때 한 번: 위치를 아직 묻지 않았으면 위치정보 사용 안내(25-1)를 보여 줍니다.
-/// '나중에 할게요'를 골라도 다시 띄우지 않고, 러닝을 시작할 때 [ensureRunningLocation]이 다시 안내합니다.
+/// 한 번 보여 주면 다시 띄우지 않고, 그 뒤 러닝을 시작할 때 아직 안 물었으면 [ensureRunningLocation]이 다시 안내합니다.
 Future<void> maybeShowLocationIntro(
   BuildContext context, {
   ProfileSettings? settings,
@@ -300,11 +300,8 @@ class _LocationIntroPageState extends State<LocationIntroPage> {
                     style: _text(12)
                         .copyWith(height: 1.4, color: AppColors.textTertiary),
                   ),
-                  const SizedBox(height: 8),
-                  _LaterButton(
-                    label: '나중에 할게요',
-                    onPressed: () => Navigator.pop(context, false),
-                  ),
+                  // '나중에 할게요'는 뺐습니다(사용자 결정, 2026-12-08). 허용·거부는 다음 아이폰 창에서 골라요.
+                  const SizedBox(height: 16),
                 ],
               ),
             ),
