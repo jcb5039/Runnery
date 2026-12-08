@@ -97,50 +97,6 @@ void main() {
     expect(post.shape, hasLength(3));
   });
 
-  test('shared record shows in friend feed and takes cheers', () async {
-    final share = RecordShare(backend: server, me: () => minji);
-    await share.share(run('r1', DateTime(2026, 10, 29, 7)));
-    expect(share.isShared('r1'), isTrue);
-
-    final friend = FriendStore(backend: server, me: () => haeun);
-    await friend.refresh();
-    expect(friend.feed, hasLength(1));
-    final item = friend.feed.single;
-    expect(item.friend, minji);
-    expect(item.count(CheerType.clap), 0);
-
-    await friend.toggleCheer(item, CheerType.clap);
-    expect(friend.feed.single.count(CheerType.clap), 1);
-    expect(friend.feed.single.mine, {CheerType.clap});
-    expect(server.cheersByPost['u1/r1'], {
-      'u2': {CheerType.clap},
-    });
-
-    await friend.toggleCheer(friend.feed.single, CheerType.clap);
-    expect(friend.feed.single.count(CheerType.clap), 0);
-    expect(server.cheersByPost['u1/r1'], isEmpty);
-
-    await share.unshare('r1');
-    await friend.refresh();
-    expect(friend.feed, isEmpty);
-  });
-
-  test('failed cheer is rolled back', () async {
-    await RecordShare(
-      backend: server,
-      me: () => minji,
-    ).share(run('r1', DateTime(2026, 10, 29, 7)));
-    final friend = FriendStore(backend: server, me: () => haeun);
-    await friend.refresh();
-    server.offline = true;
-    await expectLater(
-      friend.toggleCheer(friend.feed.single, CheerType.fire),
-      throwsA(isA<FriendException>()),
-    );
-    expect(friend.feed.single.count(CheerType.fire), 0);
-    expect(friend.feed.single.mine, isEmpty);
-  });
-
   test(
     'record sharing is public at first and private takes everything down',
     () async {
@@ -189,15 +145,5 @@ void main() {
     await share.recordDeleted('r1');
     await share.shareIfAuto(run('r1', DateTime(2026, 10, 29, 7)));
     expect(server.postsByOwner, isEmpty);
-  });
-
-  test('feed time label says today, yesterday or the date', () {
-    final now = DateTime(2026, 10, 29, 12);
-    expect(feedTimeLabel(DateTime(2026, 10, 29, 7, 12), now), '오늘 오전 7:12');
-    expect(feedTimeLabel(DateTime(2026, 10, 28, 21, 3), now), '어제 오후 9:03');
-    expect(
-      feedTimeLabel(DateTime(2026, 10, 22, 18, 40), now),
-      '10월 22일 오후 6:40',
-    );
   });
 }

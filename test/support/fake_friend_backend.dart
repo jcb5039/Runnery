@@ -41,9 +41,6 @@ class FakeFriendBackend implements FriendBackend {
   /// 올린 사람 uid → 기록 번호 → 공유한 기록.
   final Map<String, Map<String, FeedPost>> postsByOwner = {};
 
-  /// '올린 사람 uid/기록 번호' → 응원한 사람 uid → 보낸 응원.
-  final Map<String, Map<String, Set<CheerType>>> cheersByPost = {};
-
   void _check() {
     if (offline) throw const FriendException('인터넷 연결을 확인해주세요');
   }
@@ -202,7 +199,6 @@ class FakeFriendBackend implements FriendBackend {
   Future<void> deletePost(String uid, String recordId) async {
     _check();
     postsByOwner[uid]?.remove(recordId);
-    cheersByPost.remove('$uid/$recordId');
   }
 
   @override
@@ -212,14 +208,6 @@ class FakeFriendBackend implements FriendBackend {
       for (final p in postsByOwner[uid]?.values ?? const <FeedPost>[])
         if (!p.startedAt.isBefore(since)) p.recordId,
     };
-  }
-
-  @override
-  Future<List<FeedPost>> posts(String ownerUid, {int limit = 10}) async {
-    _check();
-    final all = [...?postsByOwner[ownerUid]?.values]
-      ..sort((a, b) => b.startedAt.compareTo(a.startedAt));
-    return all.take(limit).toList();
   }
 
   @override
@@ -233,31 +221,6 @@ class FakeFriendBackend implements FriendBackend {
       for (final p in [...?postsByOwner[ownerUid]?.values])
         if (!p.startedAt.isBefore(from) && p.startedAt.isBefore(to)) p,
     ]..sort((a, b) => b.startedAt.compareTo(a.startedAt));
-  }
-
-  @override
-  Future<Map<String, Set<CheerType>>> cheers(
-    String ownerUid,
-    String recordId,
-  ) async {
-    _check();
-    return {...?cheersByPost['$ownerUid/$recordId']};
-  }
-
-  @override
-  Future<void> setCheer(
-    String ownerUid,
-    String recordId,
-    String me,
-    Set<CheerType> types,
-  ) async {
-    _check();
-    // 서버 규칙처럼 그 사람의 친구만 응원할 수 있습니다.
-    if (!(friends[ownerUid]?.contains(me) ?? false)) {
-      throw const FriendException('권한이 없어요. 잠시 후 다시 시도해주세요');
-    }
-    final post = cheersByPost['$ownerUid/$recordId'] ??= {};
-    types.isEmpty ? post.remove(me) : post[me] = {...types};
   }
 
   @override

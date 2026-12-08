@@ -58,7 +58,6 @@ void main() {
       expect(server.friends[seojun.uid], isEmpty);
       expect(server.requests, isEmpty);
       expect(store.friends.map((f) => f.uid), [haeun.uid]);
-      expect(store.feed.map((f) => f.friend.uid), [haeun.uid]);
       expect(store.blocked.map((p) => p.uid), [seojun.uid]);
       expect(await store.search('seojun'), isEmpty);
 
