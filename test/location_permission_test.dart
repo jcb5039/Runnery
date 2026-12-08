@@ -73,12 +73,10 @@ void main() {
     expect(result, isFalse);
   });
 
-  testWidgets('25-1: 나중에 할게요는 묻지 않고 닫아요', (tester) async {
+  testWidgets('25-1: 나중에 할게요 버튼은 없어요(계속만)', (tester) async {
     await open(tester, LocationStatus.notAsked);
-    await tester.tap(find.text('나중에 할게요'));
-    await tester.pumpAndSettle();
-    expect(access.requests, 0);
-    expect(result, isFalse);
+    expect(find.text('나중에 할게요'), findsNothing);
+    expect(find.text('계속'), findsOneWidget);
   });
 
   testWidgets('25-2: 거부했으면 설정 열기 → 허용하고 돌아오면 저절로 닫혀요', (tester) async {
@@ -132,7 +130,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byType(LocationIntroPage), findsOneWidget);
-    await tester.tap(find.text('나중에 할게요'));
+    await tester.tap(find.text('계속'));
     await tester.pumpAndSettle();
     expect(settings.locationIntroShown, isTrue);
     await tester.tap(find.text('홈'));
