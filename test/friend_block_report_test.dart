@@ -107,43 +107,16 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('위쪽 메뉴는 친구 · 함께 달리기 · 크루예요', (tester) async {
+    testWidgets('위쪽 메뉴는 함께 달리기 · 크루예요(시안 17-4 수정본, 친구 피드 없음)', (tester) async {
       await open(tester);
-      expect(find.text('친구'), findsWidgets);
       expect(find.text('함께 달리기'), findsOneWidget);
       expect(find.text('크루'), findsOneWidget);
+      expect(find.text('친구들의 최근 러닝'), findsNothing);
       expect(find.text('랭킹'), findsNothing);
-      expect(find.text('목표'), findsNothing);
 
       await tester.tap(find.text('크루'));
       await tester.pumpAndSettle();
       expect(find.text('크루 만들기'), findsOneWidget);
-    });
-
-    testWidgets('친구 이름을 누르면 그 친구의 달력이 열려요', (tester) async {
-      await open(tester);
-      await tester.tap(find.bySemanticsLabel(RegExp('^이서준 님 러닝 달력 보기')).first);
-      await tester.pumpAndSettle();
-
-      expect(find.text('이서준'), findsOneWidget);
-      expect(find.text('10월에 2번 달렸어요 · 15.00 km'), findsOneWidget);
-      expect(find.text('2026년 10월'), findsOneWidget);
-      // 가장 최근에 달린 날(23일)이 골라져 있어요.
-      expect(find.text('10월 23일 금요일'), findsOneWidget);
-      expect(find.text('10.00'), findsOneWidget);
-
-      expect(find.byKey(const ValueKey('map:u3_s1')), findsOneWidget);
-
-      await tester.tap(find.bySemanticsLabel(RegExp('^10월 2일, 러닝 1건')));
-      await tester.pumpAndSettle();
-      expect(find.text('10월 2일 금요일'), findsOneWidget);
-      // 다른 날을 고르면 그날 지도를 새로 만들어 그 경로에 맞춥니다.
-      expect(find.byKey(const ValueKey('map:u3_s1')), findsNothing);
-      expect(find.byKey(const ValueKey('map:u3_s2')), findsOneWidget);
-
-      await tester.tap(find.byTooltip('이전 달'));
-      await tester.pumpAndSettle();
-      expect(find.text('9월에 1번 달렸어요 · 4.00 km'), findsOneWidget);
     });
 
     testWidgets('내 친구 목록에서 친구를 누르면 그 친구의 달력이 열려요', (tester) async {
@@ -157,10 +130,19 @@ void main() {
       expect(find.text('2026년 10월'), findsOneWidget);
     });
 
-    testWidgets('신고하기: 사유를 골라야 보낼 수 있고, 보내면 접수 안내가 떠요', (tester) async {
-      await open(tester);
-      await tester.tap(find.byTooltip('박하은 님 더보기 · 신고 · 차단'));
+    /// 내 친구 목록 → 박하은 님 관리 메뉴.
+    Future<void> openMenu(WidgetTester tester) async {
+      await tester.tap(find.byTooltip('내 친구 목록'));
       await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('박하은 님 관리'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('신고하기(친구 목록 메뉴): 사유를 골라야 보낼 수 있고, 보내면 접수 안내가 떠요', (
+      tester,
+    ) async {
+      await open(tester);
+      await openMenu(tester);
       await tester.tap(find.text('신고하기'));
       await tester.pumpAndSettle();
 
@@ -180,13 +162,11 @@ void main() {
       await tester.tap(find.text('확인'));
       await tester.pumpAndSettle();
       expect(find.text('박하은 님을 신고해요'), findsNothing);
-      expect(find.text('신고가 접수됐어요'), findsNothing);
     });
 
     testWidgets('신고를 마친 화면에서 차단하기를 누르면 차단 확인 창이 이어서 떠요', (tester) async {
       await open(tester);
-      await tester.tap(find.byTooltip('박하은 님 더보기 · 신고 · 차단'));
-      await tester.pumpAndSettle();
+      await openMenu(tester);
       await tester.tap(find.text('신고하기'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('욕설 · 괴롭힘'));
@@ -197,41 +177,22 @@ void main() {
       await tester.tap(find.text('박하은 님 차단하기'));
       await tester.pumpAndSettle();
       expect(find.text('박하은 님을 차단할까요?'), findsOneWidget);
-      await tester.tap(find.widgetWithText(FilledButton, '차단하기'));
+      await tester.tap(find.text('차단하기').last);
       await tester.pumpAndSettle();
       expect(server.blocks[minji.uid], {haeun.uid});
     });
 
-    Future<void> startBlock(WidgetTester tester) async {
-      await tester.tap(find.byTooltip('박하은 님 더보기 · 신고 · 차단'));
-      await tester.pumpAndSettle();
+    testWidgets('친구 목록 메뉴에서 차단하면 바로 차단돼요(하단 알림 없음)', (tester) async {
+      await open(tester);
+      await openMenu(tester);
       await tester.tap(find.text('차단하기'));
       await tester.pumpAndSettle();
       expect(find.text('박하은 님을 차단할까요?'), findsOneWidget);
-      await tester.tap(find.widgetWithText(FilledButton, '차단하기'));
+      await tester.tap(find.text('차단하기').last);
       await tester.pumpAndSettle();
-    }
-
-    testWidgets('차단 확인 창에서 차단하면 카드가 사라지고 바로 차단돼요(하단 알림 없음)', (tester) async {
-      await open(tester);
-      await startBlock(tester);
-      expect(find.bySemanticsLabel(RegExp('^박하은 님의 러닝')), findsNothing);
       expect(find.byType(SnackBar), findsNothing);
       expect(server.blocks[minji.uid], {haeun.uid});
       expect(server.friends[minji.uid], {seojun.uid});
-    });
-
-    testWidgets('차단하지 못하면 카드가 다시 보이고, 그 카드 아래에 빨간 글씨로 이유가 보여요', (tester) async {
-      await open(tester);
-      server.offline = true;
-      await startBlock(tester);
-      expect(find.bySemanticsLabel(RegExp('^박하은 님의 러닝')), findsOneWidget);
-      expect(find.text('인터넷 연결을 확인해주세요'), findsOneWidget);
-      expect(find.byType(SnackBar), findsNothing);
-      // 5초 뒤 사라져요.
-      await tester.pump(const Duration(seconds: 6));
-      await tester.pumpAndSettle();
-      expect(find.text('인터넷 연결을 확인해주세요'), findsNothing);
     });
   });
 }

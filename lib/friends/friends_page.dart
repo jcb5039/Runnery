@@ -5,20 +5,15 @@ import 'package:flutter/material.dart';
 import '../design_system/app_colors.dart';
 import '../design_system/app_radius.dart';
 import '../design_system/app_spacing.dart';
-import '../design_system/inline_notice.dart';
 import 'add/friend_add_page.dart';
-import 'calendar/friend_calendar_page.dart';
 import 'crew/crew_tab.dart';
 import 'data/crew_store.dart';
 import 'data/friend_store.dart';
-import 'feed/feed_card.dart';
-import 'feed/feed_menu.dart';
 import 'list/friend_list_page.dart';
 import 'notifications/friend_notifications_page.dart';
 import 'data/together_store.dart';
 import 'together/together_tab.dart';
 import 'widgets/friend_widgets.dart';
-import '../design_system/empty_state.dart';
 
 /// 17 친구 탭(추가 수정). 위쪽에서 내 친구·친구 추가로 가고, 친구 · 함께 달리기 · 크루를 위쪽 메뉴로 바꿔 봅니다.
 /// 친구에서는 친구들이 공유한 러닝을 최신순으로 보여 줍니다(17 시안: 응원 버튼과 '내 피드' 없음).
@@ -37,16 +32,16 @@ class FriendsPage extends StatefulWidget {
   State<FriendsPage> createState() => _FriendsPageState();
 }
 
+/// 친구 탭 위 메뉴(시안 17-4 수정본): 함께 달리기 | 크루. 친구 피드 칸은 시안에서 빠졌습니다.
 enum _Tab {
-  feed('친구'),
-  together('함께 달리기', flex: 145),
+  together('함께 달리기'),
   crew('크루');
 
-  const _Tab(this.label, {this.flex = 100});
+  const _Tab(this.label);
   final String label;
 
-  /// 메뉴에서 차지하는 너비 비율. '함께 달리기'는 글자가 길어 넓게 둡니다.
-  final int flex;
+  /// 메뉴에서 차지하는 너비 비율. 시안처럼 두 칸을 반씩 나눕니다.
+  int get flex => 100;
 }
 
 class _FriendsPageState extends State<FriendsPage> {
@@ -54,16 +49,7 @@ class _FriendsPageState extends State<FriendsPage> {
   TogetherStore get _together => widget.together ?? TogetherStore.instance;
   CrewStore get _crew => widget.crew ?? CrewStore.instance;
 
-  _Tab _tab = _Tab.feed;
-
-  /// 피드 카드의 차단이 안 되면 그 카드 아래에 빨간 글씨로 알립니다.
-  final _notices = Notices();
-
-  @override
-  void dispose() {
-    _notices.dispose();
-    super.dispose();
-  }
+  _Tab _tab = _Tab.together;
 
   @override
   void initState() {
@@ -95,60 +81,6 @@ class _FriendsPageState extends State<FriendsPage> {
     ),
   );
 
-  void _openCalendar(FeedItem item) =>
-      _open(FriendCalendarPage(friend: item.friend, store: widget.store));
-
-  /// 17-16 더보기 → 신고하기(17-17) 또는 차단하기(17-18).
-  /// 신고를 마친 화면(17-17-1)에서 '차단하기'를 누르면 차단 확인 창으로 이어집니다.
-  Future<void> _more(FeedItem item) async {
-    final person = item.friend;
-    final action = await showFriendSheet<FeedMenuAction>(
-      context,
-      (context) => FeedMenuSheet(person: person),
-    );
-    if (!mounted || action == null) return;
-    switch (action) {
-      case FeedMenuAction.report:
-        final thenBlock = await Navigator.of(context).push(
-          MaterialPageRoute<bool>(
-            builder: (_) => ReportPage(
-              person: person,
-              onSubmit: (reason, detail) => _store.report(
-                person,
-                reason,
-                detail: detail,
-                recordId: item.post.recordId,
-              ),
-            ),
-          ),
-        );
-        if (thenBlock == true && mounted) await _confirmBlock(item);
-      case FeedMenuAction.block:
-        await _confirmBlock(item);
-    }
-  }
-
-  Future<void> _confirmBlock(FeedItem item) async {
-    final confirmed = await showFriendSheet<bool>(
-      context,
-      (context) => BlockConfirmSheet(person: item.friend),
-    );
-    if (confirmed == true && mounted) unawaited(_block(item));
-  }
-
-  /// 차단 확인 창(17-18)에서 차단을 누르면 카드를 바로 감추고 차단합니다.
-  /// 안 되면 카드를 다시 보여 주고 그 카드 바로 아래에 이유를 빨간 글씨로 보여 줍니다.
-  Future<void> _block(FeedItem item) async {
-    final person = item.friend;
-    _store.hideFromFeed(person.uid, hide: true);
-    try {
-      await _store.block(person);
-    } on FriendException catch (e) {
-      _store.hideFromFeed(person.uid, hide: false);
-      if (mounted) _notices.show('feed:${item.key}', e.message);
-    }
-  }
-
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: AppColors.background,
@@ -179,9 +111,8 @@ class _FriendsPageState extends State<FriendsPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    SizedBox(height: _tab == _Tab.feed ? 24 : 18),
+                    const SizedBox(height: 18),
                     switch (_tab) {
-                      _Tab.feed => _friendFeed(),
                       _Tab.together => TogetherTab(
                         friends: _store,
                         store: widget.together,
@@ -311,85 +242,4 @@ class _FriendsPageState extends State<FriendsPage> {
       ],
     ),
   );
-
-  /// 17 '친구들의 최근 러닝 ──── 최신순' 제목 줄.
-  Widget _feedTitle() => Row(
-    children: [
-      const Text(
-        '친구들의 최근 러닝',
-        style: TextStyle(
-          fontSize: 15,
-          fontWeight: FontWeight.w700,
-          height: 1,
-          letterSpacing: -0.225,
-        ),
-      ),
-      const SizedBox(width: 12),
-      Expanded(child: Container(height: 1, color: AppColors.borderDefault)),
-      const SizedBox(width: 12),
-      Text(
-        '최신순',
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w500,
-          height: 1,
-          color: AppColors.textTertiary,
-        ),
-      ),
-    ],
-  );
-
-  Widget _friendFeed() {
-    final friends = _store.friends;
-    if (friends.isEmpty && _store.loading) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 40),
-        child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-      );
-    }
-    if (friends.isEmpty && _store.error != null) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 40),
-        child: Column(
-          children: [
-            Text(
-              _store.error!,
-              textAlign: TextAlign.center,
-              style: TextStyle(color: AppColors.textSecondary),
-            ),
-            const SizedBox(height: 16),
-            FriendPillButton(label: '친구 추가', onPressed: _openAdd),
-          ],
-        ),
-      );
-    }
-    // 시안 27-7: 친구가 없어 피드가 비었을 때.
-    if (friends.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.only(top: 44, bottom: 24),
-        child: EmptyState(
-          icon: Icons.dynamic_feed_outlined,
-          title: '아직 친구들의 러닝이 없어요',
-          body: '친구를 추가하면 친구가 달린 기록이\n여기에 올라오고 응원할 수 있어요.',
-          actionLabel: '친구 추가',
-          actionIcon: Icons.person_add_alt,
-          onAction: _openAdd,
-        ),
-      );
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _feedTitle(),
-        const SizedBox(height: 4),
-        FeedSection(
-          items: _store.feed,
-          error: _store.feedError,
-          onOpenFriend: _openCalendar,
-          onMore: _more,
-          notices: _notices,
-        ),
-      ],
-    );
-  }
 }

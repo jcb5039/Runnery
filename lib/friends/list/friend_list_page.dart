@@ -13,10 +13,11 @@ import '../together/together_new_page.dart';
 import '../widgets/friend_widgets.dart';
 import '../../design_system/empty_state.dart';
 
-enum _MenuAction { together, delete, block }
+enum _MenuAction { together, delete, report, block }
 
 /// 18-1 내 친구(수정본): 이름 검색, 이번 주 거리순 친구 목록. 친구를 누르면 친구 달력,
-/// 줄 오른쪽 더보기로 함께 달리기 약속·친구 삭제·차단을 고릅니다.
+/// 줄 오른쪽 더보기로 함께 달리기 약속·친구 삭제·신고·차단을 고릅니다.
+/// 친구 탭에서 피드가 빠진 뒤(시안 17-4 수정본) 신고는 여기서 합니다(애플 심사: 신고 기능 필요).
 /// 아래쪽에 차단한 사람이 있으면 보여 주고, 차단을 풀 수 있습니다(시안에 없는 기능이라 같은 모양으로).
 class FriendListPage extends StatefulWidget {
   const FriendListPage({super.key, this.store});
@@ -90,6 +91,10 @@ class _FriendListPageState extends State<FriendListPage> {
       (context) => _MenuSheet(person: person),
     );
     if (!mounted || action == null) return;
+    await _act(person, action);
+  }
+
+  Future<void> _act(PublicProfile person, _MenuAction action) async {
     switch (action) {
       case _MenuAction.together:
         await Navigator.of(context).push(
@@ -109,6 +114,20 @@ class _FriendListPageState extends State<FriendListPage> {
         );
         if (ok != true || !mounted) return;
         await _run(person, () => _store.remove(person.uid));
+      case _MenuAction.report:
+        // 17-17 신고하기. 신고를 마친 화면에서 '차단하기'를 누르면 차단 확인으로 이어집니다.
+        final thenBlock = await Navigator.of(context).push(
+          MaterialPageRoute<bool>(
+            builder: (_) => ReportPage(
+              person: person,
+              onSubmit: (reason, detail) =>
+                  _store.report(person, reason, detail: detail),
+            ),
+          ),
+        );
+        if (thenBlock == true && mounted) {
+          await _act(person, _MenuAction.block);
+        }
       case _MenuAction.block:
         final ok = await showFriendSheet<bool>(
           context,
@@ -421,6 +440,12 @@ class _MenuSheet extends StatelessWidget {
         title: '친구 삭제',
         subtitle: '친구 목록에서 빼요. 상대에게 알림은 가지 않아요',
         onTap: () => Navigator.pop(context, _MenuAction.delete),
+      ),
+      FriendMenuItem(
+        icon: FriendIconKind.report,
+        title: '신고하기',
+        subtitle: '부적절한 기록이나 행동을 알려 주세요',
+        onTap: () => Navigator.pop(context, _MenuAction.report),
       ),
       FriendMenuItem(
         icon: FriendIconKind.block,
