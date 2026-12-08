@@ -17,9 +17,7 @@ abstract final class AppMotion {
   static const endConfirmation = Duration(milliseconds: 300);
   static const resultPush = Duration(milliseconds: 350);
 
-  /// 화면을 넘길 때 새 화면이 스르륵 나타나는 시간과, 탭을 바꿀 때 내용이 나타나는 시간
-  /// (2026-12-08 사용자 결정. 시안 값이 아니라 폰에서 보고 정한 값).
-  static const pageFade = Duration(milliseconds: 200);
+  /// 탭을 바꿀 때 내용이 스르륵 나타나는 시간(2026-12-08 사용자 결정. 시안 값이 아니라 폰에서 보고 정한 값).
   static const tabFade = Duration(milliseconds: 150);
 
   static const homeDissolve = Duration(milliseconds: 250);
