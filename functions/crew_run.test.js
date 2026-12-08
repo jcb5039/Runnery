@@ -1,7 +1,7 @@
 // 크루 모집 규칙 테스트(진짜 서버를 부르지 않습니다). 실행: npm test
 const test = require('node:test');
 const assert = require('node:assert');
-const { RunError, decide, decideTick, votesNeeded, teamLead, STARTED_LOCK_MS, VOTE_AFTER_MS, VOTE_WAIT_MS, LEAD_LOST_MS } = require('./crew_run');
+const { RunError, decide, decideTick, pickColor, teamLead, STARTED_LOCK_MS, LEAD_LOST_MS } = require('./crew_run');
 
 const now = Date.UTC(2026, 10, 28, 11);
 const crew = { members: ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'x'] };
@@ -47,10 +47,10 @@ test('닫히거나 오래전에 출발한 모집은 붙잡지 않아요', () => 
   }
 });
 
-test('참여하면 아직 안 쓴 첫 색을 받고, 20명이 차면 막아요', () => {
+test('참여하면 아직 안 쓴 색 중 무작위로 받고, 20명이 차면 막아요(2026-12-08 무작위)', () => {
   const r = decide({ ...base, action: 'join', uid: 'b', run: open({ colors: { a: 0 } }) });
   assert.deepStrictEqual(r.run.members, ['a', 'b']);
-  assert.strictEqual(r.run.colors.b, 1);
+  assert.ok(r.run.colors.b >= 1 && r.run.colors.b < 16, '팀장 색(0)과 겹치지 않아요');
   const twenty = Array.from({ length: 20 }, (_, i) => `m${i}`);
   const full = open({ members: twenty });
   assert.throws(() => decide({ ...base, action: 'join', uid: 'k', run: full }), /자리가 다 찼어요/);
@@ -58,23 +58,27 @@ test('참여하면 아직 안 쓴 첫 색을 받고, 20명이 차면 막아요',
   assert.strictEqual(decide({ ...base, action: 'join', uid: 'k', run: nineteen }).run.members.length, 20);
 });
 
-// 크루 멤버(base.crew)인 k·x가 새로 들어옵니다.
-test('색 16가지가 다 차면 17번째부터는 가장 적게 쓰인 색을 고르게 나눠 받아요', () => {
-  const members = Array.from({ length: 16 }, (_, i) => `m${i}`);
-  const colors = Object.fromEntries(members.map((m, i) => [m, i]));
-  const r17 = decide({ ...base, action: 'join', uid: 'k', run: open({ members, colors }) });
-  assert.strictEqual(r17.run.colors.k, 0);
-  const r18 = decide({ ...base, action: 'join', uid: 'x', run: r17.run });
-  assert.strictEqual(r18.run.colors.x, 1);
-  // 중간에 나간 사람이 있으면 빈 색을 먼저 줘요.
-  const { m5: _gone, ...rest } = colors;
-  const r = decide({ ...base, action: 'join', uid: 'k', run: open({ members, colors: { ...rest, x: 0 } }) });
-  assert.strictEqual(r.run.colors.k, 5);
+test('색은 가장 적게 쓰인 색 중 무작위예요(16가지가 다 차면 겹침이 고르게 나뉨)', () => {
+  // 아무도 없으면 16가지 모두 나올 수 있어요.
+  assert.strictEqual(pickColor({}, () => 0), 0);
+  assert.strictEqual(pickColor({}, () => 0.999), 15);
+  // 다 한 번씩 쓰였고 0·1이 두 번이면, 2~15 중에서 나와요.
+  const used = Object.fromEntries(Array.from({ length: 16 }, (_, i) => [`m${i}`, i]));
+  const more = { ...used, x: 0, y: 1 };
+  assert.strictEqual(pickColor(more, () => 0), 2);
+  assert.strictEqual(pickColor(more, () => 0.999), 15);
+  // 중간에 나간 사람이 있으면 빈 색(5)을 줘요.
+  const { m5: _gone, ...rest } = used;
+  assert.strictEqual(pickColor(rest, () => 0.5), 5);
+  // 여러 번 뽑으면 고르게 여러 색이 나와요(늘 같은 색이 아님).
+  const seen = new Set(Array.from({ length: 200 }, () => pickColor({})));
+  assert.ok(seen.size > 8);
 });
 
-test('차단한 사람과 같은 모집에는 참여할 수 없어요', () => {
+test('차단한 사람과도 같은 모집에 참여할 수 있어요(크루에서는 차단을 따지지 않음, 2026-12-08)', () => {
   const blocked = (x, y) => (x === 'b' && y === 'a') || (x === 'a' && y === 'b');
-  assert.throws(() => decide({ ...base, action: 'join', uid: 'b', run: open(), blocked }), /참여할 수 없어요/);
+  const r = decide({ ...base, action: 'join', uid: 'b', run: open(), blocked });
+  assert.ok(r.run.members.includes('b'));
 });
 
 test('색은 다른 사람이 고른 것과 겹칠 수 없어요(준비 완료와 상관없이 바꿀 수 있어요)', () => {
@@ -163,55 +167,12 @@ test('팀이 끝나면 다른 모집을 열 수 있어요', () => {
   assert.strictEqual(r.run.host, 'a');
 });
 
-test('종료에 필요한 수는 참가자의 20%(올림), 최소 1명이에요', () => {
-  assert.strictEqual(votesNeeded(1), 1);
-  assert.strictEqual(votesNeeded(3), 1);
-  assert.strictEqual(votesNeeded(5), 1);
-  assert.strictEqual(votesNeeded(6), 2);
-  assert.strictEqual(votesNeeded(10), 2);
-});
-
-test('출발하고 2시간이 지나면 투표를 열어요', () => {
-  const run = open({ members: ['a', 'b', 'c'], status: 'started', startedAt: now - VOTE_AFTER_MS + 1000 });
-  // 모두 방금 소식을 보냈어요(앱이 켜져 있음).
+test('출발하고 오래 지나도 투표는 열지 않아요(종료 투표 없앰, 2026-12-08)', () => {
+  const run = open({ members: ['a', 'b', 'c'], status: 'started', startedAt: now - 5 * 60 * 60 * 1000 });
   const seen = { a: now, b: now, c: now };
   assert.deepStrictEqual(decideTick(run, {}, now, seen), {});
-  const later = decideTick(run, {}, now + 2000, seen);
-  assert.deepStrictEqual(later.run.vote, { askedAt: now + 2000, end: [], keep: [] });
-});
-
-test('종료가 20%를 넘으면 바로 끝나고, 그때의 기록이 팀 기록이 돼요', () => {
-  const run = open({
-    members: ['a', 'b', 'c', 'd', 'e', 'f'],
-    status: 'started',
-    startedAt: now - VOTE_AFTER_MS,
-    vote: { askedAt: now, end: [], keep: [] },
-  });
-  const one = decide({ ...base, action: 'vote', uid: 'b', run, data: { end: true } });
-  assert.strictEqual(one.run.status, 'started');
-  const two = decide({ ...base, action: 'vote', uid: 'c', run: one.run, live: { c: { distanceKm: 9, movingSeconds: 4000 } }, data: { end: true } });
-  assert.strictEqual(two.run.status, 'ended');
-  assert.strictEqual(two.run.vote, undefined);
-  assert.deepStrictEqual(two.run.team.c, { distanceKm: 9, movingSeconds: 4000, finished: false });
-  assert.strictEqual(two.activeClear, true);
-});
-
-test('30분 동안 끝내지 않기가 없으면 저절로 끝나고, 있으면 다시 물어요', () => {
-  const asked = { askedAt: now - VOTE_WAIT_MS, end: [], keep: [] };
-  const run = open({ members: ['a', 'b', 'c', 'd', 'e', 'f'], status: 'started', startedAt: now - VOTE_AFTER_MS - VOTE_WAIT_MS, vote: asked });
-  const seen = { a: now, b: now };
-  assert.strictEqual(decideTick(run, {}, now, seen).run.status, 'ended');
-  const kept = { ...run, vote: { ...asked, keep: ['b'], end: ['c'] } };
-  const again = decideTick(kept, {}, now, seen);
-  assert.strictEqual(again.run.status, 'started');
-  assert.deepStrictEqual(again.run.vote, { askedAt: now, end: [], keep: [] });
-});
-
-test('같은 사람이 다시 답하면 마지막 답만 세요', () => {
-  const run = open({ members: ['a', 'b', 'c', 'd', 'e', 'f'], status: 'started', vote: { askedAt: now, end: ['b'], keep: [] } });
-  const r = decide({ ...base, action: 'vote', uid: 'b', run, data: { end: false } });
-  assert.deepStrictEqual(r.run.vote.end, []);
-  assert.deepStrictEqual(r.run.vote.keep, ['b']);
+  // 예전 앱이 투표를 보내도 받지 않아요.
+  assert.throws(() => decide({ ...base, action: 'vote', uid: 'b', run, data: { end: true } }), RunError);
 });
 
 test('앱을 꺼서 빠지면 그때까지의 거리로 내 기록이 끝나고, 바로 새 모집을 열 수 있어요', () => {

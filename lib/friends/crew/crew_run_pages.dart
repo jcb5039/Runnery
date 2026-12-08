@@ -2556,11 +2556,10 @@ class _CrewTeamBannerState extends State<CrewTeamBanner> {
   );
 }
 
-/// 크루로 함께 달리는 동안, 서버가 종료 투표를 열면 "팀을 종료할까요?"를 묻습니다.
-/// 팀장이 나가서 팀 끝내기가 나에게 넘어오면 '팀 끝내기를 맡았어요'를 한 번 알려 줍니다.
-/// 한 번 연 투표마다 한 번만 묻고, 이미 끝낸 사람에게는 묻지 않습니다.
-class CrewVoteListener extends StatefulWidget {
-  const CrewVoteListener({
+/// 크루로 함께 달리는 동안, 팀장이 나가서 팀 끝내기가 나에게 넘어오면 '팀 끝내기를 맡았어요'를 한 번 알려 줍니다.
+/// (예전에는 2시간 뒤 종료 투표도 물었지만 2026-12-08에 없앴습니다, 사용자 결정.)
+class CrewLeadListener extends StatefulWidget {
+  const CrewLeadListener({
     super.key,
     required this.link,
     required this.child,
@@ -2572,16 +2571,13 @@ class CrewVoteListener extends StatefulWidget {
   final CrewStore? store;
 
   @override
-  State<CrewVoteListener> createState() => _CrewVoteListenerState();
+  State<CrewLeadListener> createState() => _CrewLeadListenerState();
 }
 
-class _CrewVoteListenerState extends State<CrewVoteListener> {
+class _CrewLeadListenerState extends State<CrewLeadListener> {
   CrewStore get _store => widget.store ?? CrewStore.instance;
 
   StreamSubscription<CrewRun?>? _sub;
-
-  /// 이미 물어본 투표(연 시각).
-  DateTime? _asked;
   bool _open = false;
 
   /// '팀 끝내기를 맡았어요' 안내를 이미 띄웠으면 true.
@@ -2603,7 +2599,6 @@ class _CrewVoteListenerState extends State<CrewVoteListener> {
 
   void _onRun(CrewRun? run) {
     final me = _store.me?.uid;
-    final vote = run?.vote;
     // 팀장이 나가서 팀 끝내기가 나에게 넘어오면 한 번 알려 줍니다.
     if (mounted &&
         run != null &&
@@ -2615,15 +2610,7 @@ class _CrewVoteListenerState extends State<CrewVoteListener> {
         !_open) {
       _leadShown = true;
       unawaited(_showLead());
-      return;
     }
-    if (!mounted || run == null || vote == null || me == null) return;
-    if (!run.isStarted || run.results.containsKey(me) || vote.answered(me)) {
-      return;
-    }
-    if (_open || _asked == vote.askedAt) return;
-    _asked = vote.askedAt;
-    unawaited(_ask(run));
   }
 
   Future<void> _showLead() async {
@@ -2666,95 +2653,6 @@ class _CrewVoteListenerState extends State<CrewVoteListener> {
     _open = false;
   }
 
-  Future<void> _ask(CrewRun run) async {
-    _open = true;
-    // 누른 답이 서버에 들어갈 때까지 창을 열어 두고, 안 되면 창 안에 이유를 보여 줍니다.
-    await showModalBottomSheet<bool>(
-      context: context,
-      backgroundColor: AppColors.sheet,
-      showDragHandle: true,
-      // 글이 길어 작은 화면에서도 잘리지 않게 내용 높이만큼 엽니다.
-      isScrollControlled: true,
-      builder: (context) => _VoteSheet(
-        onVote: (end) => _store.voteRun(run.crewId, run.id, end: end),
-      ),
-    );
-    _open = false;
-  }
-
   @override
   Widget build(BuildContext context) => widget.child;
-}
-
-/// 종료 투표 창: '종료' 또는 '끝내지 않기'. 답이 들어가면 닫히고, 안 되면 버튼 바로 위에 이유를 보여 줍니다.
-class _VoteSheet extends StatefulWidget {
-  const _VoteSheet({required this.onVote});
-
-  final Future<void> Function(bool end) onVote;
-
-  @override
-  State<_VoteSheet> createState() => _VoteSheetState();
-}
-
-class _VoteSheetState extends State<_VoteSheet> {
-  bool _busy = false;
-  String? _error;
-
-  Future<void> _vote(bool end) async {
-    if (_busy) return;
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      await widget.onVote(end);
-      if (mounted) Navigator.pop(context, end);
-    } on FriendException catch (e) {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-          _error = e.message;
-        });
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => SafeArea(
-    child: Padding(
-      padding: const EdgeInsets.fromLTRB(24, 10, 24, 24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Text(
-            '팀을 종료할까요?',
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            '함께 달린 지 2시간이 넘었어요. 참가자 몇 명이 종료를 누르면 팀 기록이 지금까지의 기록으로 끝나요. '
-            '30분 동안 아무도 끝내지 않기를 누르지 않아도 끝나요. 내 러닝은 계속돼요.',
-            style: TextStyle(
-              fontSize: 15,
-              height: 1.5,
-              color: AppColors.textSecondary,
-            ),
-          ),
-          const SizedBox(height: 26),
-          InlineNotice(_error, padding: const EdgeInsets.only(bottom: 10)),
-          FriendSheetButton(
-            label: '종료',
-            filled: true,
-            onPressed: _busy ? null : () => _vote(true),
-          ),
-          const SizedBox(height: 10),
-          FriendSheetButton(
-            label: '끝내지 않기',
-            onPressed: _busy ? null : () => _vote(false),
-          ),
-        ],
-      ),
-    ),
-  );
 }

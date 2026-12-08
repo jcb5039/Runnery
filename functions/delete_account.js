@@ -118,7 +118,21 @@ async function deleteUserData(db, uid, FieldValue, rtdb) {
           .where('runId', '==', runRef.id)
           .get();
         await deleteRefs(db, cards.docs.map((d) => d.ref));
-        await deleteRefs(db, (run.get('members') || []).map((m) => db.collection('crewRunners').doc(m)));
+        // 사람마다 따로 적는 모집(2026-12-08)은 대기실 명단이 사람별 문서에 있어 그 사람들도 풀어 주고 함께 지웁니다.
+        const people = await runRef.collection('members').select().get();
+        const members = [...new Set([...(run.get('members') || []), ...people.docs.map((d) => d.id)])];
+        await deleteRefs(db, members.map((m) => db.collection('crewRunners').doc(m)));
+        await db.recursiveDelete(runRef);
+      } else if (run.get('v') === 2) {
+        // 사람마다 따로 적는 모집: 내 대기실 문서와 잡아 둔 자리·색을 지웁니다.
+        const mine = await runRef.collection('members').doc(uid).get();
+        if (mine.exists) {
+          const refs = [mine.ref];
+          for (const k of ['seat', 'gseat']) if (mine.get(k)) refs.push(runRef.collection('seats').doc(mine.get(k)));
+          if (mine.get('colorKey')) refs.push(runRef.collection('colors').doc(mine.get('colorKey')));
+          await deleteRefs(db, refs);
+        }
+        await rtdb.ref(`${LIVE_ROOT}/${runRef.id}/members/${uid}`).remove();
       } else {
         await runRef.update({
           members: FieldValue.arrayRemove(uid),

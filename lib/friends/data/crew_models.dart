@@ -245,21 +245,6 @@ class CrewInvite {
 /// 함께 달리기 모집의 상태: 모으는 중 · 출발함 · 팀 기록 끝 · 닫힘(팀장이 나감).
 enum CrewRunStatus { open, started, ended, closed }
 
-/// 종료 투표: 출발하고 2시간이 지나도 팀이 끝나지 않으면 서버가 엽니다.
-/// 참가자의 20%(최소 1명)가 '종료'를 누르면 끝나고, 30분 동안 '끝내지 않기'가 없어도 끝납니다.
-@immutable
-class CrewRunVote {
-  const CrewRunVote({
-    required this.askedAt,
-    this.end = const {},
-    this.keep = const {},
-  });
-  final DateTime askedAt;
-  final Set<String> end, keep;
-
-  bool answered(String uid) => end.contains(uid) || keep.contains(uid);
-}
-
 /// 팀 기록의 한 사람: 팀장이 팀을 끝낸 때(또는 모두 끝낸 때)의 거리·시간.
 @immutable
 class CrewTeamEntry {
@@ -310,7 +295,6 @@ class CrewRun {
     this.endedAt,
     this.results = const {},
     this.team = const {},
-    this.vote,
     this.lead,
     this.groups = const [],
     this.groupOf = const {},
@@ -350,9 +334,6 @@ class CrewRun {
   /// 팀 기록(팀이 끝났을 때만). 크루방 안에서만 보여 줍니다.
   final Map<String, CrewTeamEntry> team;
 
-  /// 열려 있는 종료 투표. 없으면 null.
-  final CrewRunVote? vote;
-
   /// 모집 하나의 최대 인원(고정, 서버 functions/crew_run.js의 MAX_RUNNERS와 같음).
   /// 2026-12-03 10명 → 20명. 이름표 색(16가지)보다 많으면 17번째부터 색이 겹쳐요.
   static const maxRunners = 20;
@@ -369,8 +350,9 @@ class CrewRun {
   static const maxGroups = 5;
   static const maxGroupName = 10;
 
-  /// 서버에 알리는 앱 버전(서버 functions/crew_run.js의 BIG_RUN_CLIENT 이상이어야 큰 모집에 들어감).
-  static const clientVersion = 2;
+  /// 서버에 알리는 앱 버전. 2: 큰 모집(조)을 앎, 3: 대기실을 사람마다 따로 적는 모집을 앎(2026-12-08,
+  /// 서버 functions/crew_member.js의 MEMBER_CLIENT 이상이어야 새 모집에 들어감).
+  static const clientVersion = 3;
 
   /// 큰 모집을 처음 만들 때 채워 둘 조 이름(크루에 기억한 이름이 없을 때).
   static const defaultGroups = ['1조', '2조'];

@@ -65,12 +65,12 @@ void main() {
   group('몰릴 때 다시 보내기', () {
     test('서버가 바쁘면 조금씩 기다렸다 다시 보내서 들어가요', () async {
       final id = await openRun();
-      crews.busyTimes = 3;
+      crews.busyTimes = 2;
       await as(haeun, () => storeFor(haeun).joinRun(runOf(id)));
       expect(runOf(id).members, contains(haeun.uid));
-      expect(crews.runCalls['join'], 4);
-      // 기다리는 시간은 점점 길어지고, 사람마다 조금씩 달라요(0.7~1.3배).
-      expect(waits, hasLength(3));
+      expect(crews.runCalls['join'], 3);
+      // 기다리는 시간은 점점 길어지고(1초·3초), 사람마다 조금씩 달라요(0.7~1.3배).
+      expect(waits, hasLength(2));
       for (final (i, d) in waits.indexed) {
         final base = CrewStore.retryDelays[i];
         expect(d >= base * 0.7 && d <= base * 1.3, isTrue);

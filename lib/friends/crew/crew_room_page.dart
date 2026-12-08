@@ -14,7 +14,7 @@ import 'crew_run_pages.dart';
 import 'crew_team_result_page.dart';
 
 /// 17-8 크루 채팅방: 최근 메시지(위로 올리면 더 보기), 글자 보내기. 오른쪽 위 메뉴로 서랍(17-11)을 엽니다.
-/// 차단한 사람의 메시지는 가려서 보여 줍니다. 방장이 나를 내보내면 '강제퇴장' 안내를 띄우고, 확인을 누르면 크루 목록으로 돌아갑니다.
+/// 크루에서는 차단을 따지지 않아 차단한 사람의 메시지도 그대로 보입니다(2026-12-08). 방장이 나를 내보내면 '강제퇴장' 안내를 띄우고, 확인을 누르면 크루 목록으로 돌아갑니다.
 /// '함께 시작'으로 함께 달리기 모집을 열고, 채팅방의 모집 카드에서 참여합니다.
 class CrewRoomPage extends StatefulWidget {
   const CrewRoomPage({
@@ -362,7 +362,6 @@ class _CrewRoomPageState extends State<CrewRoomPage> {
   }
 
   Widget _list() {
-    final blocked = {for (final p in widget.friends.blocked) p.uid};
     final me = _store.me?.uid;
     final items = <Widget>[];
     DateTime? lastDay;
@@ -376,8 +375,7 @@ class _CrewRoomPageState extends State<CrewRoomPage> {
       // 모집 카드(run)와, 끝난 모집을 공유한 카드(share)는 같은 카드를 씁니다. 공유 카드는 끝난
       // 모집이라 시안 E 카드로 보입니다(2026-12-05).
       if ((m.kind == CrewMessageKind.run || m.kind == CrewMessageKind.share) &&
-          m.runId != null &&
-          !(m.kind == CrewMessageKind.share && blocked.contains(m.uid))) {
+          m.runId != null) {
         // 17-10: 연 사람의 말풍선 자리에 카드가 붙습니다. 참여하지 못하면 카드 바로 아래에 이유가 보입니다.
         items.add(
           Column(
@@ -423,7 +421,7 @@ class _CrewRoomPageState extends State<CrewRoomPage> {
         continue;
       }
       items.add(
-        // 차단한 사람이 공유한 카드도 글과 똑같이 가립니다.
+        // 모집 번호가 없는 공유(예전 앱)는 글로 보입니다.
         m.kind == CrewMessageKind.text || m.kind == CrewMessageKind.share
             ? _Sender(
                 mine: m.uid == me,
@@ -431,11 +429,7 @@ class _CrewRoomPageState extends State<CrewRoomPage> {
                 initial: _store.person(m.uid)?.initial ?? '·',
                 photo: _photoOf(m.uid, me),
                 at: at,
-                child: _BubbleText(
-                  text: blocked.contains(m.uid) ? '차단한 사용자의 메시지예요' : m.text,
-                  mine: m.uid == me,
-                  hidden: blocked.contains(m.uid),
-                ),
+                child: _BubbleText(text: m.text, mine: m.uid == me),
               )
             : _Notice(text: _noticeText(m)),
       );
@@ -747,14 +741,10 @@ class _Sender extends StatelessWidget {
 
 /// 글자 풍선: 최대 폭 236, 안쪽 여백 10×13. 다른 사람은 회색(왼쪽 위만 4), 나는 흰색(오른쪽 위만 4).
 class _BubbleText extends StatelessWidget {
-  const _BubbleText({
-    required this.text,
-    required this.mine,
-    required this.hidden,
-  });
+  const _BubbleText({required this.text, required this.mine});
 
   final String text;
-  final bool mine, hidden;
+  final bool mine;
 
   @override
   Widget build(BuildContext context) => ConstrainedBox(
@@ -784,8 +774,7 @@ class _BubbleText extends StatelessWidget {
           fontSize: 15,
           height: 1.4,
           letterSpacing: -0.15,
-          fontStyle: hidden ? FontStyle.italic : null,
-          color: hidden ? AppColors.textTertiary : AppColors.textPrimary,
+          color: AppColors.textPrimary,
         ),
       ),
     ),

@@ -362,7 +362,7 @@ void main() {
       expect(find.text('나: 오늘 한강 한 바퀴 어때요?'), findsOneWidget);
     });
 
-    testWidgets('차단한 사람의 메시지는 가려져요', (tester) async {
+    testWidgets('크루에서는 차단한 사람의 메시지도 보여요(2026-12-08)', (tester) async {
       await tester.runAsync(() async {
         final id = await crewStore.create('반포 저녁런', [haeun]);
         final b = storeFor(haeun)..start();
@@ -376,8 +376,8 @@ void main() {
       await open(tester);
       await tester.tap(find.bySemanticsLabel(RegExp('^반포 저녁런 크루 채팅방')));
       await tester.pumpAndSettle();
-      expect(find.text('광고 링크예요'), findsNothing);
-      expect(find.text('차단한 사용자의 메시지예요'), findsOneWidget);
+      expect(find.text('광고 링크예요'), findsOneWidget);
+      expect(find.text('차단한 사용자의 메시지예요'), findsNothing);
       expect(find.text('박하은 님이 들어왔어요'), findsOneWidget);
     });
 

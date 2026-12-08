@@ -25,7 +25,7 @@ import 'running_watch_link.dart';
 import 'running_result_page.dart';
 import '../../friends/data/record_share.dart';
 import '../../friends/crew/crew_run_pages.dart'
-    show CrewVoteListener, crewRunColor;
+    show CrewLeadListener, crewRunColor;
 import '../../friends/data/crew_store.dart';
 import '../../friends/data/together_live.dart';
 import '../../friends/data/together_store.dart';
@@ -1588,9 +1588,9 @@ class _RunningStartPageState extends State<RunningStartPage>
   @override
   Widget build(BuildContext context) {
     final page = _page(context);
-    // 크루로 함께 달리는 중이면 2시간 뒤 종료 투표를 물어봅니다.
+    // 크루로 함께 달리는 중이면 팀 끝내기가 나에게 넘어올 때 알려 줍니다.
     return switch (widget.crewRun) {
-      final crew? => CrewVoteListener(link: crew, child: page),
+      final crew? => CrewLeadListener(link: crew, child: page),
       null => page,
     };
   }
