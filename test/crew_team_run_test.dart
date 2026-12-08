@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:jump/design_system/app_colors.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jump/friends/crew/crew_lead_notice.dart';
 import 'package:jump/friends/crew/crew_run_pages.dart';
 import 'package:jump/friends/data/crew_store.dart';
 import 'package:jump/friends/data/friend_models.dart' show LiveRun;
 import 'package:jump/friends/data/friend_store.dart';
 import 'package:jump/friends/data/together_live.dart';
+import 'package:jump/profile/setting/profile_setting.dart';
 import 'package:jump/record/models/running_record.dart';
 
 import 'support/fake_crew_backend.dart';
@@ -330,6 +333,68 @@ void main() {
       await tester.pumpAndSettle();
       expect(runOf(id).isEnded, isTrue);
       expect(find.textContaining('팀 기록이 끝났어요'), findsOneWidget);
+    });
+
+    testWidgets('결과 화면: 팀 끝내기가 보이면 필독 안내를 띄우고, 버튼은 빨간 바탕에 검정 글씨예요', (
+      tester,
+    ) async {
+      CrewLeadNotice.enabled = true;
+      final settings = ProfileSettings.instance;
+      addTearDown(() {
+        CrewLeadNotice.enabled = false;
+        settings.crewResultNoticeHidden = false;
+      });
+      late String id;
+      await tester.runAsync(() async {
+        id = await readyRun();
+        await as(minji, () => storeFor(minji).startRun(runOf(id)));
+        await as(
+          minji,
+          () => storeFor(minji).finishRun(
+            crewId,
+            id,
+            recordId: 'r1',
+            distanceKm: 5,
+            movingSeconds: 1500,
+            kcal: 300,
+          ),
+        );
+      });
+      final link = CrewRunLink(crewId: crewId, runId: id, crewName: '여의도 퇴근런');
+      crews.actor = minji.uid;
+      Widget page() => MaterialApp(
+        home: Scaffold(
+          body: CrewTeamBanner(link: link, store: storeFor(minji)),
+        ),
+      );
+      await tester.pumpWidget(page());
+      await tester.pumpAndSettle();
+      expect(find.text('필독!'), findsOneWidget);
+      expect(find.textContaining('크루원이 모두 러닝을 끝내면'), findsOneWidget);
+      // 안내 창에는 팀 끝내기 버튼이 없고 확인만 있어요.
+      expect(find.widgetWithText(FilledButton, '팀 끝내기'), findsOneWidget);
+      await tester.tap(find.text('다시 표시하지 않음'));
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, '확인했어요'));
+      await tester.pumpAndSettle();
+      expect(find.text('필독!'), findsNothing);
+      expect(settings.crewResultNoticeHidden, isTrue);
+
+      final button = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, '팀 끝내기'),
+      );
+      final states = <WidgetState>{};
+      expect(button.style?.backgroundColor?.resolve(states), AppColors.teamEnd);
+      expect(
+        button.style?.foregroundColor?.resolve(states),
+        const Color(0xFF0B0B0B),
+      );
+
+      // 다시 열어도 안내는 안 떠요.
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(page());
+      await tester.pumpAndSettle();
+      expect(find.text('필독!'), findsNothing);
     });
   });
 

@@ -47,6 +47,10 @@ class ProfileSettings extends ChangeNotifier {
   /// 위치정보 사용 안내(시안 25-1)를 처음 홈에 들어올 때 이미 보여 줬는지. 한 번만 보여 줍니다.
   bool locationIntroShown = false;
 
+  /// 크루 대기실·러닝 결과 화면의 팀장 필독 안내에서 '다시 표시하지 않음'을 골랐는지(따로 기억, 2026-12-08).
+  bool crewLobbyNoticeHidden = false;
+  bool crewResultNoticeHidden = false;
+
   /// 17-19 알림에서 '모두 읽음'을 누른 때. 이 뒤에 생긴 알림에 빨간 점을 붙입니다.
   DateTime? noticesReadAt;
 
@@ -82,6 +86,10 @@ class ProfileSettings extends ChangeNotifier {
       analytics = json['analytics'] as bool? ?? analytics;
       locationIntroShown =
           json['locationIntroShown'] as bool? ?? locationIntroShown;
+      crewLobbyNoticeHidden =
+          json['crewLobbyNoticeHidden'] as bool? ?? crewLobbyNoticeHidden;
+      crewResultNoticeHidden =
+          json['crewResultNoticeHidden'] as bool? ?? crewResultNoticeHidden;
       calorieQuestPeriod = CalorieQuestPeriod.fromLabel(
         json['calorieQuestPeriod'] as String?,
       );
@@ -116,6 +124,8 @@ class ProfileSettings extends ChangeNotifier {
           'stretch': stretch,
           'analytics': analytics,
           'locationIntroShown': locationIntroShown,
+          'crewLobbyNoticeHidden': crewLobbyNoticeHidden,
+          'crewResultNoticeHidden': crewResultNoticeHidden,
           'calorieQuestPeriod': calorieQuestPeriod.label,
           'countdown': countdown,
           'themeMode': themeMode,

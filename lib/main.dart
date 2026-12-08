@@ -10,6 +10,7 @@ import 'app_start.dart';
 import 'design_system/app_colors.dart';
 import 'design_system/app_theme.dart';
 import 'firebase_options.dart';
+import 'friends/crew/crew_lead_notice.dart';
 import 'friends/data/crew_backend.dart';
 import 'profile/setting/profile_setting.dart';
 import 'record/list/detail/record_detail_page.dart';
@@ -47,6 +48,8 @@ Future<void> main() async {
   // 카카오 로그인. 네이티브 앱 키는 앱 안에 들어가는 공개용 키입니다(비밀 키 아님).
   KakaoSdk.init(nativeAppKey: '9afd11768de18e3fa3981b8c2ce220b2');
   RecordRouteMap.basemapEnabled = true;
+  // 크루 팀장 필독 안내(대기실·결과 화면). 위젯 테스트에서는 꺼 둡니다.
+  CrewLeadNotice.enabled = true;
   // 결과 지도 바탕에 닿지 않으면 '지도를 불러오지 못했어요'(시안 26-5)를 보여 줍니다.
   MapReachability.enabled = true;
   // 첫 화면부터 저장된 화면 모드로 그리도록 설정을 먼저 읽습니다.

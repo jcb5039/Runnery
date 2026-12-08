@@ -32,6 +32,7 @@ import '../data/crew_store.dart';
 import '../data/friend_store.dart';
 import '../widgets/friend_widgets.dart';
 import '../../home/running/location_permission.dart';
+import 'crew_lead_notice.dart';
 import 'crew_team_result_page.dart' show teamClock;
 
 /// 대기실 이름표 색 16가지(시안 17-12-1). 번호는 서버의 색 번호와 같습니다.
@@ -754,10 +755,15 @@ class CrewRunCard extends StatelessWidget {
                   ),
                 ],
               ),
-              // 큰 모집은 조 이름을 보여 줍니다.
+              // 큰 모집은 조 이름을 보여 줍니다. 길면 한 줄에서 '…'로 줄여요(2026-12-08 사용자 결정 B안).
               if (run.isBig) ...[
                 const SizedBox(height: 8),
-                Text(run.groups.join(' · '), style: caption),
+                Text(
+                  run.groups.join(' · '),
+                  style: caption,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ],
               if (running > 0) ...[
                 const SizedBox(height: 10),
@@ -771,8 +777,11 @@ class CrewRunCard extends StatelessWidget {
                         child: Text('$running명이 함께 달리고 있어요', style: caption),
                       ),
                       const SizedBox(width: 8),
+                      // 결과 화면과 같은 빨간 바탕·검정 글씨(2026-12-08 사용자 결정 C안: 확인 창은 그대로).
                       FriendPillButton(
                         label: '팀 끝내기',
+                        fillColor: AppColors.teamEnd,
+                        textColor: const Color(0xFF0B0B0B),
                         onPressed: ending ? null : () => onEndTeam!(run),
                       ),
                     ],
@@ -1234,6 +1243,9 @@ class _CrewLobbyPageState extends State<CrewLobbyPage> {
   bool _counting = false, _launched = false;
   bool? _locationOk;
 
+  /// 팀장 필독 안내를 이번에 이미 띄웠는지(대기실을 열 때 한 번).
+  bool _leadNoticeAsked = false;
+
   /// 큰 모집에서 사람이 직접 펼치거나 접은 조(조 번호 → 펼침). 없으면 내 조만 펼쳐 둡니다.
   final _opened = <int, bool>{};
 
@@ -1313,6 +1325,15 @@ class _CrewLobbyPageState extends State<CrewLobbyPage> {
     // 모집이 닫히면 서버에서 지워져 null이 옵니다. 안내를 띄우는 동안 마지막 모습을 그대로 둡니다.
     setState(() => _run = run ?? _run);
     if (run != null) unawaited(_store.loadPeople(run.members));
+    // 팀장에게 '러닝이 끝나면 팀 끝내기를 눌러야 크루 기록이 저장돼요' 필독 안내를 한 번 띄웁니다(2026-12-08).
+    if (run != null && run.isOpen && run.host == _me && !_leadNoticeAsked) {
+      _leadNoticeAsked = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_counting) {
+          unawaited(CrewLeadNotice.show(context, CrewLeadNoticeKind.lobby));
+        }
+      });
+    }
     // 팀장이 러닝 시작을 누르면 대기실의 모두가 함께 셉니다.
     if (run != null &&
         run.isStarted &&
@@ -2449,6 +2470,9 @@ class _CrewTeamBannerState extends State<CrewTeamBanner> {
   /// 팀을 끝내지 못한 이유. '팀 끝내기' 버튼 바로 아래에 빨간 글씨로 보여 줍니다.
   String? _error;
 
+  /// 팀장 필독 안내를 이번에 이미 띄웠는지('팀 끝내기' 버튼이 처음 보일 때 한 번).
+  bool _leadNoticeAsked = false;
+
   Future<void> _end(BuildContext context, CrewRun run, int running) async {
     final ok = await confirmEndTeam(context, running);
     if (!ok || !mounted) return;
@@ -2493,10 +2517,24 @@ class _CrewTeamBannerState extends State<CrewTeamBanner> {
           text = run.host == me
               ? '팀원 ${running.length}명이 아직 달리고 있어요'
               : '팀장이 나가서 팀 끝내기를 맡았어요 · 팀원 ${running.length}명이 달리는 중';
+          // 결과 화면의 팀 끝내기는 빨간 바탕에 검정 글씨(2026-12-08 사용자 결정).
           action = FriendPillButton(
             label: '팀 끝내기',
+            fillColor: AppColors.teamEnd,
+            textColor: const Color(0xFF0B0B0B),
             onPressed: () => _end(context, run, running.length),
           );
+          // 버튼이 처음 보일 때 '크루원이 모두 끝내면 팀 끝내기를 눌러 주세요' 필독 안내를 한 번 띄웁니다.
+          if (!_leadNoticeAsked) {
+            _leadNoticeAsked = true;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) {
+                unawaited(
+                  CrewLeadNotice.show(context, CrewLeadNoticeKind.result),
+                );
+              }
+            });
+          }
         } else {
           text = '${_store.nameOf(run.teamLead)} 님이 팀을 끝내면 팀 기록이 정리돼요';
         }
