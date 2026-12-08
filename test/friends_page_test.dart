@@ -34,8 +34,11 @@ void main() {
     tester,
   ) async {
     await open(tester);
-    expect(find.text('아직 친구들의 러닝이 없어요'), findsOneWidget);
-    // 시안처럼 피드 위 안내 칸 없이, 친구 추가 버튼에 빨간 점만 붙습니다.
+    // 시안 17-4(수정): 친구 탭은 함께 달리기 | 크루 두 칸이고 함께 달리기가 먼저 보여요.
+    expect(find.text('함께 달리기'), findsOneWidget);
+    expect(find.text('크루'), findsOneWidget);
+    expect(find.text('친구들의 최근 러닝'), findsNothing);
+    // 친구 추가 버튼에 빨간 점만 붙습니다.
     expect(find.text('확인하기'), findsNothing);
     expect(find.byKey(const ValueKey('friend-add-dot')), findsOneWidget);
     await tester.tap(find.byTooltip('친구 추가').first);
@@ -51,7 +54,6 @@ void main() {
 
     await tester.tap(find.byTooltip('뒤로'));
     await tester.pumpAndSettle();
-    expect(find.text('아직 친구들이 공유한 러닝이 없어요'), findsOneWidget);
     expect(find.byKey(const ValueKey('friend-add-dot')), findsNothing);
   });
 
