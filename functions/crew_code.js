@@ -41,15 +41,14 @@ function normalizeCode(text) {
  * 코드로 들어갈 수 있는지 판단합니다. 들어가야 하면 'join', 이미 멤버면 'member'를 돌려주고,
  * 안 되면 [CodeError]를 던집니다.
  * - crew: 크루 문서(없으면 null), code: 입력한 코드, uid: 들어오려는 사람
- * - banned: 내보내진 사람인지, blocked: 크루장과 한쪽이라도 차단했는지
+ * - banned: 내보내진 사람인지. 크루에서는 차단을 따지지 않습니다(2026-12-08 사용자 결정).
  */
-function decideJoin({ crew, code, uid, banned, blocked }) {
+function decideJoin({ crew, code, uid, banned }) {
   // 지워진 크루이거나 코드가 바뀌었으면 없는 코드로 봅니다.
   if (!crew || crew.code !== code) throw new CodeError('코드를 다시 확인해 주세요');
   const members = crew.members || [];
   if (members.includes(uid)) return 'member';
   if (banned) throw new CodeError('이 크루에는 코드로 들어갈 수 없어요');
-  if (blocked) throw new CodeError('이 크루에는 들어갈 수 없어요');
   if (members.length >= MAX_MEMBERS) throw new CodeError('크루는 200명까지예요');
   return 'join';
 }

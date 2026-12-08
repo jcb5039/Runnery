@@ -248,16 +248,10 @@ class _RunningResultPageState extends State<RunningResultPage> {
                                   AppSpacing.space4,
                                   AppSpacing.mapControlAboveCard,
                                 ),
+                                // 지도 크게 보기는 없앰(2026-12-08): 카드를 내리면 같은 지도가 보여요.
                                 child: Row(
                                   crossAxisAlignment: CrossAxisAlignment.end,
-                                  children: [
-                                    MapScaleBar(camera: camera),
-                                    const Spacer(),
-                                    _BigMapButton(
-                                      record: record,
-                                      places: snapshot.data,
-                                    ),
-                                  ],
+                                  children: [MapScaleBar(camera: camera)],
                                 ),
                               ),
                               _ResultSheet(

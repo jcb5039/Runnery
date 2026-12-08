@@ -10,6 +10,12 @@
 // 한 사람이 지금 들어가 있는 모집은 crewRunners/{uid}({crewId, runId})에 적어, 한 사람이 모집 하나만 열고
 // 하나에만 참여하게 합니다.
 
+/**
+ * 모집 문서의 방식 표시(2026-12-08). 새로 여는 모집은 대기실·달리는 중을 사람마다 따로 적습니다(crew_member.js).
+ * 이 값이 없는 예전 모집은 지금처럼 모집 문서 하나로 처리합니다.
+ */
+const PER_MEMBER = 2;
+
 /** 모집 하나의 최대 인원(2026-12-03, 10명 → 20명). 큰 모집은 조 수 × [GROUP_MAX]명입니다. */
 const MAX_RUNNERS = 20;
 
@@ -36,16 +42,9 @@ const COLOR_COUNT = 16;
 const MAX_TITLE = 20;
 
 /**
- * 출발한 모집을 '아직 달리는 중'으로 보는 시간. 끝내기(3-3)·종료 투표(3-4)가 생기기 전까지
- * 이 시간이 지나면 다른 모집에 들어갈 수 있게 합니다.
+ * 출발한 모집을 '아직 달리는 중'으로 보는 시간. 이 시간이 지나면 팀이 안 끝났어도 다른 모집에 들어갈 수 있게 합니다.
  */
 const STARTED_LOCK_MS = 3 * 60 * 60 * 1000;
-
-/** 출발한 뒤 이만큼 지나도 팀이 끝나지 않으면 종료 투표를 엽니다. */
-const VOTE_AFTER_MS = 2 * 60 * 60 * 1000;
-
-/** 투표를 연 뒤 이만큼 기다립니다. 그동안 '끝내지 않기'가 없으면 끝내고, 있으면 다시 묻습니다. */
-const VOTE_WAIT_MS = 30 * 60 * 1000;
 
 /**
  * 팀 끝내기를 맡은 사람이 이만큼 소식(위치)이 없으면 앱이 꺼진 것으로 보고, 다음 사람에게 넘깁니다(2026-12-03).
@@ -65,11 +64,6 @@ function teamLead(run) {
 function nextLead(run, skip, ok = () => true) {
   const results = run.results || {};
   return (run.members || []).find((m) => m !== skip && !results[m] && ok(m)) || null;
-}
-
-/** 팀을 끝내는 데 필요한 '종료' 수: 참가자의 20%(올림), 최소 1명. */
-function votesNeeded(memberCount) {
-  return Math.max(1, Math.ceil(memberCount * 0.2));
 }
 
 class RunError extends Error {}
@@ -111,7 +105,7 @@ function colorAmong(run, who, among) {
   const others = among.filter((m) => m !== who);
   const mine = colors[who];
   if (mine != null && !others.some((m) => colors[m] === mine)) return mine;
-  return firstFreeColor(Object.fromEntries(others.map((m) => [m, colors[m]])));
+  return pickColor(Object.fromEntries(others.map((m) => [m, colors[m]])));
 }
 
 /**
@@ -135,7 +129,7 @@ function settleGroups(run) {
   const used = run.groups.map(() => ({}));
   for (const m of run.members || []) {
     const seen = used[groupOf[m]];
-    if (Object.values(seen).includes(colors[m])) colors[m] = firstFreeColor(seen);
+    if (Object.values(seen).includes(colors[m])) colors[m] = pickColor(seen);
     seen[m] = colors[m];
   }
   const kept = run.groups.map((_, g) => g).filter((g) => groupMembers(working, g).length > 0);
@@ -160,7 +154,8 @@ function isActive(run, now) {
 
 /** 팀을 끝낸 모집(팀 기록 확정). 모두 풀어 주고, 서버가 지켜보던 목록에서도 뺍니다. */
 function ended(run, live, now) {
-  const { vote, ...rest } = run;
+  // vote: 2026-12-08에 없앤 종료 투표가 예전 모집 문서에 남아 있으면 지웁니다.
+  const { vote: _vote, ...rest } = run;
   return {
     run: { ...rest, status: 'ended', endedAt: now, team: teamRecord(run, live) },
     lockClear: [...(run.members || [])],
@@ -172,8 +167,7 @@ function ended(run, live, now) {
  * 서버가 5분마다 출발한 모집을 살펴봅니다(앱이 꺼져 있어도 지키기 위해).
  * 팀 끝내기를 맡은 사람이 아직 달리는데 10분 넘게 소식이 없으면(앱이 꺼짐) 다음 사람에게 넘기고,
  * 넘겨받을 사람이 없으면(나머지가 모두 끝냈거나 소식이 없음) 팀을 끝냅니다. 팀 끝내기를 맡은 사람이 이미 끝냈어도
- * 아직 안 끝낸 사람이 모두 10분 넘게 소식이 없으면 팀을 끝냅니다.
- * 2시간이 지나면 투표를 열고, 30분 동안 '끝내지 않기'가 없으면 끝내며, 있으면 투표를 다시 엽니다.
+ * 아직 안 끝낸 사람이 모두 10분 넘게 소식이 없으면 팀을 끝냅니다. 종료 투표는 2026-12-08에 없앴습니다(사용자 결정).
  * [seen]은 각자 마지막으로 소식을 보낸 시각(밀리초)입니다.
  */
 function decideTick(run, live, now, seen = {}) {
@@ -186,24 +180,9 @@ function decideTick(run, live, now, seen = {}) {
   if (!(run.results || {})[lead] && lost(lead)) {
     const next = nextLead(run, lead, (m) => !lost(m));
     if (!next) return ended(run, live, now);
-    const handed = { ...run, lead: next };
-    const rest = voteTick(handed, live, now);
-    return rest.run ? rest : { ...rest, run: handed };
+    return { run: { ...run, lead: next } };
   }
-  return voteTick(run, live, now);
-}
-
-/** 종료 투표 살피기(decideTick의 뒷부분). */
-function voteTick(run, live, now) {
-  const vote = run.vote;
-  if (!vote) {
-    if (now - (run.startedAt || now) < VOTE_AFTER_MS) return {};
-    return { run: { ...run, vote: { askedAt: now, end: [], keep: [] } } };
-  }
-  if ((vote.end || []).length >= votesNeeded((run.members || []).length)) return ended(run, live, now);
-  if (now - vote.askedAt < VOTE_WAIT_MS) return {};
-  if ((vote.keep || []).length === 0) return ended(run, live, now);
-  return { run: { ...run, vote: { askedAt: now, end: [], keep: [] } } };
+  return {};
 }
 
 /** 팀 기록을 확정합니다: 끝낸 사람은 끝낸 기록, 아직 달리는 사람은 지금(live)의 거리·시간. */
@@ -220,29 +199,28 @@ function teamRecord(run, live) {
 }
 
 /**
- * 새로 들어온 사람에게 줄 색 번호: 아직 아무도 쓰지 않은 가장 앞 색.
- * 색(16가지)보다 사람이 많으면(최대 20명) 가장 적게 쓰인 색 중 가장 앞 색을 줘서 겹침이 고르게 나뉘게 합니다.
+ * 새로 줄 색 번호: 가장 적게 쓰인 색(처음엔 아직 아무도 안 쓴 색) 중 무작위(2026-12-08 사용자 결정, 예전엔 가장 앞 색).
+ * 색(16가지)보다 사람이 많으면(최대 100명) 겹침이 고르게 나뉩니다. [rand]는 시험에서 정해진 값을 주려고 받습니다.
  */
-function firstFreeColor(colors) {
+function pickColor(colors, rand = Math.random) {
   const count = new Array(COLOR_COUNT).fill(0);
   for (const c of Object.values(colors || {})) if (c >= 0 && c < COLOR_COUNT) count[c] += 1;
-  let best = 0;
-  for (let i = 1; i < COLOR_COUNT; i += 1) if (count[i] < count[best]) best = i;
-  return best;
+  const min = Math.min(...count);
+  const least = count.map((n, i) => (n === min ? i : -1)).filter((i) => i >= 0);
+  return least[Math.floor(rand() * least.length)];
 }
 
 /**
  * 할 일 하나를 판단해 바뀔 내용을 돌려줍니다. 고칠 수 없는 요청이면 RunError(화면에 보여 줄 한국어)를 던집니다.
  *
  * @param {object} p
- * @param {string} p.action create · join · color · ready · leave · start · finish · end · vote · quit
+ * @param {string} p.action create · join · color · ready · leave · start · finish · end · quit · allDone · handoff
  * @param {string} p.uid 요청한 사람
  * @param {{members: string[]}} p.crew 크루
  * @param {object|null} p.run 대상 모집(create면 null)
  * @param {object|null} p.lockRun 요청한 사람이 지금 들어가 있는 모집(없으면 null)
  * @param {string|null} p.lockId 그 모집 번호
  * @param {string|null} p.runId 대상 모집 번호
- * @param {(a: string, b: string) => boolean} p.blocked 두 사람 중 한쪽이 다른 쪽을 차단했는지
  * @param {number} p.now 지금(밀리초)
  * @param {object} p.data 요청 값(title, groups, group, color, ready, client: 앱 버전)
  * @returns {{run?: object|null, lockSet?: string[], lockClear?: string[], message?: object, crewGroups?: string[]}}
@@ -250,7 +228,7 @@ function firstFreeColor(colors) {
  *   crewGroups: 크루에 기억해 둘 조 이름(다음 큰 모집에 미리 채움)
  */
 function decide(p) {
-  const { action, uid, crew, run, lockRun, lockId, runId, blocked, now, data = {} } = p;
+  const { action, uid, crew, run, lockRun, lockId, runId, now, data = {} } = p;
   if (!crew || !(crew.members || []).includes(uid)) {
     throw new RunError('크루 멤버만 함께 달리기를 할 수 있어요');
   }
@@ -267,10 +245,11 @@ function decide(p) {
     }
     return {
       run: {
+        v: PER_MEMBER,
         host: uid,
         title,
         members: [uid],
-        colors: { [uid]: 0 },
+        colors: { [uid]: pickColor({}) },
         ready: {},
         status: 'open',
         createdAt: now,
@@ -330,25 +309,23 @@ function decide(p) {
     return { run: next, lockClear: [uid] };
   }
 
+  // 사람마다 따로 적는 끝내기·빠지기(crew_member.js) 뒤에 서버가 이어서 부르는 판단들.
+  // 모두 끝냈으면 팀 끝(allDone), 팀 끝내기를 맡은 사람이 빠졌으면 넘기기(handoff).
+  if (action === 'allDone') {
+    if (run.status !== 'started') return {};
+    return members.every((m) => (run.results || {})[m]) ? ended(run, p.live, now) : {};
+  }
+  if (action === 'handoff') {
+    if (run.status !== 'started' || teamLead(run) !== uid) return {};
+    if (members.every((m) => (run.results || {})[m])) return ended(run, p.live, now);
+    return { run: { ...run, lead: nextLead(run, uid) } };
+  }
+
   if (action === 'end') {
     if (teamLead(run) !== uid) throw new RunError('팀장만 팀을 끝낼 수 있어요');
     if (run.status === 'ended') return {};
     if (run.status !== 'started') throw new RunError('출발하지 않은 모집이에요');
     return ended(run, p.live, now);
-  }
-
-  // 종료 투표: 열린 투표에 '종료'(end: true) 또는 '끝내지 않기'(end: false)로 답합니다.
-  if (action === 'vote') {
-    if (!inRun) throw new RunError('이 모집에 참여하지 않았어요');
-    if (run.status !== 'started' || !run.vote) return {};
-    const yes = new Set(run.vote.end || []);
-    const no = new Set(run.vote.keep || []);
-    yes.delete(uid);
-    no.delete(uid);
-    (data.end ? yes : no).add(uid);
-    const vote = { ...run.vote, end: [...yes], keep: [...no] };
-    if (yes.size >= votesNeeded(members.length)) return ended({ ...run, vote }, p.live, now);
-    return { run: { ...run, vote } };
   }
 
   if (action === 'join') {
@@ -359,14 +336,12 @@ function decide(p) {
       throw new RunError('앱을 업데이트해야 이 모집에 들어갈 수 있어요');
     }
     if (members.length >= capacity(run)) throw new RunError('자리가 다 찼어요');
-    if (members.some((m) => blocked(uid, m))) {
-      throw new RunError('이 모집에는 참여할 수 없어요');
-    }
+    // 크루에서는 차단을 따지지 않습니다(2026-12-08 사용자 결정).
     return {
       run: {
         ...run,
         members: [...members, uid],
-        colors: { ...run.colors, [uid]: firstFreeColor(run.colors) },
+        colors: { ...run.colors, [uid]: pickColor(run.colors) },
         // 준비 완료는 없앴어요(2026-12-05). 예전 앱 팀장 화면은 '모두 준비해야 시작'이라, 들어오면 바로
         // 준비된 것으로 적어 둬 예전 앱 팀장도 시작할 수 있게 합니다.
         ready: { ...(run.ready || {}), [uid]: true },
@@ -450,6 +425,7 @@ function decide(p) {
 }
 
 module.exports = {
+  PER_MEMBER,
   MAX_RUNNERS,
   GROUP_MAX,
   MAX_GROUPS,
@@ -460,14 +436,11 @@ module.exports = {
   COLOR_COUNT,
   MAX_TITLE,
   STARTED_LOCK_MS,
-  VOTE_AFTER_MS,
-  VOTE_WAIT_MS,
-  votesNeeded,
   decideTick,
   RunError,
   decide,
   isActive,
-  firstFreeColor,
+  pickColor,
   teamRecord,
   teamLead,
   LEAD_LOST_MS,

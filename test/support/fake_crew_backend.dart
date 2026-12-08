@@ -419,8 +419,6 @@ class FakeCrewBackend implements CrewBackend {
     DateTime? endedAt,
     Map<String, TogetherResult>? results,
     Map<String, CrewTeamEntry>? team,
-    CrewRunVote? vote,
-    bool clearVote = false,
     String? lead,
     List<String>? groups,
     Map<String, int>? groupOf,
@@ -439,7 +437,6 @@ class FakeCrewBackend implements CrewBackend {
     endedAt: endedAt ?? r.endedAt,
     results: results ?? r.results,
     team: team ?? r.team,
-    vote: clearVote ? null : (vote ?? r.vote),
     groups: groups ?? r.groups,
     groupOf: groupOf ?? r.groupOf,
   );
@@ -450,7 +447,6 @@ class FakeCrewBackend implements CrewBackend {
       status: CrewRunStatus.ended,
       endedAt: clock(),
       team: _team(run),
-      clearVote: true,
     );
     for (final m in run.members) {
       if (runnerLocks[m] == key) runnerLocks.remove(m);
@@ -476,9 +472,6 @@ class FakeCrewBackend implements CrewBackend {
     String crewId,
     String runId,
   ) async => {...?routesByRun['$crewId/$runId']};
-
-  static int votesNeeded(int members) =>
-      (members * .2).ceil().clamp(1, 1 << 30);
 
   /// 서버가 5분마다 하는 일(functions/crew_run.js의 decideTick)을 흉내 냅니다.
   void tick() {
@@ -508,20 +501,6 @@ class FakeCrewBackend implements CrewBackend {
           continue;
         }
         runs[key] = run = _copyRun(run, lead: next);
-      }
-      final vote = run.vote;
-      if (vote == null) {
-        if (now.difference(run.startedAt!) >= const Duration(hours: 2)) {
-          runs[key] = _copyRun(run, vote: CrewRunVote(askedAt: now));
-        }
-        continue;
-      }
-      if (vote.end.length >= votesNeeded(run.members.length)) {
-        _end(key, run);
-      } else if (now.difference(vote.askedAt) >= const Duration(minutes: 30)) {
-        vote.keep.isEmpty
-            ? _end(key, run)
-            : runs[key] = _copyRun(run, vote: CrewRunVote(askedAt: now));
       }
     }
     _notify();
@@ -574,7 +553,6 @@ class FakeCrewBackend implements CrewBackend {
     int? group,
     int? color,
     TogetherResult? result,
-    bool? voteEnd,
   }) async {
     final uid = actor;
     runCalls[action] = (runCalls[action] ?? 0) + 1;
@@ -754,22 +732,6 @@ class FakeCrewBackend implements CrewBackend {
         }
         if (run.isEnded) return run.id;
         _end(key, run);
-      case 'vote':
-        final vote = run.vote;
-        if (!inRun) throw const FriendException('이 모집에 참여하지 않았어요');
-        if (!run.isStarted || vote == null) return run.id;
-        final yes = {...vote.end}..remove(uid);
-        final no = {...vote.keep}..remove(uid);
-        (voteEnd == true ? yes : no).add(uid);
-        final next = _copyRun(
-          run,
-          vote: CrewRunVote(askedAt: vote.askedAt, end: yes, keep: no),
-        );
-        if (yes.length >= votesNeeded(run.members.length)) {
-          _end(key, next);
-        } else {
-          runs[key] = next;
-        }
       default:
         throw const FriendException('알 수 없는 요청이에요');
     }

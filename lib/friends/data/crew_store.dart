@@ -498,16 +498,10 @@ class CrewStore extends ChangeNotifier {
     return backend.runAction(crewId, 'create', title: text, groups: names);
   }
 
-  /// 서버가 바쁠 때 다시 보내기 전에 기다리는 시간들(약 15초). 사람이 몰리면 모집 문서 하나를 서로 기다리다
-  /// 실패해서(2026-12-06·07 더미 99명 실험, QA.md), 같은 요청을 조금씩 간격을 벌려 다시 보냅니다.
-  static const retryDelays = [
-    Duration(milliseconds: 500),
-    Duration(seconds: 1),
-    Duration(seconds: 2),
-    Duration(seconds: 3),
-    Duration(seconds: 4),
-    Duration(seconds: 5),
-  ];
+  /// 서버가 바쁠 때 다시 보내기 전에 기다리는 시간들. 2026-12-07에는 6번(약 15초) 다시 보냈지만, 다시 보낸
+  /// 요청이 몰림을 더 키웠어요(QA.md). 2026-12-08부터 모집 요청을 사람마다 따로 적어 서로 기다리는 일이 거의
+  /// 없으므로, 잠깐 끊긴 연결만 넘기도록 두 번만 다시 보냅니다.
+  static const retryDelays = [Duration(seconds: 1), Duration(seconds: 3)];
 
   /// [retryDelays]에 0.7~1.3배를 곱합니다. 몰린 사람들이 같은 순간에 다시 보내지 않게 합니다.
   Duration _jitter(Duration d) => d * (0.7 + _random.nextDouble() * 0.6);
@@ -780,14 +774,6 @@ class CrewStore extends ChangeNotifier {
   Future<void> endTeam(String crewId, String runId) async {
     _require();
     await _retrying(() => backend.runAction(crewId, 'end', runId: runId));
-  }
-
-  /// 종료 투표에 답합니다. [end]면 '종료', 아니면 '끝내지 않기'.
-  Future<void> voteRun(String crewId, String runId, {required bool end}) async {
-    _require();
-    await _retrying(
-      () => backend.runAction(crewId, 'vote', runId: runId, voteEnd: end),
-    );
   }
 
   /// 17-19 알림: 내 크루들에서 모으는 중인 함께 달리기와 [since] 이후 끝난 함께 달리기.

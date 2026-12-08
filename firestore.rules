@@ -558,6 +558,25 @@ service cloud.firestore {
         // 함께 달리는 동안의 실시간 상태(위치·지나간 길)는 Firestore가 아니라 Realtime Database
         // crewLive/{모집}에 둡니다(2026-12-03, 규칙은 database.rules.json). 예전 live 문서 규칙은 뺐습니다.
 
+        // 사람마다 따로 적는 모집(2026-12-08, functions/crew_member.js): 대기실 명단(members), 자리표(seats),
+        // 색 예약표(colors), 각자 끝낸 기록(results). 서버 함수 crewRun만 쓰고 크루 멤버가 읽습니다.
+        match /members/{uid} {
+          allow get, list: if isCrewMember(crewId) && verified();
+          allow write: if false;
+        }
+        match /seats/{seat} {
+          allow get, list: if isCrewMember(crewId) && verified();
+          allow write: if false;
+        }
+        match /colors/{key} {
+          allow get, list: if isCrewMember(crewId) && verified();
+          allow write: if false;
+        }
+        match /results/{uid} {
+          allow get, list: if isCrewMember(crewId) && verified();
+          allow write: if false;
+        }
+
         // 팀 기록에 남긴 각자의 지나간 길(출발·도착 200m는 잘라 냄). 팀이 끝나면 서버 함수만 씁니다.
         // 크루 멤버 누구나 '기록 보기'에서 봅니다.
         match /routes/{uid} {

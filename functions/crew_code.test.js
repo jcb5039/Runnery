@@ -4,7 +4,7 @@ const assert = require('node:assert');
 const { CODE_ALPHABET, CodeError, makeCode, normalizeCode, decideJoin, decideIssue } = require('./crew_code');
 
 const crew = { owner: 'a', code: 'RK7Q2M', members: ['a', 'b'] };
-const ok = { crew, code: 'RK7Q2M', uid: 'x', banned: false, blocked: false };
+const ok = { crew, code: 'RK7Q2M', uid: 'x', banned: false };
 
 test('코드는 헷갈리는 글자 없이 영어 대문자·숫자 6자리예요', () => {
   for (const c of '0O1IL') assert.ok(!CODE_ALPHABET.includes(c));
@@ -33,9 +33,8 @@ test('없거나 바뀐 코드, 지워진 크루는 들어갈 수 없어요', () 
   assert.throws(() => decideJoin({ ...ok, crew: null }), /코드를 다시 확인해 주세요/);
 });
 
-test('내보내진 사람·차단 관계·200명이면 못 들어와요', () => {
+test('내보내진 사람·200명이면 못 들어와요', () => {
   assert.throws(() => decideJoin({ ...ok, banned: true }), /코드로 들어갈 수 없어요/);
-  assert.throws(() => decideJoin({ ...ok, blocked: true }), /들어갈 수 없어요/);
   const full = { ...crew, members: Array.from({ length: 200 }, (_, i) => `m${i}`) };
   assert.throws(() => decideJoin({ ...ok, crew: full }), /200명/);
 });
@@ -44,4 +43,8 @@ test('코드는 크루장만 새로 만들어요', () => {
   assert.doesNotThrow(() => decideIssue({ crew, uid: 'a' }));
   assert.throws(() => decideIssue({ crew, uid: 'b' }), /크루장만/);
   assert.throws(() => decideIssue({ crew: null, uid: 'a' }), /찾을 수 없어요/);
+});
+
+test('크루장과 차단 관계여도 코드로 들어와요(크루에서는 차단을 따지지 않음, 2026-12-08)', () => {
+  assert.strictEqual(decideJoin({ ...ok, blocked: true }), 'join');
 });

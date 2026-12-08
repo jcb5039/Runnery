@@ -103,7 +103,7 @@ abstract class CrewBackend {
 
   /// 모집 일을 서버 함수에 맡깁니다: create(title, groups: 큰 모집의 조 이름) · join · group(group: 조 번호) ·
   /// color(color) · leave · start ·
-  /// finish(result: 내 기록) · end(팀장의 팀 끝내기) · vote(voteEnd: 종료 투표에 종료/끝내지 않기) ·
+  /// finish(result: 내 기록) · end(팀장의 팀 끝내기) ·
   /// quit(앱을 꺼서 러닝 화면이 사라졌을 때 그때까지의 기록으로 끝내고 모집에서 빠지기).
   /// 모집 번호를 돌려줍니다. 규칙에 맞지 않으면 그 이유를 담은 [FriendException]을 던집니다.
   Future<String> runAction(
@@ -115,7 +115,6 @@ abstract class CrewBackend {
     int? group,
     int? color,
     TogetherResult? result,
-    bool? voteEnd,
   });
 
   /// 같은 모집 사람들의 실시간 상태를 계속 지켜봅니다. [only]를 주면 그 사람들 것만 받습니다
@@ -607,7 +606,7 @@ class FirebaseCrewBackend implements CrewBackend {
     final host = d?['host'], title = d?['title'];
     if (d == null || host is! String || title is! String) return null;
     final colors = d['colors'], ready = d['ready'];
-    final results = d['results'], team = d['team'], vote = d['vote'];
+    final results = d['results'], team = d['team'];
     final lead = d['lead'], groupOf = d['groupOf'];
     return CrewRun(
       id: id,
@@ -654,13 +653,6 @@ class FirebaseCrewBackend implements CrewBackend {
                 finishedAt: _time(value['finishedAt']) ?? DateTime.now(),
               ),
       },
-      vote: vote is Map && _time(vote['askedAt']) != null
-          ? CrewRunVote(
-              askedAt: _time(vote['askedAt'])!,
-              end: {for (final u in vote['end'] as List? ?? const []) '$u'},
-              keep: {for (final u in vote['keep'] as List? ?? const []) '$u'},
-            )
-          : null,
       team: {
         if (team is Map)
           for (final MapEntry(:key, :value) in team.entries)
@@ -885,10 +877,26 @@ class FirebaseCrewBackend implements CrewBackend {
         .collection('runs')
         .where('status', isEqualTo: 'open')
         .get();
-    return [
+    // 사람마다 따로 적는 모집은 대기실 명단을 따로 읽어 합칩니다.
+    final runs = await Future.wait([
       for (final doc in s.docs)
-        if (_toRun(crewId, doc.id, doc.data()) case final run? when run.isOpen)
-          run,
+        () async {
+          final d = doc.data();
+          if (d['v'] != 2) return _toRun(crewId, doc.id, d);
+          final m = await doc.reference.collection('members').get();
+          return _toRun(
+            crewId,
+            doc.id,
+            mergeRunParts(
+              d,
+              members: [for (final x in m.docs) (id: x.id, data: x.data())],
+            ),
+          );
+        }(),
+    ]);
+    return [
+      for (final run in runs)
+        if (run != null && run.isOpen) run,
     ];
   }, '함께 달리기를 불러오지 못했어요');
 
@@ -913,13 +921,95 @@ class FirebaseCrewBackend implements CrewBackend {
     ];
   }, '함께 달린 기록을 불러오지 못했어요');
 
+  /// 모집 하나를 지켜봅니다. 사람마다 따로 적는 모집(2026-12-08)은 모집 문서에 더해, 모집 중이면 대기실 명단
+  /// (`members`), 출발한 뒤면 각자 끝낸 기록(`results`)도 지켜보고 합쳐서
+  /// 예전과 같은 모양([CrewRun])으로 알립니다. 필요한 것을 처음 받기 전에는 알리지 않아 명단이 잠깐 비어 보이지 않습니다.
   @override
-  Stream<CrewRun?> watchRun(String crewId, String runId) => _crews
-      .doc(crewId)
-      .collection('runs')
-      .doc(runId)
-      .snapshots()
-      .map((doc) => _toRun(crewId, doc.id, doc.data()));
+  Stream<CrewRun?> watchRun(String crewId, String runId) {
+    final runRef = _crews.doc(crewId).collection('runs').doc(runId);
+    Map<String, dynamic>? doc;
+    var gotDoc = false;
+    List<CrewRunPart>? members, results;
+    StreamSubscription<Object?>? docSub, memberSub, resultSub;
+    late final StreamController<CrewRun?> out;
+
+    List<CrewRunPart> parts(QuerySnapshot<Map<String, dynamic>> s) => [
+      for (final d in s.docs) (id: d.id, data: d.data()),
+    ];
+    bool wantMembers() => doc?['v'] == 2 && doc?['status'] == 'open';
+    bool wantResults() =>
+        doc?['status'] == 'started' || doc?['status'] == 'ended';
+
+    void emit() {
+      if (!gotDoc || out.isClosed) return;
+      final d = doc;
+      if (d == null) {
+        out.add(null);
+        return;
+      }
+      if ((wantMembers() && members == null) ||
+          (wantResults() && results == null)) {
+        return;
+      }
+      out.add(
+        _toRun(
+          crewId,
+          runId,
+          mergeRunParts(
+            d,
+            members: wantMembers() ? members : null,
+            results: wantResults() ? results : null,
+          ),
+        ),
+      );
+    }
+
+    // 지켜볼 사람별 문서를 모집 상태에 맞춰 켜고 끕니다.
+    StreamSubscription<Object?>? toggle(
+      bool want,
+      StreamSubscription<Object?>? sub,
+      String name,
+      void Function(List<CrewRunPart>?) set,
+    ) {
+      if (!want) {
+        sub?.cancel();
+        set(null);
+        return null;
+      }
+      return sub ??
+          runRef.collection(name).snapshots().listen((s) {
+            set(parts(s));
+            emit();
+          }, onError: out.addError);
+    }
+
+    void sync() {
+      memberSub = toggle(wantMembers(), memberSub, 'members', (v) {
+        members = v;
+      });
+      resultSub = toggle(wantResults(), resultSub, 'results', (v) {
+        results = v;
+      });
+    }
+
+    out = StreamController<CrewRun?>(
+      onListen: () {
+        docSub = runRef.snapshots().listen((s) {
+          doc = s.data();
+          gotDoc = true;
+          sync();
+          emit();
+        }, onError: out.addError);
+      },
+      onCancel: () async {
+        await Future.wait([
+          for (final sub in [docSub, memberSub, resultSub])
+            if (sub != null) sub.cancel(),
+        ]);
+      },
+    );
+    return out.stream;
+  }
 
   @override
   Future<({String crewId, String runId})?> myRunLock(String uid) =>
@@ -940,20 +1030,18 @@ class FirebaseCrewBackend implements CrewBackend {
     int? group,
     int? color,
     TogetherResult? result,
-    bool? voteEnd,
   }) async {
     try {
       final data = <String, Object?>{
         'crewId': crewId,
         'action': action,
-        // 앱 버전: 서버가 조를 모르는 예전 앱을 큰 모집에 들이지 않으려고 봅니다(functions/crew_run.js).
+        // 앱 버전: 서버가 사람별 대기실을 모르는 예전 앱을 모집에 들이지 않으려고 봅니다(functions/crew_member.js).
         'client': CrewRun.clientVersion,
         'runId': ?runId,
         'title': ?title,
         'groups': ?groups,
         'group': ?group,
         'color': ?color,
-        'end': ?voteEnd,
         if (result != null)
           'result': {
             'recordId': result.recordId,
@@ -996,6 +1084,48 @@ class FirebaseCrewBackend implements CrewBackend {
       throw _error(e, '잠시 후 다시 시도해주세요');
     }
   }
+}
+
+/// 사람마다 따로 적는 모집의 사람별 문서 하나(문서 이름 = uid, 내용).
+typedef CrewRunPart = ({String id, Map<String, dynamic> data});
+
+/// 모집 문서 [doc]에 사람별 문서를 합쳐 예전 모양의 모집 문서로 만듭니다(서버 functions/crew_member.js의
+/// assembleRun과 같은 규칙, 2026-12-08).
+/// - [members](대기실): 들어온 순서(at, 같으면 uid)로 명단·색·조를 채웁니다.
+/// - [results]: 모집 문서에 정리된 기록이 먼저이고, 없는 사람만 각자 적은 기록으로 채웁니다.
+Map<String, dynamic> mergeRunParts(
+  Map<String, dynamic> doc, {
+  List<CrewRunPart>? members,
+  List<CrewRunPart>? results,
+}) {
+  final out = {...doc};
+  if (members != null) {
+    num at(CrewRunPart p) => p.data['at'] is num ? p.data['at'] as num : 0;
+    final sorted = [...members]
+      ..sort((a, b) {
+        final c = at(a).compareTo(at(b));
+        return c != 0 ? c : a.id.compareTo(b.id);
+      });
+    out['members'] = [for (final m in sorted) m.id];
+    out['colors'] = {
+      for (final m in sorted) m.id: (m.data['color'] as num?)?.toInt() ?? 0,
+    };
+    out['groupOf'] = {
+      for (final m in sorted)
+        if (m.data['group'] case final num g) m.id: g.toInt(),
+    };
+  }
+  if (results != null && results.isNotEmpty) {
+    final merged = <String, Object?>{
+      if (doc['results'] case final Map r)
+        for (final e in r.entries) '${e.key}': e.value,
+    };
+    for (final r in results) {
+      merged.putIfAbsent(r.id, () => r.data);
+    }
+    out['results'] = merged;
+  }
+  return out;
 }
 
 /// 서버가 바쁘거나(사람이 몰려 모집 문서를 기다리다 시간이 다 됨) 연결이 잠깐 끊겨 실패한 크루 모집 요청.

@@ -5,10 +5,34 @@ const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { logger } = require('firebase-functions');
 const { initializeApp } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
-const { FieldValue, getFirestore, Timestamp } = require('firebase-admin/firestore');
+const { FieldPath, FieldValue, getFirestore, Timestamp } = require('firebase-admin/firestore');
 const { ProofError, checkProof, deleteUserData } = require('./delete_account');
 const { KakaoTokenError, verifyKakaoToken } = require('./kakao');
-const { RunError, decide, decideTick } = require('./crew_run');
+const {
+  GROUP_MAX,
+  RunError,
+  capacity,
+  decide,
+  decideTick,
+  isActive,
+  isBig,
+  teamLead,
+} = require('./crew_run');
+const {
+  assembleRun,
+  checkColor,
+  checkGroup,
+  checkJoin,
+  cleanResult,
+  colorCandidates,
+  colorKey,
+  colorScope,
+  freeIds,
+  groupSeatIds,
+  isPerMember,
+  overflowColor,
+  seatIds,
+} = require('./crew_member');
 const { CodeError, makeCode, normalizeCode, decideJoin, decideIssue } = require('./crew_code');
 const { routeDoc, decideCleanup } = require('./crew_route');
 const {
@@ -152,11 +176,303 @@ exports.crewRun = onCall({ region: REGION, maxInstances: 20 }, async (request) =
   }
 });
 
+/** 모집 아래의 사람별 문서들(crew_member.js 맨 위 설명). */
+function runParts(runRef) {
+  return {
+    members: runRef.collection('members'),
+    seats: runRef.collection('seats'),
+    colors: runRef.collection('colors'),
+    results: runRef.collection('results'),
+  };
+}
+
+/** 사람별 문서 목록을 판단에 쓰는 모양({id, data})으로. 끝낸 시각은 밀리초로 바꿉니다. */
+function partDocs(snap) {
+  if (!snap) return null;
+  return snap.docs.map((d) => {
+    const data = d.data();
+    const at = data.finishedAt;
+    return { id: d.id, data: at && typeof at.toMillis === 'function' ? { ...data, finishedAt: at.toMillis() } : data };
+  });
+}
+
 /**
- * 크루 모집 일 하나를 트랜잭션으로 처리합니다(판단은 crew_run.js의 decide). 앱이 부르는 crewRun과,
- * 대기실에서 앱 연결이 끊겼을 때의 crewLobbyGone이 함께 씁니다. 규칙에 맞지 않으면 RunError를 던집니다.
+ * 모집 문서와 사람별 문서를 합친 모집(crew_member.js의 assembleRun). [get]은 트랜잭션 안이면 t.get, 밖이면 ref.get입니다.
+ * 대기실 명단은 사람마다 따로 적는 모집이 모집 중일 때만, 끝낸 기록은 출발한 뒤에만 읽습니다.
+ */
+async function loadRun(get, runRef, snap) {
+  const run = snap && snap.exists ? runFromDoc(snap.data()) : null;
+  if (!run) return null;
+  const p = runParts(runRef);
+  const [members, results] = await Promise.all([
+    isPerMember(run) && run.status === 'open' ? get(p.members) : null,
+    run.status === 'started' || run.status === 'ended' ? get(p.results) : null,
+  ]);
+  return assembleRun(run, { members: partDocs(members), results: partDocs(results) });
+}
+
+/** RTDB 한 곳에 값을 적습니다(대기실 명단 한 사람). 실패하면 기록만 남깁니다. */
+async function liveSet(path, value) {
+  try {
+    await liveDb().ref(path).set(value);
+  } catch (e) {
+    logger.error('RTDB 적기 실패', path, e);
+  }
+}
+
+/**
+ * 사람마다 자기 문서에 적는 요청인지(2026-12-08, crew_member.js). 출발한 뒤의 끝내기·빠지기는 모든 모집이,
+ * 대기실의 참여·조·색·나가기(팀장 빼고)는 사람마다 따로 적는 모집만 이 길로 갑니다.
+ */
+function usesMemberPath(action, run, uid) {
+  if (!run) return false;
+  if (action === 'finish' || action === 'quit') {
+    return run.status === 'started' || run.status === 'ended';
+  }
+  if (!isPerMember(run)) return false;
+  if (action === 'leave') return run.host !== uid;
+  return action === 'join' || action === 'group' || action === 'color' || action === 'ready';
+}
+
+/** '없을 때만 만들기'(t.create)가 이미 있는 문서라서 실패했는지. 자리·색을 다른 사람이 먼저 잡았다는 뜻입니다. */
+function alreadyExists(e) {
+  return Boolean(e) && (e.code === 6 || e.code === 'already-exists' || /ALREADY_EXISTS/.test(String(e.message)));
+}
+
+/** 자리·색을 다시 골라 보는 횟수. 몰려도 대개 한두 번 안에 잡힙니다. */
+const PICK_TRIES = 6;
+
+/**
+ * 크루 모집 일 하나를 처리합니다. 앱이 부르는 crewRun과, 대기실에서 앱 연결이 끊겼을 때의 crewLobbyGone이 함께 씁니다.
+ * 규칙에 맞지 않으면 RunError를 던집니다. 몰리는 요청은 사람마다 자기 문서에 적고(applyMemberAction),
+ * 모집 열기·출발·팀장이 나가기·팀 끝내기처럼 한 사람만 하는 일은 모집 문서를 트랜잭션으로 고칩니다(applyRunLevel).
  */
 async function applyRunAction(uid, crewId, action, data) {
+  const db = getFirestore();
+  const crewRef = db.collection('crews').doc(crewId);
+  if (action !== 'create') {
+    const runRef = crewRef.collection('runs').doc(typeof data.runId === 'string' && data.runId ? data.runId : '_');
+    const before = runFromDoc((await runRef.get()).data());
+    if (usesMemberPath(action, before, uid)) {
+      await applyMemberAction({ db, uid, crewId, crewRef, runRef, run: before, action, data });
+      return { ok: true, runId: runRef.id };
+    }
+  }
+  return applyRunLevel(uid, crewId, action, data);
+}
+
+/** 사람마다 자기 문서에 적는 요청(참여·조·색·나가기·끝내기·빠지기). */
+async function applyMemberAction({ db, uid, crewId, crewRef, runRef, run, action, data }) {
+  const p = runParts(runRef);
+  const lockRef = db.collection('crewRunners').doc(uid);
+  const memberRef = p.members.doc(uid);
+  const inRun = (run.members || []).includes(uid);
+
+  // 준비 완료는 없앴습니다(2026-12-05). 예전 앱은 이 모집에 못 들어오므로 아무것도 하지 않습니다.
+  if (action === 'ready') return;
+
+  if (action === 'join') {
+    const crewSnap = await crewRef.get();
+    const crew = crewSnap.exists ? crewSnap.data() : null;
+    const check = (fresh, lockRun, lockId) =>
+      checkJoin({ crew, uid, run: fresh, lockRun, lockId, runId: runRef.id, now: Date.now(), client: data.client, isActive });
+    check(run, null, null);
+    const big = isBig(run);
+    for (let i = 0; i < PICK_TRIES; i += 1) {
+      // 빈 자리·빈 색은 트랜잭션 밖에서 보고 고릅니다. 트랜잭션 안에서는 자리·색 문서를 읽지 않고 '없을 때만 만들기'로
+      // 잡아서, 같은 자리를 노린 사람끼리 서로 기다리지 않습니다(먼저 만든 사람만 성공, 나머지는 다시 고름).
+      const [seatSnap, colorSnap, memberSnap] = await Promise.all([
+        p.seats.where('kind', '==', 'all').select().get(),
+        big ? null : p.colors.where('scope', '==', 'all').select('color').get(),
+        p.members.select('color').get(),
+      ]);
+      const taken = new Set(seatSnap.docs.map((d) => d.id));
+      if (taken.size >= capacity(run)) {
+        if ((await memberRef.get()).exists) return;
+        throw new RunError('자리가 다 찼어요');
+      }
+      const [seat] = freeIds(seatIds(run), taken, 1);
+      const claimed = new Set(colorSnap ? colorSnap.docs.map((d) => d.get('color')) : []);
+      const inUse = memberSnap.docs.map((d) => d.get('color'));
+      // 큰 모집에서 조를 고르기 전에는 색을 예약하지 않습니다(조를 고를 때 그 조 안에서 겹치지 않게 맞춤).
+      const [picked] = big ? [] : colorCandidates(claimed, null, 1);
+      // 색은 남은 색 중 무작위(2026-12-08 사용자 결정). 큰 모집에서 조를 고르기 전에는 모집 전체에서 가장 적게 쓰인 색 중 무작위.
+      const color = big ? overflowColor(inUse) : picked ?? overflowColor(inUse);
+      const key = picked == null ? null : colorKey('all', picked);
+      let outcome;
+      try {
+        outcome = await db.runTransaction(async (t) => {
+          const [runSnap, mine, lockSnap] = await Promise.all([t.get(runRef), t.get(memberRef), t.get(lockRef)]);
+          if (mine.exists) return 'in';
+          const lock = lockSnap.exists ? lockSnap.data() : null;
+          let lockRun = null;
+          if (lock && lock.crewId && lock.runId && lock.runId !== runRef.id) {
+            const ref = db.collection('crews').doc(lock.crewId).collection('runs').doc(lock.runId);
+            lockRun = runFromDoc((await t.get(ref)).data());
+          }
+          check(runFromDoc(runSnap.data()), lockRun, lock ? lock.runId : null);
+          t.create(p.seats.doc(seat), { uid, kind: 'all', group: null });
+          if (key) t.create(p.colors.doc(key), { uid, scope: 'all', color });
+          t.set(memberRef, { at: Date.now(), color, group: null, seat, gseat: null, colorKey: key });
+          t.set(lockRef, { crewId, runId: runRef.id });
+          return 'joined';
+        });
+      } catch (e) {
+        if (alreadyExists(e)) continue; // 다른 사람이 그 자리·색을 먼저 잡음: 다시 고릅니다.
+        throw e;
+      }
+      if (outcome === 'in') return;
+      await liveSet(`${LIVE_ROOT}/${runRef.id}/members/${uid}`, true);
+      return;
+    }
+    throw new Error('자리를 여러 번 놓침');
+  }
+
+  if (action === 'group') {
+    const g = data.group;
+    checkGroup(run, g);
+    for (let i = 0; i < PICK_TRIES; i += 1) {
+      const before = await memberRef.get();
+      if (!before.exists) throw new RunError('이 모집에 참여하지 않았어요');
+      if (before.get('group') === g) return;
+      const [seatSnap, colorSnap, there] = await Promise.all([
+        p.seats.where('group', '==', g).select().get(),
+        p.colors.where('scope', '==', `g${g}`).select('color').get(),
+        p.members.where('group', '==', g).select('color').get(),
+      ]);
+      if (seatSnap.size >= GROUP_MAX) throw new RunError('이 조는 자리가 다 찼어요');
+      const [seat] = freeIds(groupSeatIds(g), new Set(seatSnap.docs.map((d) => d.id)), 1);
+      const claimed = new Set(colorSnap.docs.map((d) => d.get('color')));
+      const [picked] = colorCandidates(claimed, before.get('color'), 1);
+      // 16가지가 다 예약된 조(17명째부터)는 그 조에서 가장 적게 쓰인 색으로 겹치게 줍니다.
+      const color = picked ?? overflowColor(there.docs.map((d) => d.get('color')));
+      const key = picked == null ? null : colorKey(`g${g}`, picked);
+      let outcome;
+      try {
+        outcome = await db.runTransaction(async (t) => {
+          const [runSnap, mine] = await Promise.all([t.get(runRef), t.get(memberRef)]);
+          const fresh = runFromDoc(runSnap.data());
+          if (!fresh || fresh.status !== 'open') throw new RunError('모집이 닫혔어요');
+          if (!mine.exists) throw new RunError('이 모집에 참여하지 않았어요');
+          const m = mine.data();
+          if (m.group === g) return 'same';
+          t.create(p.seats.doc(seat), { uid, kind: 'group', group: g });
+          if (m.gseat) t.delete(p.seats.doc(m.gseat));
+          if (key) t.create(p.colors.doc(key), { uid, scope: `g${g}`, color });
+          if (m.colorKey) t.delete(p.colors.doc(m.colorKey));
+          t.update(memberRef, { group: g, gseat: seat, color, colorKey: key });
+          return 'moved';
+        });
+      } catch (e) {
+        if (alreadyExists(e)) continue;
+        throw e;
+      }
+      if (outcome) return;
+    }
+    throw new Error('조 자리를 여러 번 놓침');
+  }
+
+  if (action === 'color') {
+    const color = data.color;
+    checkColor(color);
+    try {
+      await db.runTransaction(async (t) => {
+        const [runSnap, mine] = await Promise.all([t.get(runRef), t.get(memberRef)]);
+        const fresh = runFromDoc(runSnap.data());
+        if (!fresh || fresh.status !== 'open') throw new RunError('모집이 닫혔어요');
+        if (!mine.exists) throw new RunError('이 모집에 참여하지 않았어요');
+        const m = mine.data();
+        if (m.color === color) return;
+        // 큰 모집은 같은 조 사람과만 겹치지 않으면 됩니다(지도에는 내 조만 보여서). 조를 안 골랐으면 예약 없이 바꿉니다.
+        // 색 예약은 '없을 때만 만들기'라서 이미 누가 예약했으면 저장할 때 실패합니다(아래에서 안내로 바꿈).
+        const scope = colorScope(fresh, m.group);
+        const key = scope ? colorKey(scope, color) : null;
+        if (key) t.create(p.colors.doc(key), { uid, scope, color });
+        if (m.colorKey && m.colorKey !== key) t.delete(p.colors.doc(m.colorKey));
+        t.update(memberRef, { color, colorKey: key });
+      });
+    } catch (e) {
+      if (alreadyExists(e)) throw new RunError('다른 사람이 고른 색이에요');
+      throw e;
+    }
+    return;
+  }
+
+  if (action === 'leave') {
+    // 이미 나간 사람의 나가기는 그대로 둡니다(몰릴 때 다시 보낸 요청이 늦게 와도 오류가 되지 않게, 2026-12-07).
+    const left = await db.runTransaction(async (t) => {
+      const [runSnap, mine, lockSnap] = await Promise.all([t.get(runRef), t.get(memberRef), t.get(lockRef)]);
+      if (!mine.exists) return false;
+      const fresh = runFromDoc(runSnap.data());
+      if (!fresh || fresh.status !== 'open') throw new RunError('모집이 닫혔어요');
+      const m = mine.data();
+      t.delete(memberRef);
+      if (m.seat) t.delete(p.seats.doc(m.seat));
+      if (m.gseat) t.delete(p.seats.doc(m.gseat));
+      if (m.colorKey) t.delete(p.colors.doc(m.colorKey));
+      if (lockSnap.exists && lockSnap.get('runId') === runRef.id) t.delete(lockRef);
+      return true;
+    });
+    if (left) await liveSet(`${LIVE_ROOT}/${runRef.id}/members/${uid}`, null);
+    return;
+  }
+
+  // ── 출발한 뒤: 각자 끝내기·앱을 꺼서 빠지기 ──
+  if (action === 'finish' || action === 'quit') {
+    if (action === 'quit' && (!inRun || run.status !== 'started')) return;
+    if (!inRun) throw new RunError('이 모집에 참여하지 않았어요');
+    let result;
+    if (action === 'finish') {
+      result = cleanResult(data.result, Date.now());
+    } else {
+      // 앱을 완전히 꺼서 러닝 화면이 사라진 사람: 그때까지 달린 거리·시간(실시간 상태)으로 끝냅니다.
+      const mine = (await readLive(runRef.id, run))[uid];
+      result = {
+        recordId: '',
+        distanceKm: mine ? mine.distanceKm : 0,
+        movingSeconds: mine ? mine.movingSeconds : 0,
+        kcal: 0,
+        finishedAt: Date.now(),
+        quit: true,
+      };
+    }
+    const resultRef = p.results.doc(uid);
+    await db.runTransaction(async (t) => {
+      const [done, lockSnap] = await Promise.all([t.get(resultRef), t.get(lockRef)]);
+      // 같은 끝내기가 두 번 와도(앱이 다시 보냄) 처음 기록을 남깁니다.
+      if (done.exists) return;
+      t.set(resultRef, { ...result, finishedAt: Timestamp.fromMillis(result.finishedAt) });
+      if (lockSnap.exists && lockSnap.get('runId') === runRef.id) t.delete(lockRef);
+    });
+    await afterFinish(uid, crewId, runRef, action === 'quit' && teamLead(run) === uid);
+  }
+}
+
+/**
+ * 끝내기·빠지기를 적은 뒤: 팀이 이미 끝났으면 내 기록을 모집 문서에도 넣고(기록 화면이 모집 문서만 읽음),
+ * 아직 달리는 중이면 모두 끝냈는지 세어 팀을 끝냅니다. 팀 끝내기를 맡은 사람이 빠졌으면 다음 사람에게 넘깁니다.
+ */
+async function afterFinish(uid, crewId, runRef, handoff) {
+  const fresh = runFromDoc((await runRef.get()).data());
+  if (!fresh) return;
+  if (fresh.status === 'ended') {
+    if (!(fresh.results || {})[uid]) {
+      const mine = await runParts(runRef).results.doc(uid).get();
+      if (mine.exists) await runRef.update(new FieldPath('results', uid), mine.data());
+    }
+    return;
+  }
+  if (fresh.status !== 'started') return;
+  if (handoff) {
+    await applyRunLevel(uid, crewId, 'handoff', { runId: runRef.id });
+    return;
+  }
+  const count = (await runParts(runRef).results.count().get()).data().count;
+  if (count >= (fresh.members || []).length) await applyRunLevel(uid, crewId, 'allDone', { runId: runRef.id });
+}
+
+/** 모집 문서를 트랜잭션으로 고치는 일(판단은 crew_run.js의 decide). 한 사람만 하는 일과 예전 방식의 모집이 씁니다. */
+async function applyRunLevel(uid, crewId, action, data) {
   const db = getFirestore();
   const crewRef = db.collection('crews').doc(crewId);
   const runRef = action === 'create'
@@ -167,101 +483,94 @@ async function applyRunAction(uid, crewId, action, data) {
   let endedRun = null;
   // 이번에 모집 문서가 바뀌었으면 바뀐 모집(RTDB에 명단·상태를 옮겨 적습니다). 안 바뀌었으면 undefined.
   let mirrorRun;
-  // 이번에 모집이 닫혔으면 true(채팅방의 모집 카드를 지웁니다).
+  // 이번에 모집이 닫혔으면 true(채팅방의 모집 카드와 사람별 문서를 지웁니다).
   let closed = false;
-  // 참여할 때의 차단 확인(이미 들어온 사람 × 2번 읽기)은 트랜잭션 밖에서 미리 합니다. 트랜잭션 안에서 읽으면
-  // 모집 문서를 잠근 채로 100명이면 200번을 읽는 동안 다른 사람이 모두 기다려서, 몰리면 대부분 실패했어요
-  // (2026-12-06·07 더미 99명 실험, QA.md). 그사이 새로 들어온 사람만 트랜잭션 안에서 확인합니다.
-  const blockChecked = new Map(); // 상대 uid → 차단 관계가 있으면 true
-  const readBlocked = async (get, m) => {
-    const [mine, theirs] = await Promise.all([
-      get(db.collection('users').doc(uid).collection('blocks').doc(m)),
-      get(db.collection('users').doc(m).collection('blocks').doc(uid)),
-    ]);
-    return mine.exists || theirs.exists;
-  };
-  if (action === 'join') {
-    const before = await runRef.get();
-    const members = before.exists ? before.get('members') || [] : [];
-    const found = await Promise.all(members.map((m) => readBlocked((ref) => ref.get(), m)));
-    members.forEach((m, i) => blockChecked.set(m, found[i]));
-  }
-  {
-    await db.runTransaction(async (t) => {
-      endedRun = null;
-      mirrorRun = undefined;
-      closed = false;
-      const crewSnap = await t.get(crewRef);
-      const runSnap = action === 'create' ? null : await t.get(runRef);
-      const lockSnap = await t.get(lockRef(uid));
-      const lock = lockSnap.exists ? lockSnap.data() : null;
-      let lockRun = null;
-      if (lock && lock.crewId && lock.runId) {
-        const ref = db.collection('crews').doc(lock.crewId).collection('runs').doc(lock.runId);
-        lockRun = runFromDoc((await t.get(ref)).data());
-      }
-      const run = runSnap && runSnap.exists ? runFromDoc(runSnap.data()) : null;
-      // 참여할 때만 차단 관계를 읽습니다(한쪽이라도 차단했으면 같은 모집에 못 들어감).
-      const blockedPairs = new Set();
-      if (action === 'join' && run) {
-        for (const m of run.members || []) {
-          const blocked = blockChecked.has(m) ? blockChecked.get(m) : await readBlocked((ref) => t.get(ref), m);
-          if (blocked) blockedPairs.add(m);
-        }
-      }
-      // 팀 끝내기·종료 투표·중간에 빠지기는 아직 달리는 사람의 지금 기록(실시간 상태)으로 기록을 남깁니다.
-      const live = action === 'end' || action === 'vote' || action === 'quit' ? await readLive(runRef.id, run) : {};
-      const result = decide({
-        live,
-        action,
-        uid,
-        crew: crewSnap.exists ? crewSnap.data() : null,
-        run,
-        runId: action === 'create' ? null : runRef.id,
-        lockRun,
-        lockId: lock ? lock.runId : null,
-        blocked: (a, b) => (a === uid ? blockedPairs.has(b) : blockedPairs.has(a)),
-        now: Date.now(),
-        data,
-      });
-      // 다른 모집을 붙잡고 있는 사람의 기록은 지우지 않도록, 풀기 전에 그 사람의 기록을 읽어 둡니다.
-      const clears = [];
-      for (const who of result.lockClear || []) {
-        const snap = who === uid ? lockSnap : await t.get(lockRef(who));
-        if (snap.exists && snap.get('runId') === runRef.id) clears.push(who);
-      }
-      writeRun(t, db, crewId, runRef, result, clears);
-      if (result.run) mirrorRun = result.run;
-      if (result.run && result.run.status === 'ended' && (!run || run.status !== 'ended')) endedRun = result.run;
-      if (result.run && result.run.status === 'closed') closed = true;
-      for (const who of result.lockSet || []) {
-        t.set(lockRef(who), { crewId, runId: runRef.id });
-      }
-      // 크루 문서에 함께 쓸 것: 채팅방 마지막 메시지, 큰 모집의 조 이름(다음 큰 모집에 미리 채움).
-      // 한 트랜잭션에서 같은 문서를 두 번 쓰지 않게 한 번에 씁니다.
-      const crewUpdate = {};
-      if (result.message) {
-        t.set(crewRef.collection('messages').doc(), {
-          uid,
-          kind: 'run',
-          runId: runRef.id,
-          title: result.message.title,
-          createdAt: FieldValue.serverTimestamp(),
-        });
-        crewUpdate.lastMessage = {
-          uid,
-          text: `함께 달리기를 열었어요: ${result.message.title}`.slice(0, 100),
-          at: FieldValue.serverTimestamp(),
-        };
-      }
-      if (result.crewGroups) crewUpdate.runGroups = result.crewGroups;
-      if (Object.keys(crewUpdate).length) t.update(crewRef, crewUpdate);
+  // 지금 달리는 사람의 기록(실시간 상태)이 필요한 판단.
+  const needsLive = ['end', 'quit', 'allDone', 'handoff'].includes(action);
+  await db.runTransaction(async (t) => {
+    endedRun = null;
+    mirrorRun = undefined;
+    closed = false;
+    const crewSnap = await t.get(crewRef);
+    const run = action === 'create' ? null : await loadRun((ref) => t.get(ref), runRef, await t.get(runRef));
+    const lockSnap = await t.get(lockRef(uid));
+    const lock = lockSnap.exists ? lockSnap.data() : null;
+    let lockRun = null;
+    if (lock && lock.crewId && lock.runId) {
+      const ref = db.collection('crews').doc(lock.crewId).collection('runs').doc(lock.runId);
+      lockRun = runFromDoc((await t.get(ref)).data());
+    }
+    const live = needsLive ? await readLive(runRef.id, run) : {};
+    const result = decide({
+      live,
+      action,
+      uid,
+      crew: crewSnap.exists ? crewSnap.data() : null,
+      run,
+      runId: action === 'create' ? null : runRef.id,
+      lockRun,
+      lockId: lock ? lock.runId : null,
+      now: Date.now(),
+      data,
     });
-  }
+    // 다른 모집을 붙잡고 있는 사람의 기록은 지우지 않도록, 풀기 전에 그 사람의 기록을 읽어 둡니다.
+    const clears = [];
+    for (const who of result.lockClear || []) {
+      const snap = who === uid ? lockSnap : await t.get(lockRef(who));
+      if (snap.exists && snap.get('runId') === runRef.id) clears.push(who);
+    }
+    if (action === 'create' && isPerMember(result.run)) {
+      // 새 모집은 대기실을 사람마다 따로 적습니다: 모집 문서에는 명단을 두지 않고, 연 사람도 자리·색을 잡습니다.
+      // 연 사람의 색도 무작위입니다(decide가 고른 색).
+      const { members: _m, colors: _c, ready: _r, groupOf: _g, ...doc } = result.run;
+      writeRun(t, db, crewId, runRef, { ...result, run: { ...doc, members: [], colors: {}, ready: {} } }, clears);
+      const p = runParts(runRef);
+      const color = result.run.colors[uid];
+      const key = isBig(result.run) ? null : colorKey('all', color);
+      t.set(p.seats.doc('s0'), { uid, kind: 'all', group: null });
+      if (key) t.set(p.colors.doc(key), { uid, scope: 'all', color });
+      t.set(p.members.doc(uid), { at: result.run.createdAt, color, group: null, seat: 's0', gseat: null, colorKey: key });
+    } else {
+      writeRun(t, db, crewId, runRef, result, clears);
+    }
+    if (result.run) mirrorRun = result.run;
+    if (result.run && result.run.status === 'ended' && (!run || run.status !== 'ended')) endedRun = result.run;
+    if (result.run && result.run.status === 'closed') closed = true;
+    for (const who of result.lockSet || []) {
+      t.set(lockRef(who), { crewId, runId: runRef.id });
+    }
+    // 크루 문서에 함께 쓸 것: 채팅방 마지막 메시지, 큰 모집의 조 이름(다음 큰 모집에 미리 채움).
+    // 한 트랜잭션에서 같은 문서를 두 번 쓰지 않게 한 번에 씁니다.
+    const crewUpdate = {};
+    if (result.message) {
+      t.set(crewRef.collection('messages').doc(), {
+        uid,
+        kind: 'run',
+        runId: runRef.id,
+        title: result.message.title,
+        createdAt: FieldValue.serverTimestamp(),
+      });
+      crewUpdate.lastMessage = {
+        uid,
+        text: `함께 달리기를 열었어요: ${result.message.title}`.slice(0, 100),
+        at: FieldValue.serverTimestamp(),
+      };
+    }
+    if (result.crewGroups) crewUpdate.runGroups = result.crewGroups;
+    if (Object.keys(crewUpdate).length) t.update(crewRef, crewUpdate);
+  });
   // 앱이 출발하자마자 위치를 보내므로, 명단·상태를 옮겨 적은 뒤에 답합니다.
   if (mirrorRun !== undefined) await writeMirror(runRef.id, mirrorRun);
   if (endedRun) await saveTeamRoutes(db, crewId, runRef, endedRun);
-  if (closed) await deleteRunCards(db, crewRef, runRef.id);
+  if (closed) {
+    await deleteRunCards(db, crewRef, runRef.id);
+    // 닫힌 모집 아래의 사람별 문서(대기실 명단·자리·색)도 지웁니다. 모집 문서는 트랜잭션에서 이미 지웠습니다.
+    try {
+      await db.recursiveDelete(runRef);
+    } catch (e) {
+      logger.error('닫힌 모집 문서 지우기 실패', crewId, runRef.id, e);
+    }
+  }
   return { ok: true, runId: runRef.id };
 }
 
@@ -343,19 +652,9 @@ exports.crewCode = onCall({ region: REGION, maxInstances: 20 }, async (request) 
       await db.runTransaction(async (t) => {
         const crewSnap = await t.get(crewRef);
         const crew = crewSnap.exists ? crewSnap.data() : null;
-        const owner = crew && crew.owner;
-        const [bannedSnap, mine, theirs] = await Promise.all([
-          t.get(crewRef.collection('banned').doc(uid)),
-          owner ? t.get(db.collection('users').doc(uid).collection('blocks').doc(owner)) : null,
-          owner ? t.get(db.collection('users').doc(owner).collection('blocks').doc(uid)) : null,
-        ]);
-        const result = decideJoin({
-          crew,
-          code,
-          uid,
-          banned: bannedSnap.exists,
-          blocked: Boolean((mine && mine.exists) || (theirs && theirs.exists)),
-        });
+        // 크루에서는 차단을 따지지 않습니다(2026-12-08 사용자 결정). 크루장이 내보낸 사람만 막습니다.
+        const bannedSnap = await t.get(crewRef.collection('banned').doc(uid));
+        const result = decideJoin({ crew, code, uid, banned: bannedSnap.exists });
         if (result === 'member') return;
         t.update(crewRef, { members: FieldValue.arrayUnion(uid) });
         t.set(crewRef.collection('members').doc(uid), {
@@ -477,7 +776,7 @@ async function readLiveSeen(runId, run) {
 
 /**
  * 판단 결과를 씁니다: 모집 문서, 풀어 줄 사람(clears, 미리 확인한 사람만), 서버가 지켜볼 출발한 모집 목록
- * (crewActiveRuns: 5분마다 종료 투표를 살피는 데 씁니다).
+ * (crewActiveRuns: 5분마다 팀 끝내기 넘기기·자동 종료를 살피는 데 씁니다).
  */
 function writeRun(t, db, crewId, runRef, result, clears) {
   // 닫힌 모집(팀장이 대기실을 나감)은 남기지 않고 지웁니다. 채팅방의 카드는 트랜잭션 뒤에 지웁니다.
@@ -490,8 +789,9 @@ function writeRun(t, db, crewId, runRef, result, clears) {
 }
 
 /**
- * 출발한 크루 모집을 5분마다 살핍니다: 2시간이 지나면 종료 투표를 열고, 30분 동안 '끝내지 않기'가 없으면
- * 팀을 끝내며(그때의 기록이 팀 기록), 있으면 투표를 다시 엽니다. 앱이 모두 꺼져 있어도 지켜집니다.
+ * 출발한 크루 모집을 5분마다 살핍니다: 팀 끝내기를 맡은 사람의 앱이 꺼졌으면 다음 사람에게 넘기고, 아직 달리는
+ * 사람이 모두 10분 넘게 소식이 없으면 팀을 끝냅니다(crew_run.js decideTick). 앱이 모두 꺼져 있어도 지켜집니다.
+ * 종료 투표는 2026-12-08에 없앴습니다(사용자 결정).
  */
 exports.crewRunTick = onSchedule({ region: REGION, schedule: 'every 5 minutes', timeZone: 'Asia/Seoul' }, async () => {
   const db = getFirestore();
@@ -509,7 +809,7 @@ exports.crewRunTick = onSchedule({ region: REGION, schedule: 'every 5 minutes', 
     try {
       await db.runTransaction(async (t) => {
         endedRun = null;
-        const run = runFromDoc((await t.get(runRef)).data());
+        const run = await loadRun((ref) => t.get(ref), runRef, await t.get(runRef));
         const { live, seen } = await readLiveSeen(runId, run);
         const result = decideTick(run, live, Date.now(), seen);
         mirrorRun = result.run || run;

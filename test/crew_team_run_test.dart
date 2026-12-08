@@ -224,40 +224,8 @@ void main() {
     expect(RunningRecord.fromJson(crew.toJson()).crewName, '여의도 퇴근런');
   });
 
-  group('종료 투표', () {
-    test('2시간이 지나면 투표가 열리고, 20%(최소 1명)가 종료를 누르면 끝나요', () async {
-      final id = await readyRun();
-      await as(minji, () => storeFor(minji).startRun(runOf(id)));
-      await tickAlive(id);
-      expect(runOf(id).vote, isNull);
-      tick = tick.add(const Duration(hours: 2));
-      await tickAlive(id);
-      expect(runOf(id).vote, isNotNull);
-      // 3명이면 1명만 종료를 눌러도 끝나요.
-      await as(haeun, () => storeFor(haeun).voteRun(crewId, id, end: true));
-      expect(runOf(id).isEnded, isTrue);
-      expect(runOf(id).vote, isNull);
-    });
-
-    test('30분 동안 끝내지 않기가 없으면 끝나고, 있으면 다시 물어요', () async {
-      final id = await readyRun();
-      await as(minji, () => storeFor(minji).startRun(runOf(id)));
-      tick = tick.add(const Duration(hours: 2));
-      await tickAlive(id);
-      await as(haeun, () => storeFor(haeun).voteRun(crewId, id, end: false));
-      final firstAsk = runOf(id).vote!.askedAt;
-      tick = tick.add(const Duration(minutes: 30));
-      await tickAlive(id);
-      expect(runOf(id).isStarted, isTrue);
-      expect(runOf(id).vote!.askedAt, isNot(firstAsk));
-      expect(runOf(id).vote!.keep, isEmpty);
-
-      tick = tick.add(const Duration(minutes: 30));
-      await tickAlive(id);
-      expect(runOf(id).isEnded, isTrue);
-    });
-
-    testWidgets('투표가 열리면 달리는 사람에게 묻고, 답을 보내요', (tester) async {
+  group('종료 투표 없음(2026-12-08)', () {
+    testWidgets('출발하고 2시간이 넘게 지나도 팀을 종료할지 묻지 않고, 팀도 끝나지 않아요', (tester) async {
       late String id;
       await tester.runAsync(() async {
         id = await readyRun();
@@ -265,34 +233,24 @@ void main() {
         await storeFor(minji).startRun(runOf(id));
       });
       crews.actor = seojun.uid;
-      tester.view.physicalSize = const Size(390, 844);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
       final link = CrewRunLink(crewId: crewId, runId: id, crewName: '여의도 퇴근런');
       await tester.pumpWidget(
         MaterialApp(
-          home: CrewVoteListener(
+          home: CrewLeadListener(
             link: link,
             store: storeFor(seojun),
             child: const Scaffold(body: Text('달리는 중')),
           ),
         ),
       );
-      await tester.pumpAndSettle();
-      expect(find.text('팀을 종료할까요?'), findsNothing);
-
       await tester.runAsync(() async {
-        tick = tick.add(const Duration(hours: 2));
+        tick = tick.add(const Duration(hours: 3));
         await tickAlive(id);
         await settle();
       });
       await tester.pumpAndSettle();
-      expect(find.text('팀을 종료할까요?'), findsOneWidget);
-      await tester.tap(find.text('끝내지 않기'));
-      await tester.pumpAndSettle();
-      expect(runOf(id).vote!.keep, {seojun.uid});
       expect(find.text('팀을 종료할까요?'), findsNothing);
+      expect(runOf(id).isStarted, isTrue);
     });
   });
 
@@ -516,7 +474,7 @@ void main() {
       final link = CrewRunLink(crewId: crewId, runId: id, crewName: '여의도 퇴근런');
       await tester.pumpWidget(
         MaterialApp(
-          home: CrewVoteListener(
+          home: CrewLeadListener(
             link: link,
             store: storeFor(haeun),
             child: const Scaffold(body: Text('러닝 중')),
