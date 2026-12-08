@@ -136,6 +136,14 @@ class TogetherLive extends ChangeNotifier {
   /// 올리는 간격.
   static const interval = Duration(seconds: 5);
 
+  /// 집중 화면([focused])일 때 올리는 간격(2026-12-08 사용자 결정). 100명 모집에서 서버비의 대부분이
+  /// 5초마다 주고받는 위치라서, 숫자를 크게 보며 달리는 동안에는 덜 자주 올립니다. 지나간 길의 점은
+  /// 그대로 15m마다 찍어 함께 보내므로 선의 정확도는 같고, 팀원 지도에서 내 점이 덜 부드럽게 움직입니다.
+  static const focusedInterval = Duration(seconds: 10);
+
+  /// 러닝 화면이 집중 화면(시속 8km 이상)인지. 러닝 화면이 바뀔 때마다 알려 줍니다.
+  bool focused = false;
+
   /// 멈춰 있어서 바뀐 게 없어도 이 간격마다 올려, 친구 폰이 '신호 없음'으로 보지 않게 합니다.
   static const heartbeat = Duration(seconds: 15);
 
@@ -220,6 +228,13 @@ class TogetherLive extends ChangeNotifier {
       return;
     }
     if (force && !changed) return;
+    // 집중 화면에서는 [focusedInterval]마다 올립니다(확인은 [interval]마다 하므로 1초쯤 이르게 와도 올림).
+    if (!force &&
+        focused &&
+        sentAt != null &&
+        now.difference(sentAt) < focusedInterval - const Duration(seconds: 1)) {
+      return;
+    }
     if (force && sentAt != null) {
       final wait = minGap - now.difference(sentAt);
       if (wait > Duration.zero && wait <= minGap) {

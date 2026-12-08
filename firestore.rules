@@ -155,22 +155,12 @@ service cloud.firestore {
           && validPost(request.resource.data);
         allow delete: if isOwner(uid);
 
-        // 응원: 문서 이름은 응원한 사람의 uid. 친구만 자기 응원을 남기고 지우며,
-        // 기록 주인은 공유를 취소할 때 받은 응원을 지울 수 있습니다.
+        // 응원: 친구 피드를 없애면서(2026-12-08) 더는 남기거나 볼 수 없습니다.
+        // 예전에 받은 응원이 남아 있어, 기록 주인이 공유를 취소할 때 읽고 지우는 것만 남깁니다.
         match /cheers/{cheererUid} {
-          allow get, list: if (isOwner(uid) || isFriendOf(uid)) && verified();
-          allow create, update: if signedIn()
-            && verified()
-            && request.auth.uid == cheererUid
-            && isFriendOf(uid)
-            && exists(/databases/$(database)/documents/users/$(uid)/posts/$(recordId))
-            && request.resource.data.keys().hasOnly(['clap', 'fire', 'muscle', 'updatedAt'])
-            && request.resource.data.keys().hasAll(['clap', 'fire', 'muscle', 'updatedAt'])
-            && request.resource.data.clap is bool
-            && request.resource.data.fire is bool
-            && request.resource.data.muscle is bool
-            && request.resource.data.updatedAt == request.time;
-          allow delete: if isOwner(uid) || (signedIn() && request.auth.uid == cheererUid);
+          allow get, list: if isOwner(uid) && verified();
+          allow create, update: if false;
+          allow delete: if isOwner(uid);
         }
       }
 

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../design_system/app_colors.dart';
+import '../design_system/fade_in.dart';
 import '../design_system/app_radius.dart';
 import '../design_system/app_spacing.dart';
 import 'add/friend_add_page.dart';
@@ -112,13 +113,20 @@ class _FriendsPageState extends State<FriendsPage> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const SizedBox(height: 18),
-                    switch (_tab) {
-                      _Tab.together => TogetherTab(
-                        friends: _store,
-                        store: widget.together,
-                      ),
-                      _Tab.crew => CrewTab(friends: _store, store: widget.crew),
-                    },
+                    // 칸을 바꾸면 내용이 스르륵 나타납니다.
+                    FadeIn(
+                      key: ValueKey(_tab),
+                      child: switch (_tab) {
+                        _Tab.together => TogetherTab(
+                          friends: _store,
+                          store: widget.together,
+                        ),
+                        _Tab.crew => CrewTab(
+                          friends: _store,
+                          store: widget.crew,
+                        ),
+                      },
+                    ),
                   ],
                 ),
               ),

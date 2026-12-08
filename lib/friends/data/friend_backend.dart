@@ -92,25 +92,11 @@ abstract class FriendBackend {
   /// [since] 이후에 시작한 기록 중 내가 공유한 기록 번호.
   Future<Set<String>> sharedIds(String uid, DateTime since);
 
-  /// 한 사람이 공유한 기록. 최근에 달린 순서입니다.
-  Future<List<FeedPost>> posts(String ownerUid, {int limit = 10});
-
   /// 한 사람이 [from] 이후, [to] 전에 시작한 공유 기록(친구 달력). 최근에 달린 순서입니다.
   Future<List<FeedPost>> postsBetween(
     String ownerUid,
     DateTime from,
     DateTime to,
-  );
-
-  /// 기록 하나에 받은 응원. 응원한 사람의 uid → 보낸 응원.
-  Future<Map<String, Set<CheerType>>> cheers(String ownerUid, String recordId);
-
-  /// 내 응원을 바꿉니다. [types]가 비어 있으면 내 응원을 지웁니다.
-  Future<void> setCheer(
-    String ownerUid,
-    String recordId,
-    String me,
-    Set<CheerType> types,
   );
 
   /// 내가 참여한 함께 달리기 약속들.
@@ -531,20 +517,6 @@ class FirebaseFriendBackend implements FriendBackend {
   }
 
   @override
-  Future<List<FeedPost>> posts(String ownerUid, {int limit = 10}) => _run(
-    () async {
-      final snapshot = await _posts(ownerUid)
-          .orderBy('startedAt', descending: true)
-          .limit(limit)
-          .get();
-      return [
-        for (final doc in snapshot.docs) ?_toPost(ownerUid, doc.id, doc.data()),
-      ];
-    },
-    '친구 기록을 불러오지 못했어요',
-  );
-
-  @override
   Future<List<FeedPost>> postsBetween(
     String ownerUid,
     DateTime from,
@@ -559,39 +531,6 @@ class FirebaseFriendBackend implements FriendBackend {
       for (final doc in snapshot.docs) ?_toPost(ownerUid, doc.id, doc.data()),
     ];
   }, '친구 기록을 불러오지 못했어요');
-
-  @override
-  Future<Map<String, Set<CheerType>>> cheers(
-    String ownerUid,
-    String recordId,
-  ) => _run(() async {
-    final snapshot = await _posts(ownerUid)
-        .doc(recordId)
-        .collection('cheers')
-        .get();
-    return {
-      for (final doc in snapshot.docs)
-        doc.id: {
-          for (final type in CheerType.values)
-            if (doc.data()[type.name] == true) type,
-        },
-    };
-  }, '응원을 불러오지 못했어요');
-
-  @override
-  Future<void> setCheer(
-    String ownerUid,
-    String recordId,
-    String me,
-    Set<CheerType> types,
-  ) => _run(() {
-    final doc = _posts(ownerUid).doc(recordId).collection('cheers').doc(me);
-    if (types.isEmpty) return doc.delete();
-    return doc.set({
-      for (final type in CheerType.values) type.name: types.contains(type),
-      'updatedAt': FieldValue.serverTimestamp(),
-    });
-  }, '응원을 보내지 못했어요');
 
   static Together? _toTogether(String id, Map<String, dynamic>? d) {
     final host = d?['host'], startsAt = d?['startsAt'];

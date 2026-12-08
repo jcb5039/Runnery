@@ -1,0 +1,75 @@
+{
+  "indexes": [],
+  "fieldOverrides": [
+    {
+      "collectionGroup": "routes",
+      "fieldPath": "points",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "posts",
+      "fieldPath": "shape",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "posts",
+      "fieldPath": "route",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "profiles",
+      "fieldPath": "photo",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "records",
+      "fieldPath": "payload",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "route",
+      "fieldPath": "points",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "live",
+      "fieldPath": "tail",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "live",
+      "fieldPath": "route",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "runs",
+      "fieldPath": "results",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "runs",
+      "fieldPath": "team",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "runs",
+      "fieldPath": "colors",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "runs",
+      "fieldPath": "groupOf",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "runs",
+      "fieldPath": "ready",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "messages",
+      "fieldPath": "text",
+      "indexes": []
+    }
+  ]
+}

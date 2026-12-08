@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../analytics/app_analytics.dart';
 import '../design_system/app_colors.dart';
+import '../design_system/fade_in.dart';
 import '../friends/data/crew_store.dart';
 import '../friends/data/friend_store.dart';
 import '../friends/data/together_store.dart';
@@ -127,7 +128,11 @@ class _MainTabsState extends State<MainTabs> {
             key: ValueKey(i),
             child: Offstage(
               offstage: i != _index,
-              child: TickerMode(enabled: i == _index, child: _pages[i]),
+              // 탭을 누르면 내용이 스르륵 나타납니다.
+              child: TickerMode(
+                enabled: i == _index,
+                child: FadeIn(shown: i == _index, child: _pages[i]),
+              ),
             ),
           ),
       ],

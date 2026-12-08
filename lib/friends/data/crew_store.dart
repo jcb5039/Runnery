@@ -193,29 +193,36 @@ class CrewStore extends ChangeNotifier {
     if (me != null && me.uid == _owner) await _refreshUnread(me);
   }
 
+  /// 크루마다 동시에 셉니다(크루가 여러 개여도 배지가 한꺼번에 뜨게, 2026-12-08).
   Future<void> _refreshUnread(PublicProfile me) async {
-    for (final crew in _crews) {
-      try {
-        final member = await backend.member(crew.id, me.uid);
-        if (me.uid != _owner) return;
-        _muted[crew.id] = member?.muted ?? false;
-        if (member != null) _joined[crew.id] = member.joinedAt;
-        final last = crew.lastMessage;
-        final read = member?.lastReadAt;
-        // 내 메시지가 마지막이거나 읽은 뒤에 온 메시지가 없으면 세지 않습니다.
-        _unread[crew.id] =
-            last == null ||
-                last.uid == me.uid ||
-                (read != null && !last.at.isAfter(read))
-            ? 0
-            : await backend.countSince(
-                crew.id,
-                read ?? DateTime.fromMillisecondsSinceEpoch(0),
-              );
-      } on FriendException {
-        // 다음에 다시 셉니다.
-      }
-    }
+    await Future.wait([
+      for (final crew in _crews)
+        () async {
+          try {
+            final member = await backend.member(crew.id, me.uid);
+            if (me.uid != _owner) return;
+            _muted[crew.id] = member?.muted ?? false;
+            if (member != null) _joined[crew.id] = member.joinedAt;
+            final last = crew.lastMessage;
+            final read = member?.lastReadAt;
+            // 내 메시지가 마지막이거나 읽은 뒤에 온 메시지가 없으면 세지 않습니다.
+            final count =
+                last == null ||
+                    last.uid == me.uid ||
+                    (read != null && !last.at.isAfter(read))
+                ? 0
+                : await backend.countSince(
+                    crew.id,
+                    read ?? DateTime.fromMillisecondsSinceEpoch(0),
+                  );
+            if (me.uid != _owner) return;
+            _unread[crew.id] = count;
+          } on FriendException {
+            // 다음에 다시 셉니다.
+          }
+        }(),
+    ]);
+    if (me.uid != _owner) return;
     notifyListeners();
   }
 

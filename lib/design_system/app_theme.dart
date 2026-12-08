@@ -1,7 +1,9 @@
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
 import 'app_component_metrics.dart';
+import 'app_motion.dart';
 import 'app_text_styles.dart';
 
 /// 확인된 전역 값만 설정. 나머지 Flutter 기본값은 가이드의 확정값이 아닙니다.
@@ -15,16 +17,25 @@ abstract final class AppTheme {
   static ThemeData get dark => _build(AppColors.dark);
   static ThemeData get light => _build(AppColors.light);
 
+  /// 비교용(2026-12-08): true면 아이폰 기본처럼 옆에서 밀려 들어오고(B안), false면 스르륵 나타납니다(A안).
+  /// 사용자가 폰에서 둘을 보고 하나로 정하면 이 값과 안 쓰는 쪽을 지웁니다.
+  static const slideTransition = true;
+
+  static const PageTransitionsBuilder _pageTransition = slideTransition
+      ? CupertinoPageTransitionsBuilder()
+      : _FadeTransitionsBuilder();
+
   static ThemeData _build(AppPalette p) => ThemeData(
-    // 화면 전환 애니메이션 없이 바로 넘어갑니다. 모든 플랫폼 공통.
+    // 새 화면이 짧게 스르륵 나타납니다(2026-12-08 사용자 결정, 그 전에는 효과 없이 바로 넘어감). 모든 플랫폼 공통.
+    // 러닝 시작·카운트다운처럼 바로 넘겨야 하는 곳은 그 화면에서 따로 정해 둡니다(PageRouteBuilder).
     pageTransitionsTheme: const PageTransitionsTheme(
       builders: {
-        TargetPlatform.android: _NoTransitionsBuilder(),
-        TargetPlatform.iOS: _NoTransitionsBuilder(),
-        TargetPlatform.fuchsia: _NoTransitionsBuilder(),
-        TargetPlatform.linux: _NoTransitionsBuilder(),
-        TargetPlatform.macOS: _NoTransitionsBuilder(),
-        TargetPlatform.windows: _NoTransitionsBuilder(),
+        TargetPlatform.android: _pageTransition,
+        TargetPlatform.iOS: _pageTransition,
+        TargetPlatform.fuchsia: _pageTransition,
+        TargetPlatform.linux: _pageTransition,
+        TargetPlatform.macOS: _pageTransition,
+        TargetPlatform.windows: _pageTransition,
       },
     ),
     brightness: p.brightness,
@@ -74,9 +85,16 @@ abstract final class AppTheme {
   );
 }
 
-/// 화면을 효과 없이 그대로 보여 주는 전환.
-class _NoTransitionsBuilder extends PageTransitionsBuilder {
-  const _NoTransitionsBuilder();
+/// 새 화면이 [AppMotion.pageFade] 동안 스르륵 나타나고, 뒤로 가면 같은 시간 동안 사라지는 전환.
+/// 아래 화면은 움직이지 않습니다(두 화면이 겹쳐 보이는 시간을 짧게 해 지도 잔상을 줄임).
+class _FadeTransitionsBuilder extends PageTransitionsBuilder {
+  const _FadeTransitionsBuilder();
+
+  @override
+  Duration get transitionDuration => AppMotion.pageFade;
+
+  @override
+  Duration get reverseTransitionDuration => AppMotion.pageFade;
 
   @override
   Widget buildTransitions<T>(
@@ -85,5 +103,8 @@ class _NoTransitionsBuilder extends PageTransitionsBuilder {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
     Widget child,
-  ) => child;
+  ) => FadeTransition(
+    opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
+    child: child,
+  );
 }

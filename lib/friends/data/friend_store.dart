@@ -7,14 +7,7 @@ import 'friend_models.dart';
 
 export 'friend_backend.dart' show FriendBackend, FriendException;
 export 'friend_models.dart'
-    show
-        CheerType,
-        FeedItem,
-        FeedPost,
-        FriendRelation,
-        FriendReport,
-        PublicProfile,
-        ReportReason;
+    show FeedPost, FriendRelation, FriendReport, PublicProfile, ReportReason;
 
 /// 친구 탭이 보여 주는 친구 목록과 친구 요청. 서버가 원본이고, 이 기기에는 저장하지 않습니다.
 class FriendStore extends ChangeNotifier {
@@ -55,14 +48,10 @@ class FriendStore extends ChangeNotifier {
   List<PublicProfile> _friends = const [];
   List<PublicProfile> _incoming = const [];
   Set<String> _outgoing = const {};
-  List<FeedItem> _feed = const [];
-  List<FeedItem> _myFeed = const [];
   List<PublicProfile> _blocked = const [];
 
-  /// 차단하기를 눌렀지만 '되돌리기'를 기다리는 동안 피드에서 감춰 둔 사람.
-  Set<String> _hiding = const {};
   bool _loading = false;
-  String? _error, _feedError;
+  String? _error;
 
   /// 이름순 친구 목록.
   List<PublicProfile> get friends => _friends;
@@ -75,20 +64,8 @@ class FriendStore extends ChangeNotifier {
   /// 마지막으로 불러오기에 실패했다면 그 이유.
   String? get error => _error;
 
-  /// 친구들이 공유한 최근 러닝. 최근에 달린 순서입니다.
-  List<FeedItem> get feed => [
-    for (final item in _feed)
-      if (!_hiding.contains(item.post.ownerUid)) item,
-  ];
-
   /// 내가 차단한 사람들(이름순).
   List<PublicProfile> get blocked => _blocked;
-
-  /// 내가 공유한 기록과 친구들에게 받은 응원.
-  List<FeedItem> get myFeed => _myFeed;
-
-  /// 피드를 불러오지 못했다면 그 이유(친구 목록은 따로 불러옵니다).
-  String? get feedError => _feedError;
 
   /// 로그인한 계정의 공개 정보. 로그아웃 상태면 null.
   PublicProfile? get me => _me();
@@ -121,12 +98,8 @@ class FriendStore extends ChangeNotifier {
     _friends = const [];
     _incoming = const [];
     _outgoing = const {};
-    _feed = const [];
-    _myFeed = const [];
     _blocked = const [];
-    _hiding = const {};
     _error = null;
-    _feedError = null;
   }
 
   /// 서버에서 친구 목록과 요청을 새로 읽어 옵니다. 실패하면 [error]에 이유를 남깁니다.
@@ -174,86 +147,8 @@ class FriendStore extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    await _refreshFeed(me);
     _loading = false;
     notifyListeners();
-  }
-
-  Future<void> _refreshFeed(PublicProfile me) async {
-    try {
-      final (feed, mine) = await (
-        _loadFeed(me.uid, _friends),
-        _loadFeed(me.uid, [me], perPerson: feedSize),
-      ).wait;
-      if (me.uid != _owner) return;
-      _feed = feed;
-      _myFeed = mine;
-      _feedError = null;
-    } on FriendException catch (e) {
-      _feedError = e.message;
-    }
-  }
-
-  /// [friends]마다 최근 공유 기록을 읽어 합친 뒤, 카드마다 응원을 읽습니다.
-  /// 내 피드는 [friends]에 나만 넣어 부릅니다.
-  Future<List<FeedItem>> _loadFeed(
-    String me,
-    List<PublicProfile> friends, {
-    int perPerson = feedPerFriend,
-  }) async {
-    final perFriend = await Future.wait(
-      friends.map((f) => backend.posts(f.uid, limit: perPerson)),
-    );
-    final byUid = {for (final f in friends) f.uid: f};
-    final posts = [for (final list in perFriend) ...list]
-      ..sort((a, b) => b.startedAt.compareTo(a.startedAt));
-    final recent = posts.take(feedSize).toList();
-    final cheers = await Future.wait(
-      recent.map((p) => backend.cheers(p.ownerUid, p.recordId)),
-    );
-    return [
-      for (final (i, post) in recent.indexed)
-        FeedItem(
-          friend: byUid[post.ownerUid]!,
-          post: post,
-          counts: {
-            for (final type in CheerType.values)
-              type: cheers[i].values.where((s) => s.contains(type)).length,
-          },
-          mine: cheers[i][me] ?? const {},
-          cheeredBy: [
-            for (final MapEntry(key: uid, value: types) in cheers[i].entries)
-              if (types.isNotEmpty && uid != me)
-                _friends.where((f) => f.uid == uid).firstOrNull?.name ?? '친구',
-          ],
-        ),
-    ];
-  }
-
-  /// 피드에 친구 한 명당 가져오는 기록 수와 전체 카드 수.
-  static const feedPerFriend = 10, feedSize = 30;
-
-  /// 응원 하나를 켜거나 끕니다. 화면에는 바로 반영하고, 서버에 못 보내면 되돌립니다.
-  Future<void> toggleCheer(FeedItem item, CheerType type) async {
-    final me = _require();
-    final next = item.toggled(type);
-    void replace(FeedItem from, FeedItem to) {
-      _feed = [for (final f in _feed) f.key == from.key ? to : f];
-      notifyListeners();
-    }
-
-    replace(item, next);
-    try {
-      await backend.setCheer(
-        item.post.ownerUid,
-        item.post.recordId,
-        me.uid,
-        next.mine,
-      );
-    } on FriendException {
-      replace(next, item);
-      rethrow;
-    }
   }
 
   static List<PublicProfile> _sorted(List<PublicProfile> people) =>
@@ -365,7 +260,6 @@ class FriendStore extends ChangeNotifier {
     final me = _require();
     await backend.removeFriend(me.uid, uid);
     _friends = [..._friends]..removeWhere((f) => f.uid == uid);
-    _feed = [..._feed]..removeWhere((f) => f.post.ownerUid == uid);
     notifyListeners();
   }
 
@@ -405,12 +299,6 @@ class FriendStore extends ChangeNotifier {
     return backend.postsBetween(uid, from, DateTime(from.year, from.month + 1));
   }
 
-  /// '되돌리기'를 기다리는 동안 [uid]의 카드를 피드에서 감추거나([hide]) 다시 보입니다.
-  void hideFromFeed(String uid, {required bool hide}) {
-    _hiding = hide ? {..._hiding, uid} : ({..._hiding}..remove(uid));
-    notifyListeners();
-  }
-
   /// [person]을 차단합니다. 친구에서 지우고, 주고받은 친구 요청도 지웁니다.
   Future<void> block(PublicProfile person) async {
     final me = _require();
@@ -423,8 +311,6 @@ class FriendStore extends ChangeNotifier {
     _friends = [..._friends]..removeWhere((f) => f.uid == person.uid);
     _incoming = [..._incoming]..removeWhere((p) => p.uid == person.uid);
     _outgoing = {..._outgoing}..remove(person.uid);
-    _feed = [..._feed]..removeWhere((f) => f.post.ownerUid == person.uid);
-    _hiding = {..._hiding}..remove(person.uid);
     if (!_blocked.any((p) => p.uid == person.uid)) {
       _blocked = _sorted([..._blocked, person]);
     }

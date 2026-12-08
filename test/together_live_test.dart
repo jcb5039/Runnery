@@ -98,6 +98,49 @@ void main() {
     expect(server.liveById['t1'], isEmpty);
   });
 
+  testWidgets('shares every 10 seconds while the focus screen is on', (
+    tester,
+  ) async {
+    final (a, _) = await runTogether();
+    final live = TogetherLive('t1', store: a, clock: () => now)..start();
+    addTearDown(live.dispose);
+
+    var meters = 1000.0;
+    Future<void> tick() async {
+      meters += 14;
+      live.update(
+        meters: meters,
+        moving: Duration(seconds: meters ~/ 3),
+        paused: false,
+        position: (37.5 + meters / 100000, 127.0),
+      );
+      now = now.add(TogetherLive.interval);
+      await tester.pump(TogetherLive.interval);
+    }
+
+    await tick();
+    expect(server.liveWrites, 1);
+
+    // 집중 화면: 5초 뒤에는 건너뛰고 10초 뒤에 올립니다.
+    live.focused = true;
+    await tick();
+    expect(server.liveWrites, 1);
+    await tick();
+    expect(server.liveWrites, 2);
+    await tick();
+    expect(server.liveWrites, 2);
+    await tick();
+    expect(server.liveWrites, 3);
+
+    // 원래 화면으로 돌아오면 다시 5초마다 올립니다.
+    live.focused = false;
+    await tick();
+    expect(server.liveWrites, 4);
+    await tick();
+    expect(server.liveWrites, 5);
+    await live.close();
+  });
+
   testWidgets('friends show as waiting, running, paused, lost and finished', (
     tester,
   ) async {

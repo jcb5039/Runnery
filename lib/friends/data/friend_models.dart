@@ -152,51 +152,6 @@ class FeedPost {
   String? get placeLabel => area ?? startPlace;
 }
 
-/// 피드 카드의 응원 세 가지.
-enum CheerType {
-  clap('👏', '박수'),
-  fire('🔥', '불꽃'),
-  muscle('💪', '근육');
-
-  const CheerType(this.emoji, this.word);
-  final String emoji, word;
-}
-
-/// 피드 카드 하나: 친구, 공유한 기록, 응원 수와 내가 보낸 응원.
-@immutable
-class FeedItem {
-  const FeedItem({
-    required this.friend,
-    required this.post,
-    this.counts = const {},
-    this.mine = const {},
-    this.cheeredBy = const [],
-  });
-  final PublicProfile friend;
-  final FeedPost post;
-  final Map<CheerType, int> counts;
-  final Set<CheerType> mine;
-
-  /// 응원을 보낸 사람 이름. 내가 공유한 기록(내 피드)에서 누가 응원했는지 보여 줍니다.
-  final List<String> cheeredBy;
-
-  String get key => '${post.ownerUid}/${post.recordId}';
-
-  int count(CheerType type) => counts[type] ?? 0;
-
-  /// 내 응원 하나를 켜거나 끈 결과.
-  FeedItem toggled(CheerType type) {
-    final on = !mine.contains(type);
-    return FeedItem(
-      friend: friend,
-      post: post,
-      counts: {...counts, type: count(type) + (on ? 1 : -1)},
-      mine: on ? {...mine, type} : ({...mine}..remove(type)),
-      cheeredBy: cheeredBy,
-    );
-  }
-}
-
 /// GPS 경로를 0~1 상자 안의 모양으로 줄입니다. 가로세로 비율은 지키고 가운데에 놓으며,
 /// 점은 [maxPoints]개까지만 고르게 남깁니다. 실제 위치는 남지 않습니다.
 List<(double, double)> routeShape(
@@ -272,20 +227,6 @@ double _meters((double, double) a, (double, double) b) {
           math.cos(rad(b.$1)) *
           math.pow(math.sin(dLng / 2), 2);
   return 2 * earth * math.asin(math.min(1, math.sqrt(h)));
-}
-
-/// 피드 카드의 시각: 오늘 오전 7:12 / 어제 오후 9:03 / 10월 22일 오후 6:40.
-String feedTimeLabel(DateTime time, DateTime now) {
-  final day = DateTime(time.year, time.month, time.day);
-  final today = DateTime(now.year, now.month, now.day);
-  final hour = time.hour % 12 == 0 ? 12 : time.hour % 12;
-  final clock =
-      '${time.hour < 12 ? '오전' : '오후'} $hour:${time.minute.toString().padLeft(2, '0')}';
-  return switch (today.difference(day).inDays) {
-    0 => '오늘 $clock',
-    1 => '어제 $clock',
-    _ => '${time.month}월 ${time.day}일 $clock',
-  };
 }
 
 /// 신고 사유(시안 17-17).
