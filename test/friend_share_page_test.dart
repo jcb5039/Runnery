@@ -46,7 +46,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
   }
 
-  testWidgets('friend feed shows shared runs without cheer buttons', (
+  testWidgets('친구 탭에는 친구 피드가 없어요(시안 17-4 수정본). 공유한 기록은 친구 달력에서 봐요', (
     tester,
   ) async {
     phone(tester);
@@ -58,15 +58,8 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: FriendsPage(store: store)));
     await tester.pumpAndSettle();
 
-    // 시안대로 '내 피드' 선택과 응원 버튼이 없고, 제목 줄만 있습니다.
-    expect(find.text('친구들의 최근 러닝'), findsOneWidget);
-    expect(find.text('최신순'), findsOneWidget);
-    expect(find.text('내 피드'), findsNothing);
-    expect(find.text('👏'), findsNothing);
-    expect(find.text('박하은'), findsOneWidget);
-    expect(find.textContaining('여의나루역'), findsOneWidget);
-    expect(find.text('5.24'), findsOneWidget);
-    expect(find.textContaining('315 kcal'), findsOneWidget);
+    expect(find.text('친구들의 최근 러닝'), findsNothing);
+    expect(find.textContaining('여의나루역'), findsNothing);
   });
 
   testWidgets('my own shared runs are not in the friend feed', (tester) async {
