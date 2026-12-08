@@ -119,14 +119,9 @@ class _ProfileMailPageState extends State<ProfileMailPage> {
   }
 
   /// 설정 > 계정 관리(시안 29-1): 로그아웃과 회원탈퇴.
-  void _accountManage() {
+  void _deleteAccount() {
     Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => AccountManagePage(
-          store: _account,
-          onLogout: widget.onLogout ?? _logout,
-        ),
-      ),
+      MaterialPageRoute(builder: (_) => AccountDeletePage(store: _account)),
     );
   }
 
@@ -259,7 +254,7 @@ class _ProfileMailPageState extends State<ProfileMailPage> {
                               ? '소셜 계정으로 가입해서 비밀번호가 없어요'
                               : null,
                           onLogout: widget.onLogout ?? _logout,
-                          onAccountManage: _accountManage,
+                          onDeleteAccount: _deleteAccount,
                         ),
                       ),
                     ),
