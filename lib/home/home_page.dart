@@ -187,7 +187,8 @@ class _HomePageV2State extends State<HomePageV2> with WidgetsBindingObserver {
                       child: _RouteCard(
                         record: _latestWithRoute,
                         error: _error != null,
-                        onTap: _error != null ? _reload : () => _open('기록'),
+                        onRetry: _reload,
+                        onOpenRecords: () => _open('기록'),
                       ),
                     ),
                     const SizedBox(height: 16),
@@ -340,7 +341,7 @@ class _QuestSummary extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             Text(
-              allDone ? '오늘 태운 칼로리' : '다음 퀘스트까지',
+              allDone ? '오늘 소모한 칼로리' : '다음 퀘스트까지',
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
@@ -404,7 +405,7 @@ class _QuestSummary extends StatelessWidget {
                   ),
                 ),
                 TextSpan(
-                  text: allDone ? ' kcal 태웠어요' : ' kcal 남았어요',
+                  text: allDone ? ' kcal 소모했어요' : ' kcal 남았어요',
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w600,
@@ -461,13 +462,19 @@ class _RouteCard extends StatelessWidget {
   const _RouteCard({
     required this.record,
     required this.error,
-    required this.onTap,
+    required this.onRetry,
+    required this.onOpenRecords,
   });
 
   /// 가장 최근 러닝. null이면 표시할 GPS 경로가 없습니다.
   final RunningRecord? record;
   final bool error;
-  final VoidCallback onTap;
+
+  /// 기록을 불러오지 못했을 때 카드를 누르면 다시 불러옵니다.
+  final VoidCallback onRetry;
+
+  /// 오른쪽 아래 '기록 보기'를 누르면 기록 탭으로 갑니다. 지도를 눌러서는 넘어가지 않습니다.
+  final VoidCallback onOpenRecords;
 
   static const _unknownPlace = '위치 정보 없음';
 
@@ -484,7 +491,7 @@ class _RouteCard extends StatelessWidget {
     final fade = AppColors.background;
     return Semantics(
       label: r == null ? '최근 러닝 경로 없음' : '최근 러닝 경로, ${_caption(r)}',
-      button: true,
+      button: error,
       child: Stack(
         fit: StackFit.expand,
         children: [
@@ -580,11 +587,12 @@ class _RouteCard extends StatelessWidget {
                 ),
               ),
             ),
-          // 카드 아무 곳이나 누르면 기록으로 갑니다.
-          Material(
-            color: Colors.transparent,
-            child: InkWell(onTap: onTap),
-          ),
+          // 불러오지 못했을 때만 카드 아무 곳이나 눌러 다시 시도합니다. 지도는 눌러도 넘어가지 않습니다.
+          if (error)
+            Material(
+              color: Colors.transparent,
+              child: InkWell(onTap: onRetry),
+            ),
           Positioned(
             bottom: 0,
             left: 0,
@@ -605,7 +613,7 @@ class _RouteCard extends StatelessWidget {
                   ),
                 ),
                 TextButton(
-                  onPressed: onTap,
+                  onPressed: onOpenRecords,
                   style: TextButton.styleFrom(
                     foregroundColor: AppColors.textSecondary,
                     padding: const EdgeInsets.fromLTRB(10, 8, 0, 8),

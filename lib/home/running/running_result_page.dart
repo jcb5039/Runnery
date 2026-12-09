@@ -21,6 +21,7 @@ import '../../friends/data/together_live.dart';
 import '../../friends/friends_feature.dart';
 import '../../friends/share/share_record_sheet.dart';
 import '../../record/data/record_from_session.dart';
+import 'calorie_quest.dart';
 import 'running_home_page.dart';
 import 'running_start_page.dart';
 
@@ -359,7 +360,7 @@ class _ResultSheet extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: AppSpacing.space3),
-              _HetbahnBadge(record: record, compact: true),
+              _FoodBadge(record: record, compact: true),
             ],
           ),
           const SizedBox(height: AppSpacing.space5),
@@ -1035,7 +1036,7 @@ class _CalorieSection extends StatelessWidget {
               ),
             ),
             const SizedBox(width: AppSpacing.space3),
-            _HetbahnBadge(record: record, compact: false),
+            _FoodBadge(record: record, compact: false),
           ],
         ),
       ],
@@ -1499,15 +1500,20 @@ class _StatGrid extends StatelessWidget {
   }
 }
 
-/// 햇반 환산 카드. 결과에서만 개수를 주황으로 강조합니다.
-class _HetbahnBadge extends StatelessWidget {
-  const _HetbahnBadge({required this.record, required this.compact});
+/// 이번 러닝으로 소모한 칼로리를 칼로리 퀘스트의 음식 개수로 알려 줍니다. 예: 콜라 약 1.2캔.
+/// 음식은 이번 러닝으로 넘긴 가장 높은 단계이고, 1단계도 못 넘겼으면 1단계 음식으로 셉니다.
+/// 결과에서만 개수를 주황으로 강조합니다.
+class _FoodBadge extends StatelessWidget {
+  const _FoodBadge({required this.record, required this.compact});
 
   final RunningRecord record;
   final bool compact;
 
   @override
   Widget build(BuildContext context) {
+    final kcal = record.calories.toDouble();
+    final stage = CalorieQuest.achieved(kcal) ?? CalorieQuest.stages.first;
+    final count = RunningFormat.hetbahn(kcal / stage.kcal);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -1518,45 +1524,51 @@ class _HetbahnBadge extends StatelessWidget {
             shape: BoxShape.circle,
             border: Border.all(color: AppColors.borderDefault),
           ),
-          child: Icon(
-            Icons.rice_bowl_outlined,
-            size: 22,
-            color: AppColors.textPrimary,
-          ),
+          child: Icon(stage.icon, size: 22, color: AppColors.textPrimary),
         ),
         const SizedBox(width: AppSpacing.space3),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text.rich(
-              TextSpan(
-                children: [
-                  const TextSpan(text: '햇반 약 '),
+        // 음식 이름이 길어도 옆의 큰 숫자를 밀어내지 않게 폭을 정해 두고, 넘치면 글자를 줄입니다.
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 140),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text.rich(
                   TextSpan(
-                    text: '${RunningFormat.hetbahn(record.hetbahnCount)}개',
-                    style: TextStyle(
-                      color: compact
-                          ? AppColors.primaryText
-                          : AppColors.textPrimary,
-                    ),
+                    children: [
+                      TextSpan(text: '${stage.name} 약 '),
+                      TextSpan(
+                        text: '$count${stage.unit}',
+                        style: TextStyle(
+                          color: compact
+                              ? AppColors.primaryText
+                              : AppColors.textPrimary,
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
               ),
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
+              const SizedBox(height: 2),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  '1${stage.unit} = ${stage.kcal} kcal',
+                  style: TextStyle(fontSize: 11, color: AppColors.textTertiary),
+                ),
               ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              compact
-                  ? '1개 = ${RunningConfig.hetbahnKcal.round()} kcal'
-                  : '1개(210g) = ${RunningConfig.hetbahnKcal.round()} kcal',
-              style: TextStyle(fontSize: 11, color: AppColors.textTertiary),
-            ),
-          ],
+            ],
+          ),
         ),
       ],
     );

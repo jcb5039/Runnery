@@ -1403,7 +1403,7 @@ class _RunningStartPageState extends State<RunningStartPage>
     _questShown = done;
     final stage = widget.options.calorieQuestPeriod.stages[done - 1];
     HapticFeedback.heavyImpact();
-    _say('칼로리 퀘스트 $done단계 달성. ${stage.fullName}만큼 태웠어요.');
+    _say('칼로리 퀘스트 $done단계 달성. ${stage.fullName}만큼 소모했어요.');
     // 이미 창이 떠 있거나 종료 확인 중이면 창은 띄우지 않습니다(카드의 퀘스트 줄은 바뀝니다).
     if (_ending || _questSheetOpen) return;
     _questSheetOpen = true;
