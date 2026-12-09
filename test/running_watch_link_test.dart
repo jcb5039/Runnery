@@ -162,4 +162,25 @@ void main() {
     expect(events[0].$2, {'result': 'watchAppNotInstalled'});
     expect(events[1].$2, {'event': 'workoutAuth', 'status': 'denied'});
   });
+
+  test('워치 러닝 요약(W11)용으로 소모 칼로리와 체중을 함께 보내요', () async {
+    final l = link();
+    l.update(
+      paused: false,
+      autoPaused: false,
+      ending: false,
+      elapsed: const Duration(seconds: 600),
+      meters: 2000,
+      averagePace: 300,
+      voice: true,
+      routeCount: 0,
+      routeSlice: slice,
+      calories: 145.5,
+      weightKg: 70,
+      force: true,
+    );
+    await Future<void>.delayed(Duration.zero);
+    expect(sent.last['kcal'], 145.5);
+    expect(sent.last['weightKg'], 70);
+  });
 }

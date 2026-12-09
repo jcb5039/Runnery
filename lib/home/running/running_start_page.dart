@@ -1266,6 +1266,8 @@ class _RunningStartPageState extends State<RunningStartPage>
     voice: _voiceOn,
     routeCount: _session.segments.fold(0, (n, s) => n + s.length),
     routeSlice: _routeSlice,
+    calories: _session.calories,
+    weightKg: _session.weightKg,
     force: force,
   );
 

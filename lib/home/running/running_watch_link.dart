@@ -84,6 +84,8 @@ class RunningWatchLink {
     required bool voice,
     required int routeCount,
     required List<(double, double)> Function(int from, int count) routeSlice,
+    double calories = 0,
+    double? weightKg,
     bool force = false,
   }) {
     _record(elapsed, meters);
@@ -108,6 +110,8 @@ class RunningWatchLink {
       routeFrom: from,
       route: routeSlice(from, count),
       now: now,
+      calories: calories,
+      weightKg: weightKg,
     );
     _sending = true;
     _channel
@@ -156,6 +160,8 @@ class RunningWatchLink {
     required int routeFrom,
     required List<(double, double)> route,
     required DateTime now,
+    double calories = 0,
+    double? weightKg,
   }) {
     final pace = currentPace;
     return {
@@ -170,6 +176,9 @@ class RunningWatchLink {
       'speed': pace == null ? 0 : 3600 / pace,
       'splits': List<int>.of(splits),
       'voice': voice,
+      // 워치 러닝 요약(W11)의 소모 칼로리, 워치 단독 러닝 칼로리 계산용 체중.
+      'kcal': calories,
+      'weightKg': ?weightKg,
       'routeFrom': routeFrom,
       'route': [
         for (final p in route) ...[p.$1, p.$2],

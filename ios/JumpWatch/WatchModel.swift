@@ -45,6 +45,15 @@ final class WatchModel: NSObject, ObservableObject, WCSessionDelegate {
   @Published var heartAlert: Int?
   /// 마지막으로 심박 알림을 띄운 때. 너무 자주 띄우지 않으려고 기억해요.
   private var lastHeartAlertAt: Date?
+  /// 러닝이 끝나면 보여 주는 요약(W11). '완료'를 누르면 nil.
+  @Published private(set) var summary: RunSummary?
+  /// 이번 러닝을 시작한 시각(요약의 시작~끝 시각).
+  private var runStartedAt: Date?
+  /// 폰이 계산해 보낸 소모 칼로리(폰에서 시작한 러닝).
+  private var phoneCalories: Double?
+  /// 심박 구간(1~5)마다 머문 시간(초).
+  private var zoneSeconds = [Double](repeating: 0, count: 5)
+  private var lastHeartAt: Date?
   private var heartSum = 0
   private var heartCount = 0
   private var splitAlertTask: Task<Void, Never>?
@@ -158,19 +167,26 @@ final class WatchModel: NSObject, ObservableObject, WCSessionDelegate {
     case "ended":
       WorkoutManager.shared.end()
       locked = false
+      // 달리던 러닝이 끝났으면 경로를 비우기 전에 요약(W11)을 만들어 두고, '완료'를 누를 때까지 보여 줘요.
+      if wasRunning, meters > 0 || elapsed > 0 { summary = makeSummary() }
       if phase != .idle { phase = .ended }
       route = []
       splits = []
       splitAlert = nil
-      // 잠깐 '수고했어요'를 보여 준 뒤 기본 화면으로 돌아가요.
-      endedTask = Task { @MainActor [weak self] in
-        try? await Task.sleep(for: .seconds(4))
-        guard !Task.isCancelled, self?.phase == .ended else { return }
-        self?.phase = .idle
-        self?.local = false
+      heartAlert = nil
+      if summary == nil {
+        // 요약이 없으면(달린 게 없으면) 잠깐 '수고했어요'를 보여 준 뒤 기본 화면으로 돌아가요.
+        endedTask = Task { @MainActor [weak self] in
+          try? await Task.sleep(for: .seconds(4))
+          guard !Task.isCancelled, self?.phase == .ended else { return }
+          self?.phase = .idle
+          self?.local = false
+        }
       }
       return 0
     default:
+      // 요약을 보는 중에는 폰이 '기다림'을 보내도 '완료'를 누를 때까지 그대로 둬요.
+      if phase == .ended, summary != nil { return route.count }
       phase = .idle
       return route.count
     }
@@ -182,6 +198,11 @@ final class WatchModel: NSObject, ObservableObject, WCSessionDelegate {
       sentAt = min(Date(timeIntervalSince1970: sent), Date())
     }
     meters = message["distance"] as? Double ?? 0
+    if let kcal = message["kcal"] as? Double { phoneCalories = kcal }
+    if let weight = message["weightKg"] as? Double, weight > 0 {
+      UserDefaults.standard.set(weight, forKey: Self.weightKey)
+    }
+    if runStartedAt == nil { runStartedAt = Date().addingTimeInterval(-elapsed) }
     pace = (message["pace"] as? Double).flatMap { $0 > 0 ? $0 : nil }
     averagePace = (message["avgPace"] as? Double).flatMap { $0 > 0 ? $0 : nil }
     speedKmh = message["speed"] as? Double ?? 0
@@ -194,6 +215,33 @@ final class WatchModel: NSObject, ObservableObject, WCSessionDelegate {
       mergeRoute(from: from, flat: flat)
     }
     return route.count
+  }
+
+  // MARK: 러닝 요약(W11)
+
+  /// 요약의 '완료': 기본 화면으로 돌아가요.
+  func closeSummary() {
+    endedTask?.cancel()
+    summary = nil
+    phase = .idle
+    local = false
+  }
+
+  /// 폰이 보낸 마지막 체중을 기억해 두는 키(워치 단독 러닝 칼로리 계산용).
+  private static let weightKey = "weightKg"
+
+  private func makeSummary() -> RunSummary {
+    let weight = UserDefaults.standard.double(forKey: Self.weightKey)
+    let kcal =
+      (local ? nil : phoneCalories)
+      ?? RunSummary.estimateCalories(
+        meters: meters, seconds: elapsed, weightKg: weight > 0 ? weight : RunSummary.defaultWeightKg)
+    return RunSummary(
+      start: runStartedAt ?? Date().addingTimeInterval(-elapsed), end: Date(),
+      meters: meters, seconds: elapsed,
+      pace: averagePace ?? (meters > 0 ? elapsed / (meters / 1000) : nil),
+      heartAverage: heartAverage, heartMax: heartMax, calories: kcal,
+      zoneSeconds: zoneSeconds, route: route)
   }
 
   // MARK: 심박 · 케이던스 · 구간 알림
@@ -210,7 +258,17 @@ final class WatchModel: NSObject, ObservableObject, WCSessionDelegate {
     heartCount += 1
     heartAverage = heartSum / heartCount
     heartMax = max(heartMax ?? 0, value)
+    addZoneTime(value)
     checkHeartAlert(value)
+  }
+
+  /// 달리는 중에만, 지난 심박을 받은 뒤 흐른 시간을 지금 구간에 더해요(30초 넘게 비면 30초까지만).
+  private func addZoneTime(_ bpm: Int) {
+    let now = Date()
+    defer { lastHeartAt = now }
+    guard phase == .running, let last = lastHeartAt else { return }
+    let zone = HeartZone(bpm: Double(bpm), max: maxHeartRate).number
+    zoneSeconds[zone - 1] += min(30, now.timeIntervalSince(last))
   }
 
   /// 달리는 중 심박이 5구간에 들어오면 한 번 알려요. 한 번 띄운 뒤 3분 동안은 다시 띄우지 않아요.
@@ -254,6 +312,11 @@ final class WatchModel: NSObject, ObservableObject, WCSessionDelegate {
     splitAlert = nil
     heartAlert = nil
     lastHeartAlertAt = nil
+    zoneSeconds = [Double](repeating: 0, count: 5)
+    lastHeartAt = nil
+    runStartedAt = nil
+    phoneCalories = nil
+    summary = nil
   }
 
   private func showSplitAlert() {
@@ -649,5 +712,46 @@ struct SplitAlert: Equatable {
     guard let change else { return "첫 1km를 달렸어요" }
     if change == 0 { return "지난 구간과 같아요" }
     return change < 0 ? "지난 구간보다 \(-change)초 빨라요" : "지난 구간보다 \(change)초 느려요"
+  }
+}
+
+/// 러닝이 끝난 뒤 워치에 보여 주는 요약(W11).
+struct RunSummary {
+  let start: Date
+  let end: Date
+  let meters: Double
+  /// 운동 시간(멈춘 시간 제외, 초).
+  let seconds: TimeInterval
+  let pace: Double?
+  let heartAverage: Int?
+  let heartMax: Int?
+  let calories: Double
+  /// 심박 구간 1~5에 머문 시간(초).
+  let zoneSeconds: [Double]
+  let route: [CLLocationCoordinate2D]
+
+  /// 폰 기록과 같은 기준값(lib/home/running/running_start_page.dart RunningConfig).
+  static let defaultWeightKg = 65.0
+  static let hetbahnKcal = 315.0
+  static let walkRunMetersPerMinute = 7000.0 / 60
+
+  /// 햇반 몇 개(소수 첫째 자리).
+  var hetbahn: Double { calories / Self.hetbahnKcal }
+
+  /// 가장 오래 머문 구간(1~5)과 그 비율. 심박을 못 쟀으면 nil.
+  var mainZone: (number: Int, percent: Int)? {
+    let total = zoneSeconds.reduce(0, +)
+    guard total > 0, let i = zoneSeconds.indices.max(by: { zoneSeconds[$0] < zoneSeconds[$1] })
+    else { return nil }
+    return (i + 1, Int((zoneSeconds[i] / total * 100).rounded()))
+  }
+
+  /// 워치 단독 러닝의 활동 칼로리 추정. 폰과 같은 ACSM 공식이지만, 좌표마다가 아니라
+  /// 전체 평균 속도로 걷기(0.1)·달리기(0.2)를 한 번 골라요.
+  static func estimateCalories(meters: Double, seconds: TimeInterval, weightKg: Double) -> Double {
+    guard meters > 0 else { return 0 }
+    let perMinute = seconds > 0 ? meters / (seconds / 60) : 0
+    let oxygen = perMinute < walkRunMetersPerMinute ? 0.1 : 0.2
+    return oxygen * meters * weightKg / 1000 * 5
   }
 }
