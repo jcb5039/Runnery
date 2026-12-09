@@ -730,6 +730,8 @@
 				INFOPLIST_KEY_CFBundleDisplayName = JUMP;
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "러닝 중 심박을 보여 주려고 건강 데이터를 읽어요.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "러닝 중 화면이 꺼지지 않게 운동을 시작해요. 운동 기록은 저장하지 않아요.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "워치에서 시작한 러닝의 거리와 경로를 기록하려고 위치를 사용해요.";
+				INFOPLIST_KEY_NSMotionUsageDescription = "러닝 중 1분당 걸음 수(케이던스)를 보여 주려고 걸음 센서를 사용해요.";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
 				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = "$(JUMP_BUNDLE_ID)";
 				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = NO;
@@ -971,6 +973,8 @@
 				INFOPLIST_KEY_CFBundleDisplayName = JUMP;
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "러닝 중 심박을 보여 주려고 건강 데이터를 읽어요.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "러닝 중 화면이 꺼지지 않게 운동을 시작해요. 운동 기록은 저장하지 않아요.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "워치에서 시작한 러닝의 거리와 경로를 기록하려고 위치를 사용해요.";
+				INFOPLIST_KEY_NSMotionUsageDescription = "러닝 중 1분당 걸음 수(케이던스)를 보여 주려고 걸음 센서를 사용해요.";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
 				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = "$(JUMP_BUNDLE_ID)";
 				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = NO;
@@ -1034,6 +1038,8 @@
 				INFOPLIST_KEY_CFBundleDisplayName = JUMP;
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "러닝 중 심박을 보여 주려고 건강 데이터를 읽어요.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "러닝 중 화면이 꺼지지 않게 운동을 시작해요. 운동 기록은 저장하지 않아요.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "워치에서 시작한 러닝의 거리와 경로를 기록하려고 위치를 사용해요.";
+				INFOPLIST_KEY_NSMotionUsageDescription = "러닝 중 1분당 걸음 수(케이던스)를 보여 주려고 걸음 센서를 사용해요.";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
 				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = "$(JUMP_BUNDLE_ID)";
 				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = NO;
