@@ -41,6 +41,10 @@ final class WatchModel: NSObject, ObservableObject, WCSessionDelegate {
   @Published private(set) var maxHeartRate: Double = 190
   /// 1km를 지날 때 잠깐 띄우는 구간 알림.
   @Published var splitAlert: SplitAlert?
+  /// 심박이 5구간(최대 심박 90% 이상)에 들어왔을 때 띄우는 알림(W10)의 심박. 닫으면 nil.
+  @Published var heartAlert: Int?
+  /// 마지막으로 심박 알림을 띄운 때. 너무 자주 띄우지 않으려고 기억해요.
+  private var lastHeartAlertAt: Date?
   private var heartSum = 0
   private var heartCount = 0
   private var splitAlertTask: Task<Void, Never>?
@@ -206,7 +210,22 @@ final class WatchModel: NSObject, ObservableObject, WCSessionDelegate {
     heartCount += 1
     heartAverage = heartSum / heartCount
     heartMax = max(heartMax ?? 0, value)
+    checkHeartAlert(value)
   }
+
+  /// 달리는 중 심박이 5구간에 들어오면 한 번 알려요. 한 번 띄운 뒤 3분 동안은 다시 띄우지 않아요.
+  private func checkHeartAlert(_ bpm: Int) {
+    guard phase == .running, heartAlert == nil,
+      HeartZone(bpm: Double(bpm), max: maxHeartRate).number == 5
+    else { return }
+    if let last = lastHeartAlertAt, Date().timeIntervalSince(last) < Self.heartAlertGap { return }
+    lastHeartAlertAt = Date()
+    heartAlert = bpm
+    WKInterfaceDevice.current().play(.notification)
+  }
+
+  /// 심박 알림 사이 최소 간격(초).
+  static let heartAlertGap: TimeInterval = 180
 
   func updateCadence(_ stepsPerMinute: Double) {
     cadence = stepsPerMinute > 0 ? Int(stepsPerMinute.rounded()) : nil
@@ -233,6 +252,8 @@ final class WatchModel: NSObject, ObservableObject, WCSessionDelegate {
     heartCount = 0
     cadence = nil
     splitAlert = nil
+    heartAlert = nil
+    lastHeartAlertAt = nil
   }
 
   private func showSplitAlert() {

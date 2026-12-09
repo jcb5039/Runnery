@@ -20,6 +20,8 @@ struct ContentView: View {
       .overlay {
         if model.phase == .running, let alert = model.splitAlert {
           SplitAlertView(alert: alert, scale: scale).transition(.opacity)
+        } else if model.phase == .running, let bpm = model.heartAlert {
+          HeartAlertView(bpm: bpm, scale: scale).transition(.opacity)
         }
       }
     }
@@ -206,6 +208,68 @@ struct SplitAlertView: View {
     .contentShape(Rectangle())
     .onTapGesture { withAnimation { model.splitAlert = nil } }
   }
+}
+
+/// 심박이 5구간(최대 심박 90% 이상)에 들어오면 띄우는 심박 알림(W10). '확인'을 누르면 닫혀요.
+struct HeartAlertView: View {
+  @ObservedObject var model = WatchModel.shared
+  let bpm: Int
+  let scale: CGFloat
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      Text("심박 알림").font(WatchTheme.title(14 * scale)).foregroundStyle(WatchTheme.orange)
+      HStack(alignment: .center, spacing: 8 * scale) {
+        Image(systemName: "heart.fill")
+          .font(.system(size: 20 * scale))
+          .foregroundStyle(WatchTheme.orange)
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+          Text("\(bpm)").font(WatchTheme.number(60 * scale))
+          Text("bpm").font(WatchTheme.label(13 * scale)).foregroundStyle(WatchTheme.label)
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+      }
+      .padding(.top, 8 * scale)
+      // 1~5구간 막대. 지금 구간(5)만 주황으로 조금 두껍게.
+      HStack(alignment: .center, spacing: 3) {
+        ForEach(0..<5, id: \.self) { i in
+          RoundedRectangle(cornerRadius: 2)
+            .fill(i == 4 ? WatchTheme.orange : Self.zoneColors[i])
+            .frame(height: (i == 4 ? 7 : 5) * scale)
+        }
+      }
+      .padding(.top, 10 * scale)
+      Text("5구간 · 심박이 높아요")
+        .font(WatchTheme.title(15 * scale))
+        .padding(.top, 10 * scale)
+      Text("잠시 속도를 늦춰 볼까요?")
+        .font(WatchTheme.label(12 * scale))
+        .foregroundStyle(WatchTheme.label)
+        .padding(.top, 2 * scale)
+      Spacer(minLength: 4 * scale)
+      Button {
+        withAnimation { model.heartAlert = nil }
+      } label: {
+        Text("확인")
+          .font(WatchTheme.title(15 * scale))
+          .foregroundStyle(.black)
+          .frame(maxWidth: .infinity)
+          .frame(height: 40 * scale)
+          .background(Capsule().fill(Color.white))
+      }
+      .buttonStyle(.plain)
+    }
+    .padding(.horizontal, 4)
+    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    .background(Color.black)
+  }
+
+  /// 시안 W10의 1~4구간 막대 색(어두운 회색에서 밝은 회색으로).
+  private static let zoneColors: [Color] = [
+    Color(red: 0.18, green: 0.21, blue: 0.24), Color(red: 0.24, green: 0.28, blue: 0.31),
+    Color(red: 0.34, green: 0.38, blue: 0.42), Color(red: 0.49, green: 0.53, blue: 0.57),
+  ]
 }
 
 /// 러닝을 저장한 직후 잠깐 보여 줘요.

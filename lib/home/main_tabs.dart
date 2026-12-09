@@ -63,13 +63,6 @@ class _MainTabsState extends State<MainTabs> {
 
   late int _index = widget.initialIndex;
 
-  @override
-  void initState() {
-    super.initState();
-    // 워치에서 시작해 끝낸 러닝을 폰 기록으로 저장합니다(쌓인 것과 이후 도착하는 것).
-    WatchRunImport.instance.start();
-  }
-
   /// 처음 연 탭만 만듭니다. 한 번 만든 탭은 다른 탭으로 가도 그대로 둡니다.
   late final Set<int> _opened = {_index};
 
@@ -95,6 +88,8 @@ class _MainTabsState extends State<MainTabs> {
   @override
   void initState() {
     super.initState();
+    // 워치에서 시작해 끝낸 러닝을 폰 기록으로 저장합니다(쌓인 것과 이후 도착하는 것).
+    WatchRunImport.instance.start();
     // 처음 보이는 탭도 사용 통계에 알립니다.
     AppAnalytics.instance.screen(_screens[_index]);
     // 위치를 아직 묻지 않았으면 처음 한 번 위치정보 사용 안내(시안 25-1)를 보여 줍니다.
