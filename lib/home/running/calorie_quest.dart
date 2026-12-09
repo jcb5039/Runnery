@@ -25,28 +25,31 @@ class CalorieQuestStage {
     required this.icon,
   });
 
-  /// 목록 제목. 예: 바나나맛우유
+  /// 목록 제목. 예: 바나나우유
   final String name;
 
-  /// 러닝 카드 제목. 예: 바나나맛우유 1개
+  /// 러닝 카드 제목. 예: 바나나우유 1개
   final String item;
 
-  /// 달성 창 제목. 예: 빙그레 바나나맛우유 1개
+  /// 달성 창 제목. 예: 바나나우유 1개
   final String fullName;
 
-  /// 목록 설명. 예: 빙그레 · 1개 240 ml
+  /// 목록 설명. 예: 1개 240 ml
   final String detail;
 
   /// 이 칼로리를 넘기면 달성입니다(오늘 또는 이번 주 누적).
   final int kcal;
   final IconData icon;
+
+  /// 세는 단위. 예: 캔, 병, 판. [item]이 '이름 1단위' 모양이라 거기서 꺼냅니다.
+  String get unit => item.substring(name.length + 2);
 }
 
 /// 퀘스트를 1단계부터 다시 시작하는 주기. 설정 > 러닝에서 고릅니다.
 /// 주간은 일간 10단계 뒤에 한 주 동안 모을 만한 음식 단계를 더 붙입니다.
 enum CalorieQuestPeriod {
-  daily('일간', '오늘 태운 칼로리', '퀘스트는 매일 0시에\n1단계부터 다시 시작해요.'),
-  weekly('주간', '이번 주 태운 칼로리', '퀘스트는 매주 월요일 0시에\n1단계부터 다시 시작해요.');
+  daily('일간', '오늘 소모한 칼로리', '퀘스트는 매일 0시에\n1단계부터 다시 시작해요.'),
+  weekly('주간', '이번 주 소모한 칼로리', '퀘스트는 매주 월요일 0시에\n1단계부터 다시 시작해요.');
 
   const CalorieQuestPeriod(this.label, this.title, this.resetNote);
 
@@ -74,85 +77,86 @@ enum CalorieQuestPeriod {
 }
 
 abstract final class CalorieQuest {
-  /// 칼로리는 제품 영양 표시를 바탕으로 한 대략적인 값입니다. 값 조정은 여기서만 합니다.
+  /// 칼로리는 대표 제품의 영양 표시를 바탕으로 한 대략적인 값입니다. 값 조정은 여기서만 합니다.
+  /// 화면에는 상표 대신 일반 이름만 보여 줍니다(2026-12-09). 어떤 제품 값인지는 MEMORY.md에 있습니다.
   static const stages = [
     CalorieQuestStage(
-      name: '박카스 F',
-      item: '박카스 F 1병',
-      fullName: '동아제약 박카스 F 1병',
-      detail: '동아제약 · 1병 120 ml',
+      name: '피로회복 드링크',
+      item: '피로회복 드링크 1병',
+      fullName: '피로회복 드링크 1병',
+      detail: '1병 120 ml',
       kcal: 50,
       icon: Icons.bolt_outlined,
     ),
     CalorieQuestStage(
-      name: '코카콜라',
-      item: '코카콜라 1캔',
-      fullName: '코카콜라 오리지널 1캔',
-      detail: '오리지널 · 1캔 250 ml',
+      name: '콜라',
+      item: '콜라 1캔',
+      fullName: '콜라 1캔',
+      detail: '1캔 250 ml',
       kcal: 108,
       icon: Icons.local_drink_outlined,
     ),
     CalorieQuestStage(
-      name: '짱구',
-      item: '짱구 1봉지',
-      fullName: '삼양 짱구 1봉지',
-      detail: '삼양 · 1봉지 30 g',
+      name: '과자',
+      item: '과자 1봉지',
+      fullName: '과자 1봉지',
+      detail: '1봉지 30 g',
       kcal: 160,
       icon: Icons.cookie_outlined,
     ),
     CalorieQuestStage(
-      name: '바나나맛우유',
-      item: '바나나맛우유 1개',
-      fullName: '빙그레 바나나맛우유 1개',
-      detail: '빙그레 · 1개 240 ml',
+      name: '바나나우유',
+      item: '바나나우유 1개',
+      fullName: '바나나우유 1개',
+      detail: '1개 240 ml',
       kcal: 208,
       icon: Icons.emoji_food_beverage_outlined,
     ),
     CalorieQuestStage(
-      name: '빼빼로',
-      item: '빼빼로 1갑',
-      fullName: '롯데 빼빼로 1갑',
-      detail: '롯데 · 오리지널 1갑 54 g',
+      name: '초코 막대과자',
+      item: '초코 막대과자 1갑',
+      fullName: '초코 막대과자 1갑',
+      detail: '1갑 54 g',
       kcal: 270,
       icon: Icons.bakery_dining_outlined,
     ),
     CalorieQuestStage(
-      name: '햇반',
-      item: '햇반 1개',
-      fullName: 'CJ 햇반 백미밥 1개',
-      detail: 'CJ · 백미밥 1개 210 g',
+      name: '즉석밥',
+      item: '즉석밥 1개',
+      fullName: '즉석밥 1개',
+      detail: '백미밥 1개 210 g',
       kcal: 315,
       icon: Icons.rice_bowl_outlined,
     ),
     CalorieQuestStage(
       name: '불고기버거',
       item: '불고기버거 1개',
-      fullName: '롯데리아 불고기버거 1개',
-      detail: '롯데리아 · 단품 1개',
+      fullName: '불고기버거 1개',
+      detail: '단품 1개',
       kcal: 476,
       icon: Icons.lunch_dining_outlined,
     ),
     CalorieQuestStage(
-      name: '신라면',
-      item: '신라면 1개',
-      fullName: '농심 신라면 1개',
-      detail: '농심 · 봉지면 1개 120 g',
+      name: '라면',
+      item: '라면 1개',
+      fullName: '라면 1개',
+      detail: '봉지면 1개 120 g',
       kcal: 500,
       icon: Icons.ramen_dining_outlined,
     ),
     CalorieQuestStage(
-      name: '몬스터와퍼',
-      item: '몬스터와퍼 1개',
-      fullName: '버거킹 몬스터와퍼 1개',
-      detail: '버거킹 · 단품 1개',
+      name: '대형 햄버거',
+      item: '대형 햄버거 1개',
+      fullName: '대형 햄버거 1개',
+      detail: '단품 1개',
       kcal: 1055,
       icon: Icons.lunch_dining_outlined,
     ),
     CalorieQuestStage(
       name: '포테이토 피자 M',
       item: '포테이토 피자 M 1판',
-      fullName: '도미노피자 포테이토 미디엄 1판',
-      detail: '도미노피자 · 오리지널 M 1판',
+      fullName: '포테이토 피자 미디엄 1판',
+      detail: '미디엄 1판',
       kcal: 1672,
       icon: Icons.local_pizza_outlined,
     ),
@@ -165,38 +169,45 @@ abstract final class CalorieQuest {
     CalorieQuestStage(
       name: '치즈 피자 L',
       item: '치즈 피자 L 1판',
-      fullName: '도미노피자 치즈 라지 1판',
-      detail: '도미노피자 · 오리지널 L 1판',
+      fullName: '치즈 피자 라지 1판',
+      detail: '라지 1판',
       kcal: 2284,
       icon: Icons.local_pizza_outlined,
     ),
     CalorieQuestStage(
       name: '페퍼로니 피자 L',
       item: '페퍼로니 피자 L 1판',
-      fullName: '도미노피자 페퍼로니 라지 1판',
-      detail: '도미노피자 · 오리지널 L 1판',
+      fullName: '페퍼로니 피자 라지 1판',
+      detail: '라지 1판',
       kcal: 2623,
       icon: Icons.local_pizza_outlined,
     ),
     CalorieQuestStage(
-      name: '허니콤보',
-      item: '허니콤보 1마리',
-      fullName: '교촌치킨 허니콤보 1마리',
-      detail: '교촌치킨 · 1마리 약 880 g',
+      name: '간장 치킨',
+      item: '간장 치킨 1마리',
+      fullName: '간장 치킨 1마리',
+      detail: '1마리 약 880 g',
       kcal: 2816,
       icon: Icons.set_meal_outlined,
     ),
     CalorieQuestStage(
       name: '포테이토 피자 L',
       item: '포테이토 피자 L 1판',
-      fullName: '도미노피자 포테이토 라지 1판',
-      detail: '도미노피자 · 오리지널 L 1판',
+      fullName: '포테이토 피자 라지 1판',
+      detail: '라지 1판',
       kcal: 3108,
       icon: Icons.local_pizza_outlined,
     ),
   ];
 
   static const weeklyStages = [...stages, ...weeklyExtra];
+
+  /// 러닝 한 번의 칼로리로 넘긴 가장 높은 단계(주간 14단계 기준). 1단계도 못 넘겼으면 null.
+  /// 러닝 결과의 '콜라 약 1.2캔' 표시가 씁니다.
+  static CalorieQuestStage? achieved(double kcal) {
+    final n = completed(kcal, period: CalorieQuestPeriod.weekly);
+    return n == 0 ? null : weeklyStages[n - 1];
+  }
 
   /// 달성한 단계 수(일간 0~10, 주간 0~14). 화면에 보이는 반올림한 칼로리로 판단해 숫자와 어긋나지 않게 합니다.
   static int completed(
@@ -592,7 +603,7 @@ class _CalorieQuestAchievedSheetState extends State<CalorieQuestAchievedSheet> {
                   ),
                   const SizedBox(height: AppSpacing.space3),
                   Text(
-                    '${stage.fullName}만큼\n태웠어요',
+                    '${stage.fullName}만큼\n소모했어요',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 22,

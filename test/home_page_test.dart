@@ -55,7 +55,7 @@ void main() {
         find.textContaining('kcal 남았어요', findRichText: true),
         findsOneWidget,
       );
-      expect(find.text('1단계 · 박카스 F 1병'), findsOneWidget);
+      expect(find.text('1단계 · 피로회복 드링크 1병'), findsOneWidget);
       expect(find.text('0%'), findsOneWidget);
       expect(find.text('아직 러닝 기록이 없어요'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -70,14 +70,39 @@ void main() {
       run('b', DateTime(2026, 9, 28, 18), 3.24, 1235, 100),
       run('c', DateTime(2026, 9, 27, 18), 9, 3000, 500),
     ]);
-    // 오늘 220 kcal: 바나나맛우유(208)까지 달성, 빼빼로(270)까지 50 남음, (220-208)/(270-208)=19%.
+    // 오늘 220 kcal: 바나나우유(208)까지 달성, 초코 막대과자(270)까지 50 남음, (220-208)/(270-208)=19%.
     expect(find.textContaining('50', findRichText: true), findsOneWidget);
-    expect(find.text('5단계 · 빼빼로 1갑'), findsOneWidget);
+    expect(find.text('5단계 · 초코 막대과자 1갑'), findsOneWidget);
     expect(find.text('19%'), findsOneWidget);
     expect(find.text('최근 러닝 경로'), findsOneWidget);
     expect(find.byType(RecordRouteMap), findsOneWidget);
     expect(find.text('아직 러닝 기록이 없어요'), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('HomeV2 지도를 눌러서는 기록으로 안 가고, 기록 보기만 간다', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    var opened = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: HomePageV2(
+          records: [run('a', DateTime(2026, 9, 28, 7), 5, 1800, 300)],
+          now: () => now,
+          onRecords: () => opened++,
+          showNavigation: false,
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.byType(RecordRouteMap));
+    await tester.pump();
+    expect(opened, 0);
+    await tester.tap(find.text('기록 보기'));
+    await tester.pump();
+    expect(opened, 1);
   });
 
   testWidgets('HomeV2 quest follows weekly setting', (tester) async {
@@ -99,7 +124,7 @@ void main() {
       ),
     );
     await tester.pump();
-    // 이번 주(월요일부터) 400 kcal: 햇반(315)까지 달성, 불고기버거(476)까지 76 남음.
+    // 이번 주(월요일부터) 400 kcal: 즉석밥(315)까지 달성, 불고기버거(476)까지 76 남음.
     expect(find.textContaining('76', findRichText: true), findsOneWidget);
     expect(find.text('7단계 · 불고기버거 1개'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -109,7 +134,7 @@ void main() {
     await pumpV2(tester, [run('a', DateTime(2026, 9, 28, 7), 20, 7000, 1800)]);
     expect(find.text('오늘 퀘스트를 모두 달성했어요'), findsOneWidget);
     expect(
-      find.textContaining('kcal 태웠어요', findRichText: true),
+      find.textContaining('kcal 소모했어요', findRichText: true),
       findsOneWidget,
     );
     expect(find.text('100%'), findsOneWidget);

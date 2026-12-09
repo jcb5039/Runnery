@@ -263,7 +263,7 @@ class ProfileSettingPage extends StatelessWidget {
                   ),
                 _toggle(
                   '칼로리 퀘스트',
-                  '태운 칼로리를 간식 단계로 보여줘요',
+                  '소모한 칼로리를 간식 단계로 보여줘요',
                   settings.calorieQuest,
                   (v) => settings.update(() => settings.calorieQuest = v),
                 ),

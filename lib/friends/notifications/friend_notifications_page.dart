@@ -412,7 +412,7 @@ class _FriendNotificationsPageState extends State<FriendNotificationsPage> {
             leading: CalorieQuestIcon(icon: stage.icon),
             label: '퀘스트',
             name: '$done단계 ${stage.name}',
-            text: ' 달성! 오늘 러닝으로 ${kcal.round()} kcal를 태웠어요',
+            text: ' 달성! 오늘 러닝으로 ${kcal.round()} kcal를 소모했어요',
             meta: _when(at),
           );
         }),

@@ -15,9 +15,25 @@ void main() {
       }
     });
 
-    test('186 kcal이면 3단계 달성, 4단계 바나나맛우유까지 22 kcal 남아요', () {
+    test('러닝 한 번으로 넘긴 가장 높은 단계: 49는 없음, 500은 라면, 3200은 마지막 피자', () {
+      expect(CalorieQuest.achieved(49), isNull);
+      expect(CalorieQuest.achieved(50)!.item, '피로회복 드링크 1병');
+      expect(CalorieQuest.achieved(500)!.item, '라면 1개');
+      expect(CalorieQuest.achieved(1100)!.item, '대형 햄버거 1개');
+      expect(CalorieQuest.achieved(3200)!.item, '포테이토 피자 L 1판');
+    });
+
+    test('단계마다 세는 단위를 꺼낼 수 있어요(이름 1단위 모양)', () {
+      for (final s in CalorieQuest.weeklyStages) {
+        expect(s.item, '${s.name} 1${s.unit}');
+        expect(s.unit, isNotEmpty);
+      }
+      expect(CalorieQuest.achieved(134)!.unit, '캔');
+    });
+
+    test('186 kcal이면 3단계 달성, 4단계 바나나우유까지 22 kcal 남아요', () {
       expect(CalorieQuest.completed(186), 3);
-      expect(CalorieQuest.current(186)!.name, '바나나맛우유');
+      expect(CalorieQuest.current(186)!.name, '바나나우유');
       expect(CalorieQuest.remaining(186), 22);
       // 160 → 208 구간에서 26/48만큼 진행.
       expect(CalorieQuest.stageProgress(186), closeTo(26 / 48, 1e-9));
@@ -78,10 +94,10 @@ void main() {
       app(CalorieQuestRow(kcal: 186, onTap: () => tapped = true)),
     );
     expect(find.text('칼로리 퀘스트 · 4단계'), findsOneWidget);
-    expect(find.text('바나나맛우유 1개'), findsOneWidget);
-    expect(find.text('다음 빼빼로'), findsOneWidget);
+    expect(find.text('바나나우유 1개'), findsOneWidget);
+    expect(find.text('다음 초코 막대과자'), findsOneWidget);
     expect(find.textContaining('22 kcal'), findsOneWidget);
-    await tester.tap(find.text('바나나맛우유 1개'));
+    await tester.tap(find.text('바나나우유 1개'));
     expect(tapped, isTrue);
   });
 
@@ -152,10 +168,10 @@ void main() {
     await tester.tap(find.text('열기'));
     await tester.pumpAndSettle();
     expect(find.text('6단계 달성'), findsOneWidget);
-    expect(find.text('CJ 햇반 백미밥 1개만큼\n태웠어요'), findsOneWidget);
+    expect(find.text('즉석밥 1개만큼\n소모했어요'), findsOneWidget);
     expect(find.text('지금까지 315 kcal · 32분 15초'), findsOneWidget);
     expect(find.text('다음 7단계'), findsOneWidget);
-    expect(find.text('롯데리아 불고기버거 1개 · 476 kcal'), findsOneWidget);
+    expect(find.text('불고기버거 1개 · 476 kcal'), findsOneWidget);
 
     await tester.tap(find.text('계속 달리기'));
     await tester.pumpAndSettle();

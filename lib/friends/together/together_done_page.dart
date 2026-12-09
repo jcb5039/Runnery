@@ -167,7 +167,7 @@ class _TogetherDonePageState extends State<TogetherDonePage> {
                   child: _total('함께 달린 거리', t.totalKm.toStringAsFixed(2), 'km'),
                 ),
                 const SizedBox(width: 16),
-                Expanded(child: _total('함께 태운 칼로리', '${t.totalKcal}', 'kcal')),
+                Expanded(child: _total('함께 소모한 칼로리', '${t.totalKcal}', 'kcal')),
               ],
             ),
             const SizedBox(height: 14),
