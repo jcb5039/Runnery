@@ -447,7 +447,7 @@ class AccountDeleteInfoPage extends StatefulWidget {
     (
       Icons.delete_outline,
       '삭제되는 정보',
-      '로그인 계정, 프로필과 프로필 사진, 러닝 기록과 경로, 친구 · 응원 · 공개 설정, 함께 달리기 약속',
+      '로그인 계정, 프로필과 프로필 사진, 러닝 기록과 경로, 친구 · 공개 설정, 함께 달리기 약속',
     ),
     (
       Icons.inventory_2_outlined,
@@ -457,7 +457,7 @@ class AccountDeleteInfoPage extends StatefulWidget {
     (
       Icons.visibility_off_outlined,
       '친구에게 보이는 것',
-      '친구 목록 · 피드 · 랭킹에서 내 이름이 보이지 않아요. 내가 만든 크루는 가장 오래된 멤버에게 넘어가요.',
+      '친구 목록에서 내 이름이 보이지 않아요. 내가 만든 크루는 가장 오래된 멤버에게 넘어가요.',
     ),
     (
       Icons.history_toggle_off,
