@@ -359,7 +359,7 @@ class ProfileSettingPage extends StatelessWidget {
                   settings.analytics,
                   (v) => settings.update(() => settings.analytics = v),
                 ),
-                _row('버전', value: '2.0.0', divider: false),
+                _row('버전', value: '1.0.0', divider: false),
                 const SizedBox(height: 28),
                 Divider(color: AppColors.borderDefault, height: 1),
                 Row(
