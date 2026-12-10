@@ -83,6 +83,92 @@ void main() {
     },
   );
 
+  group('한 번 읽은 기록은 기억해 두고 바뀐 것만 고쳐요', () {
+    test('두 번째부터는 파일을 다시 읽지 않아요', () async {
+      var opened = 0;
+      final counting = RunningRecordStore(
+        directory: () async {
+          opened++;
+          return directory;
+        },
+      );
+      await counting.save(record('one', DateTime(2026, 10, 1)));
+      expect(await counting.load(), hasLength(1));
+      final before = opened;
+      expect(await counting.load(), hasLength(1));
+      expect(opened, before);
+      counting.dispose();
+    });
+
+    test('새 기록·고친 기록·지운 기록이 바로 반영돼요', () async {
+      expect(await store.load(), isEmpty);
+      await store.save(record('old', DateTime(2026, 9, 30)));
+      await store.save(record('new', DateTime(2026, 10, 1)));
+      expect((await store.load()).map((r) => r.id), ['new', 'old']);
+
+      await store.update('old', (r) => r.withMemo('메모'));
+      expect((await store.load()).last.memo, '메모');
+      expect(await store.load(), hasLength(2));
+
+      await store.delete('new');
+      expect((await store.load()).map((r) => r.id), ['old']);
+    });
+
+    test('다른 폰에서 올리거나 지운 기록이 반영돼요', () async {
+      await store.save(record('mine', DateTime(2026, 9, 30)));
+      expect(await store.load(), hasLength(1));
+
+      await store.applyRemote(record('remote', DateTime(2026, 10, 1)));
+      expect((await store.load()).map((r) => r.id), ['remote', 'mine']);
+
+      await store.applyRemoteDelete('mine');
+      expect((await store.load()).map((r) => r.id), ['remote']);
+    });
+
+    test('모두 지우면 앞 계정의 기록이 남지 않아요', () async {
+      await store.save(record('before', DateTime(2026, 10, 1)));
+      expect(await store.load(), hasLength(1));
+      await store.clear();
+      expect(await store.load(), isEmpty);
+      await store.save(record('after', DateTime(2026, 10, 2)));
+      expect((await store.load()).map((r) => r.id), ['after']);
+    });
+
+    test('기억해 둔 목록은 파일에서 새로 읽은 것과 같아요', () async {
+      await store.load();
+      await store.save(record('a', DateTime(2026, 9, 30)));
+      await store.applyRemote(record('b', DateTime(2026, 10, 1)));
+      await store.save(record('c', DateTime(2026, 10, 2)));
+      await store.delete('a');
+      final fresh = RunningRecordStore(directory: () async => directory);
+      expect(
+        [for (final r in await store.load()) jsonEncode(r.toJson())],
+        [for (final r in await fresh.load()) jsonEncode(r.toJson())],
+      );
+      fresh.dispose();
+    });
+
+    test('저장에 실패하면 기억을 버리고 파일에서 다시 읽어요', () async {
+      var fail = false;
+      final flaky = RunningRecordStore(
+        directory: () async {
+          if (fail) throw const FileSystemException('simulated failure');
+          return directory;
+        },
+      );
+      await flaky.save(record('kept', DateTime(2026, 10, 1)));
+      expect(await flaky.load(), hasLength(1));
+      fail = true;
+      await expectLater(
+        flaky.save(record('lost', DateTime(2026, 10, 2))),
+        throwsA(isA<FileSystemException>()),
+      );
+      fail = false;
+      expect((await flaky.load()).map((r) => r.id), ['kept']);
+      flaky.dispose();
+    });
+  });
+
   test(
     'a failed save can be retried without poisoning the write queue',
     () async {

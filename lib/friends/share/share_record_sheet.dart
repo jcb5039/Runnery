@@ -92,7 +92,7 @@ class _ShareSheetState extends State<_ShareSheet> {
             Text(
               shared
                   ? '이미 공유한 기록이에요. 다시 올리면 지금 내용으로 바뀌어요.'
-                  : '시간·페이스·칼로리·햇반과 지도까지 친구 피드에 올라가요. '
+                  : '시간·페이스·칼로리·즉석밥과 지도까지 친구 피드에 올라가요. '
                         '지도는 출발·도착 근처 200m를 빼고 보여줘요.',
               style: TextStyle(
                 fontSize: 15,

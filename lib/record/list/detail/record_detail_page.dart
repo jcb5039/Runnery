@@ -1045,7 +1045,7 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                '햇반 약 ${r.hetbahnCount.toStringAsFixed(1)}개',
+                                '즉석밥 약 ${r.hetbahnCount.toStringAsFixed(1)}개',
                                 style: recordText(15, weight: FontWeight.w700),
                               ),
                               Text(

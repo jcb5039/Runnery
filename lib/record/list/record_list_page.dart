@@ -447,7 +447,7 @@ class _RecordListPageV2State extends State<RecordListPageV2> {
                 ),
                 const SizedBox(height: 5),
                 Text(
-                  '햇반 ${kcal == 0 ? '0' : (kcal / 315).toStringAsFixed(1)}개',
+                  '즉석밥 ${kcal == 0 ? '0' : (kcal / 315).toStringAsFixed(1)}개',
                   style: recordText(12, color: recordSecondary),
                 ),
               ],
