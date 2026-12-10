@@ -173,7 +173,7 @@ class _TogetherDonePageState extends State<TogetherDonePage> {
             const SizedBox(height: 14),
             Text.rich(
               TextSpan(
-                text: '햇반 약 ',
+                text: '즉석밥 약 ',
                 children: [
                   TextSpan(
                     text: '${hetbahn.toStringAsFixed(1)}개',

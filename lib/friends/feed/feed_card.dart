@@ -68,7 +68,7 @@ class PostStats extends StatelessWidget {
               Flexible(
                 child: Text.rich(
                   TextSpan(
-                    text: '햇반 약 ',
+                    text: '즉석밥 약 ',
                     children: [
                       TextSpan(
                         text: '${count.toStringAsFixed(1)}개',

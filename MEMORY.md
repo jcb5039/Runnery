@@ -4,6 +4,13 @@
 
 ## 2026-12-10
 
+- **큰 파일 네 개를 내용 변경 없이 딸린 파일(`part`) 13개로 나눴습니다**(사용자 결정, AI가 읽는 양을 줄이고 여러 창 작업이 덜 부딪히게). 자리만 옮겼고 앱 입장에서는 예전과 같은 한 묶음이라 동작은 그대로입니다. 다른 파일에서 가져다 쓸 때는 예전처럼 본체 파일을 import합니다. 화면과 GPS·타이머 코드의 얽힘을 푸는 것은 달리며 확인해야 하는 위험한 일이라 하지 않았습니다.
+  - [running_home_page.dart](lib/home/running/running_home_page.dart)(홈 화면) + `running_home_start_sheet.dart`(시작 시트·목표 고르기) · `running_countdown.dart`(카운트다운) · `running_map_widgets.dart`(지도 위 버튼·칩) · `jump_map.dart`(지도)
+  - [running_start_page.dart](lib/home/running/running_start_page.dart)(러닝 화면) + `running_config.dart`(기준값·계산·표기) · `running_session.dart`(기록 데이터와 GPS·타이머) · `running_cards.dart`(러닝 카드·종료 시트) · `running_widgets.dart`(공용 버튼·숫자 표시)
+  - [crew_run_pages.dart](lib/friends/crew/crew_run_pages.dart)(이름표 색·대기실) + `crew_run_cards.dart`(모집 카드·끝난 러닝 카드) · `crew_team_banner.dart`(팀 알림 띠·팀 끝내기 넘겨받기)
+  - [running_result_page.dart](lib/home/running/running_result_page.dart)(결과 화면) + `running_route_detail_page.dart`(경로 상세) · `running_record_map.dart`(기록 지도) · `running_result_widgets.dart`(작은 부품·속도 그래프)
+- **저장된 러닝 기록을 화면을 열 때마다 다시 읽지 않습니다**(사용자 결정, 기록이 쌓일수록 홈·기록 탭·러닝 시작·마이 탭이 느려지는 것을 막으려고). 앱을 켜고 처음 한 번만 전부 읽어 기억해 두고, 저장·수정·삭제·다른 폰 기록 받기 때는 그 기록 하나만 고칩니다([running_record_store.dart](lib/record/data/running_record_store.dart)). 모두 지우기(로그아웃·새 계정) 때는 기억을 비우고, 파일 쓰기가 실패하면 기억을 버려 다음에 파일에서 다시 읽습니다. 폰에 저장하는 파일 형식은 그대로입니다. 앱을 켠 뒤 첫 한 번은 예전처럼 전부 읽고, 기록의 길 좌표를 모두 메모리에 들고 있습니다. 기록 탭 목록을 '보이는 줄만 그리기'로 바꾸는 것은 한 달 치만 그리는 화면이라 하지 않기로 했습니다.
+- **화면에 보이는 '햇반'을 모두 '즉석밥'으로 바꿨습니다**(사용자 결정, 칼로리 퀘스트에서 상표 이름을 뺀 것과 같은 이유). 기록 탭 월 요약, 기록 상세, 마이 탭('소모 즉석밥'), 함께 달리기 결과, 친구 피드 카드, 기록 공유 안내 문구, 워치 러닝 요약입니다. 계산(1개 = 315 kcal)과 코드 안의 이름·주석, 디자인 가이드 문서는 그대로입니다.
 - **앱 시작 화면의 JUMP 글자를 주황(#FF7A00)으로 바꿨습니다**(사용자 결정, 디자인 시안 01-2 'J 점프 애니메이션'에 맞춤). 다크·라이트 모두 같은 주황(`AppColors.primary`)입니다. 흰 바탕 위 주황 글자는 진한 주황(`AppColors.primaryText`)을 쓰는 규칙과 '주황은 경로·현재 위치·시작에만'의 예외입니다. 선과 '점프' 글자 색은 그대로입니다.
 - **출시 뒤 오류를 자동으로 모읍니다(Firebase Crashlytics, 사용자 결정).** 앱이 꺼지거나 화면이 깨진 오류는 자동으로, 꺼지지 않는 실패 두 가지(기록을 서버에 올리지 못함, 크루 달리기 중 위치를 올리지 못함)는 따로 적어 보냅니다(`lib/analytics/crash_report.dart`의 `CrashReport`). 인터넷이 없어서 난 실패는 보내지 않습니다. Firebase 화면(console.firebase.google.com > `runnery-f0faf` > Crashlytics)에서 봅니다.
   - 끄는 스위치는 새로 만들지 않고 설정 > '사용 통계 보내기'를 함께 씁니다(사용자 결정). 수집은 앱 설정 파일에서 처음부터 꺼 두고 설정을 읽은 뒤 켭니다. 끈 사람의 오류는 모이지 않습니다.

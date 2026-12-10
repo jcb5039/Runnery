@@ -313,7 +313,7 @@ struct RunSummaryView: View {
           row("평균 심박", summary.heartAverage.map(String.init) ?? "-", "bpm")
           row("최고 심박", summary.heartMax.map(String.init) ?? "-", "bpm")
           row("소모 칼로리", "\(Int(summary.calories.rounded()))", "kcal")
-          row("햇반", String(format: "%.1f", summary.hetbahn), "개")
+          row("즉석밥", String(format: "%.1f", summary.hetbahn), "개")
         }
         zones.padding(.top, 10 * scale)
         Button {

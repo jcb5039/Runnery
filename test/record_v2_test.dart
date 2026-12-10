@@ -84,7 +84,7 @@ void main() {
       expect(find.text('아직 러닝 기록이 없어요'), findsOneWidget);
       expect(find.text('0회 러닝'), findsOneWidget);
       expect(find.text('0분'), findsOneWidget);
-      expect(find.text('햇반 0개'), findsOneWidget);
+      expect(find.text('즉석밥 0개'), findsOneWidget);
       expect(find.byType(RecordRouteMap), findsNothing);
       await tester.tap(find.text('달력'));
       await tester.pumpAndSettle();

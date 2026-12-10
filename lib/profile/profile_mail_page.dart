@@ -496,7 +496,7 @@ class _ProfileMailPageState extends State<ProfileMailPage> {
                       child: Padding(
                         padding: const EdgeInsets.only(left: 18),
                         child: _stat(
-                          '소모 햇반',
+                          '소모 즉석밥',
                           _value(_totalHetbahn.toStringAsFixed(1), ' 개'),
                         ),
                       ),
