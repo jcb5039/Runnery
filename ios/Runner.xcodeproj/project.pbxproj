@@ -365,6 +365,7 @@
 				E999E2FCBB1D450465827A31 /* Embed Foundation Extensions */,
 				0841B981A804CB73C5530111 /* Embed Watch Content */,
 				3B06AD1E1E4923F5004D2608 /* Thin Binary */,
+				C7A51E0D2F0A4B6E9D3C1A10 /* Crashlytics 오류 해석 파일 올리기 */,
 			);
 			buildRules = (
 			);
@@ -464,6 +465,28 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
+		C7A51E0D2F0A4B6E9D3C1A10 /* Crashlytics 오류 해석 파일 올리기 */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}",
+				"${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}/Contents/Resources/DWARF/${PRODUCT_NAME}",
+				"${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}/Contents/Info.plist",
+				"$(TARGET_BUILD_DIR)/$(EXECUTABLE_PATH)",
+			);
+			name = "Crashlytics 오류 해석 파일 올리기";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# 오류 보고(Firebase Crashlytics)가 아이폰 오류를 읽을 수 있게 해석용 파일(dSYM)을 올립니다.\n# 개발용 빌드와 시뮬레이터는 해석용 파일이 없어서 건너뜁니다.\ncase \"$CONFIGURATION\" in\n  Debug*) exit 0 ;;\nesac\ncase \"$PLATFORM_NAME\" in\n  *simulator) exit 0 ;;\nesac\nif [ ! -d \"${DWARF_DSYM_FOLDER_PATH}/${DWARF_DSYM_FILE_NAME}\" ]; then\n  echo \"warning: 오류 해석 파일(dSYM)이 없어 올리지 않았어요.\"\n  exit 0\nfi\n# 이 앱은 GoogleService-Info.plist 없이 lib/firebase_options.dart로 연결하므로 앱 번호(공개 값)를 직접 줍니다.\n# Swift Package Manager가 firebase-ios-sdk를 받아 둔 곳: Xcode는 빌드 폴더 옆, flutter build는 build/ios 아래.\nfor packages in \"${BUILD_DIR%/Build/*}/SourcePackages\" \"${PROJECT_DIR}/../build/ios/SourcePackages\"; do\n  upload=\"$packages/checkouts/firebase-ios-sdk/Crashlytics/upload-symbols\"\n  if [ -x \"$upload\" ]; then\n    # Runner뿐 아니라 App·Flutter 등 빌드 폴더의 해석 파일을 모두 올립니다. 실패해도(인터넷 없음 등) 빌드는 계속합니다.\n    \"$upload\" -ai \"1:1007882678480:ios:8769efe6d05d49bf6f2ed5\" -p ios -- \"${DWARF_DSYM_FOLDER_PATH}\" || echo \"warning: 오류 해석 파일을 올리지 못했어요.\"\n    exit 0\n  fi\ndone\necho \"warning: Crashlytics upload-symbols를 찾지 못해 오류 해석 파일을 올리지 못했어요.\"\n";
+		};
 		3B06AD1E1E4923F5004D2608 /* Thin Binary */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;

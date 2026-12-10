@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:path_provider/path_provider.dart';
 
+import '../../analytics/crash_report.dart';
 import '../models/running_record.dart';
 import 'record_backend.dart';
 
@@ -252,8 +253,10 @@ class RecordSync {
         // 올리는 사이에 같은 기록이 또 바뀌었다면 올릴 일을 남겨 둡니다.
         if (_pending[id]?.seq == op.seq) _pending.remove(id);
         await _saveState();
-      } catch (_) {
+      } catch (e, s) {
         // 인터넷이 없는 것으로 보고 이번에는 여기서 멈춥니다. 남은 일은 다음에 다시 합니다.
+        // 인터넷 문제가 아닌 실패(서버가 막음 등)는 오류 보고로 보냅니다.
+        CrashReport.instance.record(e, s, reason: '기록 올리기 실패');
         return;
       }
     }

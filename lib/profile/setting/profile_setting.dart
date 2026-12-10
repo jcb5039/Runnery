@@ -35,6 +35,7 @@ class ProfileSettings extends ChangeNotifier {
   bool stretch = true;
 
   /// 사용 통계 보내기(어떤 탭을 얼마나 쓰는지). 처음은 켜져 있고, 끄면 보내지 않습니다.
+  /// 오류 보고(lib/analytics/crash_report.dart)도 이 스위치를 따릅니다.
   bool analytics = true;
 
   /// 칼로리 퀘스트를 다시 시작하는 주기. 처음에는 일간입니다.
@@ -354,7 +355,7 @@ class ProfileSettingPage extends StatelessWidget {
                 ),
                 _toggle(
                   '사용 통계 보내기',
-                  '어떤 화면을 얼마나 쓰는지 보내 앱을 고치는 데 써요',
+                  '어떤 화면을 얼마나 쓰는지와 오류 기록을 보내 앱을 고치는 데 써요',
                   settings.analytics,
                   (v) => settings.update(() => settings.analytics = v),
                 ),
