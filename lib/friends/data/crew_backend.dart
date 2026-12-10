@@ -5,6 +5,7 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_database/firebase_database.dart';
 
+import '../../analytics/crash_report.dart';
 import 'crew_models.dart';
 import 'dev_functions.dart';
 import 'friend_backend.dart' show FirebaseFriendBackend, FriendException;
@@ -800,18 +801,24 @@ class FirebaseCrewBackend implements CrewBackend {
     String runId,
     LiveRun run, {
     int sentPoints = 0,
-  }) => _run(
-    () => liveDatabase
-        .ref(RtdbLive.runPath(runId))
-        .update(
-          RtdbLive.updates(
-            run,
-            sentPoints: sentPoints,
-            at: ServerValue.timestamp,
-          ),
-        ),
-    '함께 달리는 정보를 올리지 못했어요',
-  );
+  }) async {
+    try {
+      await liveDatabase
+          .ref(RtdbLive.runPath(runId))
+          .update(
+            RtdbLive.updates(
+              run,
+              sentPoints: sentPoints,
+              at: ServerValue.timestamp,
+            ),
+          )
+          .timeout(_timeout);
+    } catch (e, s) {
+      // 인터넷 문제가 아닌 실패(서버가 막음 등)는 오류 보고로 보냅니다.
+      CrashReport.instance.record(e, s, reason: '크루 위치 올리기 실패');
+      throw _error(e, '함께 달리는 정보를 올리지 못했어요');
+    }
+  }
 
   @override
   Future<void> deleteRunLive(String crewId, String runId, String uid) => _run(

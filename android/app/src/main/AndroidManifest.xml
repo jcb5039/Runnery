@@ -17,6 +17,8 @@
         <meta-data android:name="google_analytics_adid_collection_enabled" android:value="false"/>
         <meta-data android:name="google_analytics_default_allow_ad_personalization_signals" android:value="false"/>
         <meta-data android:name="google_analytics_automatic_screen_reporting_enabled" android:value="false"/>
+        <!-- 오류 보고(Firebase Crashlytics): 설정을 읽은 뒤 앱이 켭니다(lib/analytics/crash_report.dart). -->
+        <meta-data android:name="firebase_crashlytics_collection_enabled" android:value="false"/>
         <activity
             android:name=".MainActivity"
             android:exported="true"

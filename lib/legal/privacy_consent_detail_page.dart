@@ -50,6 +50,7 @@ class PrivacyConsentDetailPage extends StatelessWidget {
       '많이 쓰는 화면을 파악해 앱 개선',
       '14개월. 설정에서 끌 수 있어요',
     ),
+    ('오류 기록', '오류 내용, 기기 종류, 앱 버전', '오류를 찾아 고치기', '90일. 설정에서 끌 수 있어요'),
   ];
 
   @override

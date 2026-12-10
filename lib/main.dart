@@ -2,10 +2,12 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:kakao_flutter_sdk_user/kakao_flutter_sdk_user.dart';
 
 import 'analytics/app_analytics.dart';
+import 'analytics/crash_report.dart';
 import 'app_start.dart';
 import 'design_system/app_colors.dart';
 import 'design_system/app_theme.dart';
@@ -58,6 +60,13 @@ Future<void> main() async {
   if (!const bool.fromEnvironment('USE_EMULATOR')) {
     AppAnalytics.instance.attach(ProfileSettings.instance);
   }
+  // 오류 보고: 같은 스위치를 따릅니다. 개발 중 실행과 연습 서버에서는 꺼 둡니다.
+  CrashReport.instance
+    ..attach(
+      ProfileSettings.instance,
+      allowed: !kDebugMode && !const bool.fromEnvironment('USE_EMULATOR'),
+    )
+    ..install();
   runApp(const MyApp());
 }
 

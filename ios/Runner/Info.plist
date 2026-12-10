@@ -62,6 +62,9 @@
 	<false/>
 	<key>FirebaseAutomaticScreenReportingEnabled</key>
 	<false/>
+	<!-- 오류 보고(Firebase Crashlytics): 설정을 읽은 뒤 앱이 켭니다(lib/analytics/crash_report.dart). -->
+	<key>FirebaseCrashlyticsCollectionEnabled</key>
+	<false/>
 	<key>NSCameraUsageDescription</key>
 	<string>프로필 사진을 찍기 위해 카메라를 사용해요.</string>
 	<!-- 실험용 앱(tool/build_dev_ios.sh)이 같은 와이파이의 맥 연습 서버에 http로 접속하도록 허용.

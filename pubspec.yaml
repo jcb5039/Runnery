@@ -50,6 +50,8 @@ dependencies:
   firebase_analytics: 13.0.0
   # 크루 함께 달리기 실시간 위치(docs/realtime-location-plan.md). 다른 Firebase 패키지와 같은 묶음으로 고정.
   firebase_database: 13.0.0
+  # 오류 보고(lib/analytics/crash_report.dart). 다른 Firebase 패키지와 같은 묶음으로 고정(아이폰 SDK 버전이 달라지면 빌드가 안 됨).
+  firebase_crashlytics: 6.0.0
 
 dev_dependencies:
   flutter_test:
