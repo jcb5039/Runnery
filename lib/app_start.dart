@@ -219,7 +219,8 @@ class _AppStartPageState extends State<AppStartPage>
 
     final fontSize = 44 * k;
     final letter = AppTextStyles.wordmark.copyWith(
-      color: AppColors.textPrimary,
+      // 시안 01-2: 워드마크는 다크·라이트 모두 주황 #FF7A00(라이트도 진한 주황이 아님).
+      color: AppColors.primary,
       fontSize: fontSize,
       height: 1,
       letterSpacing: fontSize * AppTextStyles.wordmarkLetterSpacingRatio,
