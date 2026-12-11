@@ -79,7 +79,7 @@ class WatchRunImport {
 
   /// 워치가 보낸 기록을 폰의 끝난 러닝 모양으로 바꿉니다.
   /// 좌표 하나는 [위도, 경도, 시각(초), 운동 시간(초), 누적 거리(m), 오차(m)] 6개 숫자입니다.
-  @visibleForTesting
+  /// 앱이 꺼졌을 때 남긴 폰 러닝 임시 기록(run_draft.dart)도 같은 모양이라 함께 씁니다.
   static RunningRecord recordFromWatch(
     Map<Object?, Object?> run, {
     required double weightKg,
