@@ -581,6 +581,9 @@ class AccountStore extends ChangeNotifier {
     }());
   }
 
+  /// 로그아웃하기 직전(아직 서버에 쓸 수 있을 때)에 부릅니다. 푸시 알림이 이 폰의 알림 주소를 지우는 데 씁니다.
+  Future<void> Function(String uid)? beforeLogout;
+
   /// 로그아웃합니다. 서버와 맞추던 러닝 기록은 서버에 있으므로 이 폰에서는 지워 다른 계정의 기록과
   /// 섞이지 않게 하고(다시 로그인하면 서버에서 돌아옵니다), 프로필 복사본도 지웁니다.
   /// 서버에 못 올린 기록이 있는지는 부르기 전에 [unsyncedRecordCount]로 확인합니다.
@@ -588,6 +591,13 @@ class AccountStore extends ChangeNotifier {
     final uid = _user?.uid;
     final hadRecordSync = records.syncActive;
     if (hadRecordSync) await records.stopSync();
+    if (uid != null) {
+      try {
+        await beforeLogout?.call(uid);
+      } catch (_) {
+        // 정리하지 못해도 로그아웃은 계속합니다.
+      }
+    }
     await backend.signOut();
     _user = null;
     _account = null;

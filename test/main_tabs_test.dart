@@ -6,11 +6,14 @@ import 'package:jump/friends/data/friend_store.dart';
 import 'package:jump/friends/data/together_store.dart';
 import 'package:jump/friends/friends_feature.dart';
 import 'package:jump/home/home_page.dart';
+import 'package:jump/friends/friends_page.dart';
 import 'package:jump/home/main_tabs.dart';
+import 'package:jump/notifications/push_service.dart';
 import 'package:jump/record/list/record_list_page.dart';
 
 import 'support/fake_crew_backend.dart';
 import 'support/fake_friend_backend.dart';
+import 'support/fake_push.dart';
 
 /// 친구 탭 아이콘의 빨간 점.
 final _dot = find.byWidgetPredicate(
@@ -52,7 +55,7 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: MainTabs()));
     await tester.pump();
 
-    expect(find.text('친구'), findsNothing);
+    expect(find.text('크루 & 친구'), findsNothing);
     // 세 번째 탭이 내 정보입니다.
     await tester.tap(find.text('내 정보').last);
     await tester.pump();
@@ -209,6 +212,40 @@ void main() {
       await say(tester, id, '물빛광장이에요');
       expect(find.text('김민지: 물빛광장이에요'), findsNothing);
       expect(find.text('물빛광장이에요'), findsOneWidget);
+    });
+
+    testWidgets('폰에 뜬 크루 알림을 눌러 들어오면 그 채팅방이 열려요', (tester) async {
+      final before = PushService.instance;
+      final phone = FakePushMessenger(PushPermission.allowed);
+      PushService.instance = PushService(
+        messenger: phone,
+        tokens: FakePushTokens(),
+        uid: () => haeun.uid,
+      );
+      addTearDown(() => PushService.instance = before);
+      await open(tester);
+      final id = await joinCrew(tester);
+      expect(find.byType(FriendsPage), findsNothing);
+
+      phone.taps.add({'type': 'crew', 'crewId': id});
+      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(find.byType(CrewRoomPage), findsOneWidget);
+
+      // 채팅방을 닫으면 크루 & 친구 탭에 와 있어요.
+      Navigator.of(tester.element(find.byType(CrewRoomPage))).pop();
+      await tester.pumpAndSettle();
+      expect(find.byType(FriendsPage), findsOneWidget);
+
+      // 크루 초대 알림은 탭만 옮겨요.
+      await tester.tap(find.text('홈').last);
+      await tester.pumpAndSettle();
+      phone.taps.add({'type': 'crewInvite', 'crewId': id});
+      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(find.byType(FriendsPage), findsOneWidget);
+      expect(find.byType(CrewRoomPage), findsNothing);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('알림을 끈 크루는 띠 없이 빨간 점만 붙어요', (tester) async {

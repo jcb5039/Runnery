@@ -110,7 +110,9 @@ abstract class FriendBackend {
     required String host,
     required List<String> members,
     required DateTime startsAt,
-    required int goalKm,
+    required double goalKm,
+    int goalMinutes = 0,
+    bool now = false,
   });
 
   /// 약속 하나를 계속 지켜봅니다(대기실). 약속이 지워지면 null이 옵니다.
@@ -550,7 +552,9 @@ class FirebaseFriendBackend implements FriendBackend {
           ),
       },
       startsAt: startsAt.toDate(),
-      goalKm: (d['goalKm'] as num?)?.toInt() ?? 5,
+      goalKm: (d['goalKm'] as num?)?.toDouble() ?? 5,
+      goalMinutes: (d['goalMinutes'] as num?)?.toInt() ?? 0,
+      now: d['now'] == true,
       createdAt: time(d['createdAt']),
       ready: {
         for (final MapEntry(:key, :value) in map('ready').entries)
@@ -594,7 +598,9 @@ class FirebaseFriendBackend implements FriendBackend {
     required String host,
     required List<String> members,
     required DateTime startsAt,
-    required int goalKm,
+    required double goalKm,
+    int goalMinutes = 0,
+    bool now = false,
   }) => _run(() async {
     final doc = _togethers.doc();
     await doc.set({
@@ -607,7 +613,10 @@ class FirebaseFriendBackend implements FriendBackend {
               : TogetherStatus.pending.name,
       },
       'startsAt': Timestamp.fromDate(startsAt),
-      'goalKm': goalKm,
+      // 정수면 정수로 올립니다(예전 앱·규칙과 같은 모양).
+      'goalKm': goalKm == goalKm.roundToDouble() ? goalKm.toInt() : goalKm,
+      if (goalMinutes > 0) 'goalMinutes': goalMinutes,
+      if (now) 'now': true,
       'createdAt': FieldValue.serverTimestamp(),
     });
     return doc.id;

@@ -14,7 +14,7 @@ import 'together_done_page.dart';
 import 'together_lobby_page.dart';
 import 'together_new_page.dart';
 
-/// 17-4 함께 달리기(시안): 약속 잡기, 받은 요청, 진행 중인 약속(누르면 대기실), 지난 약속.
+/// 17-4 함께 달리기(시안): 친구와 함께 달리기, 받은 요청(받은 요청 카드와 보낸·수락한 약속, 누르면 대기실), 지난 약속.
 class TogetherTab extends StatefulWidget {
   const TogetherTab({super.key, required this.friends, this.store});
 
@@ -55,8 +55,10 @@ class _TogetherTabState extends State<TogetherTab> {
     unawaited(_store.refresh());
   }
 
-  void _openNew() =>
-      _open(TogetherNewPage(friends: widget.friends, store: widget.store));
+  // 2026-12-11: 날짜·시간·목표 거리 없이 친구만 고르면 바로 대기실로 가는 방식([TogetherNewPage.quick])으로 엽니다.
+  void _openNew() => _open(
+    TogetherNewPage(friends: widget.friends, store: widget.store, quick: true),
+  );
 
   Future<void> _answer(Together t, TogetherStatus status) async {
     if (_busy.contains(t.id)) return;
@@ -77,10 +79,13 @@ class _TogetherTabState extends State<TogetherTab> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: _store,
+    listenable: Listenable.merge([_store, widget.friends]),
     builder: (context, _) {
       final me = _store.me;
       if (me == null) return const SizedBox.shrink();
+      // 친구가 없으면 약속을 잡을 수 없으니 먼저 친구를 추가하라고 알려 줍니다(2026-12-11).
+      final noFriends =
+          widget.friends.friends.isEmpty && !widget.friends.loading;
       final requests = _store.requests;
       final active = _store.active;
       final past = _store.past;
@@ -89,41 +94,53 @@ class _TogetherTabState extends State<TogetherTab> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _newButton(),
-          if (requests.isNotEmpty || answered.isNotEmpty) ...[
-            const SizedBox(height: 28),
-            FriendSectionHeader(
-              title: '받은 요청',
-              meta: requests.isEmpty ? '확인 완료' : '${requests.length}개',
+          if (noFriends)
+            Padding(
+              padding: const EdgeInsets.only(top: 14),
+              child: Text(
+                '친구를 추가해야 함께 달리기를 이용할 수 있어요',
+                key: const ValueKey('together-no-friends'),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textSecondary,
+                ),
+              ),
             ),
-            for (final t in requests) ...[
-              TogetherRequestCard(
-                together: t,
-                store: _store,
-                busy: _busy.contains(t.id),
-                onAnswer: (status) => _answer(t, status),
-              ),
-              NoticeSlot(notices: _notices, id: t.id),
-            ],
-            for (final (t, status) in answered) ...[
-              TogetherAnsweredCard(
-                together: t,
-                store: _store,
-                status: status,
-                onUndo: () => _answer(t, TogetherStatus.pending),
-              ),
-              NoticeSlot(notices: _notices, id: t.id),
-            ],
-          ],
+          // 2026-12-11: '받은 요청' 한 칸에 받은 요청 카드(거절·수락)와, 내가 보냈거나 수락한 약속을 함께 보여 줍니다
+          // (예전 '진행 중인 약속' 칸을 합침).
           const SizedBox(height: 30),
           FriendSectionHeader(
-            title: '진행 중인 약속',
-            meta: active.isEmpty ? null : '${active.length}개',
+            title: '받은 요청',
+            meta: requests.isEmpty && active.isEmpty
+                ? null
+                : '${requests.length + active.length}개',
           ),
+          for (final t in requests) ...[
+            TogetherRequestCard(
+              together: t,
+              store: _store,
+              busy: _busy.contains(t.id),
+              onAnswer: (status) => _answer(t, status),
+            ),
+            NoticeSlot(notices: _notices, id: t.id),
+          ],
+          for (final (t, status) in answered) ...[
+            TogetherAnsweredCard(
+              together: t,
+              store: _store,
+              status: status,
+              onUndo: () => _answer(t, TogetherStatus.pending),
+            ),
+            NoticeSlot(notices: _notices, id: t.id),
+          ],
           const SizedBox(height: 4),
-          if (_store.error case final error? when active.isEmpty)
+          if (_store.error case final error?
+              when active.isEmpty && requests.isEmpty)
             _note(error)
-          else if (active.isEmpty)
-            _note(_store.loading ? '불러오는 중이에요' : '진행 중인 약속이 없어요')
+          else if (active.isEmpty && requests.isEmpty && answered.isEmpty)
+            _note(_store.loading ? '불러오는 중이에요' : '받은 요청이 없어요')
           else
             for (final (i, t) in active.indexed)
               _TogetherRow(
@@ -175,14 +192,15 @@ class _TogetherTabState extends State<TogetherTab> {
   }
 
   FriendChip _pastChip(Together t) {
+    // 목표가 없으면 끝까지 달린 사람을 모두 셉니다.
     final finished = t.results.values
-        .where((r) => r.distanceKm >= t.goalKm)
+        .where((r) => !t.hasGoal || t.reachedGoal(r))
         .length;
     final accepted = t.members
         .where((m) => t.statusOf(m) == TogetherStatus.accepted)
         .length;
     // 목표가 없으면 끝까지 달린 사람을 '달렸어요'로 셉니다.
-    final done = t.isQuick ? '달렸어요' : '완주';
+    final done = t.hasGoal ? '완주' : '달렸어요';
     if (t.results.isEmpty) return const FriendChip(label: '기록 없음', muted: true);
     if (finished == accepted && accepted > 0) {
       return FriendChip(
@@ -211,22 +229,13 @@ class _TogetherTabState extends State<TogetherTab> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '함께 달리기 약속 잡기',
+                      '친구와 함께 달리기',
                       style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w800,
                         height: 1,
                         letterSpacing: -0.66,
                         color: const Color(0xFF0B0B0B),
-                      ),
-                    ),
-                    SizedBox(height: 8),
-                    Text(
-                      '날짜 · 시간 · 목표 거리를 정해서 보내요',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: Color.fromRGBO(11, 11, 11, 0.72),
                       ),
                     ),
                   ],
@@ -545,7 +554,7 @@ class TogetherRequestCard extends StatelessWidget {
   );
 }
 
-/// 답한 요청: 수락했으면 '진행 중인 약속에 추가됐어요', 거절했으면 '되돌리기'.
+/// 답한 요청: 수락했으면 '아래 약속을 누르면 대기실로 가요', 거절했으면 '되돌리기'.
 class TogetherAnsweredCard extends StatelessWidget {
   const TogetherAnsweredCard({
     super.key,
@@ -608,7 +617,7 @@ class TogetherAnsweredCard extends StatelessWidget {
                 if (accepted) ...[
                   const SizedBox(height: 6),
                   Text(
-                    '진행 중인 약속에 추가됐어요',
+                    '아래 약속을 누르면 대기실로 가요',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w500,

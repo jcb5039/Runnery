@@ -10,6 +10,7 @@ import '../data/friend_store.dart';
 import '../widgets/friend_widgets.dart';
 import 'crew_new_page.dart';
 import 'crew_room_page.dart';
+import '../../notifications/push_service.dart';
 
 /// 17-7 크루 목록: 내 크루(최근에 이야기한 순), 코드로 참가, 크루 만들기. 크루를 누르면 채팅방이 열립니다.
 class CrewTab extends StatefulWidget {
@@ -349,7 +350,7 @@ class _CrewAction extends StatelessWidget {
       fontWeight: FontWeight.w700,
       letterSpacing: -0.18,
     );
-    // 두 버튼 모두 함께 달리기 탭의 '함께 달리기 약속 잡기' 카드와 같은 주황 바탕·검정 글자입니다(2026-12-03).
+    // 두 버튼 모두 함께 달리기 탭의 '친구와 함께 달리기' 카드와 같은 주황 바탕·검정 글자입니다(2026-12-03).
     return Semantics(
       label: semanticLabel,
       excludeSemantics: semanticLabel != null,
@@ -413,6 +414,8 @@ class _CodeSheetState extends State<_CodeSheet> {
     });
     try {
       final id = await widget.store.joinByCode(_text.text);
+      // 크루에 들어왔으니 알림 허용을 아직 묻지 않았으면 안내하고 묻습니다.
+      if (mounted) await PushService.instance.maybeAsk(context);
       if (mounted) Navigator.pop(context, id);
     } on FriendException catch (e) {
       if (mounted) {

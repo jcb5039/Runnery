@@ -8,6 +8,7 @@ import '../data/crew_store.dart';
 import '../data/friend_store.dart';
 import '../widgets/friend_widgets.dart';
 import 'crew_room_page.dart';
+import '../../notifications/push_service.dart';
 
 /// 크루 만들기(한 화면): 크루 이름(20자)과 크루원 초대만 받고 바로 만듭니다(2026-12-05 사용자 결정).
 /// 예전의 소개·활동(주로 달리는 곳·정기 모임)·공개 설정 칸은 뺐고, 기본값(비어 있음, 비공개, 가입 승인 켬)으로 만듭니다.
@@ -63,6 +64,9 @@ class _CrewNewPageState extends State<CrewNewPage> {
           if (_selected.contains(f.uid)) f,
       ];
       final id = await _store.create(_name.text.trim(), chosen);
+      if (!mounted) return;
+      // 크루를 만들었으니 알림 허용을 아직 묻지 않았으면 안내하고 묻습니다.
+      await PushService.instance.maybeAsk(context);
       if (!mounted) return;
       // 만들기 화면을 닫고 채팅방을 엽니다.
       await Navigator.of(context).pushReplacement(

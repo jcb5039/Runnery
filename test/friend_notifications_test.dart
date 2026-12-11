@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jump/friends/data/crew_store.dart';
 import 'package:jump/friends/data/friend_store.dart';
 import 'package:jump/friends/data/together_store.dart';
 import 'package:jump/friends/friends_page.dart';
 
+import 'support/fake_crew_backend.dart';
 import 'support/fake_friend_backend.dart';
 
 /// 친구 탭 알림 종: 받은 친구 요청과 함께 달리기 초대를 모아 보고 답합니다.
@@ -49,7 +51,12 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(
       MaterialApp(
-        home: FriendsPage(store: friends, together: together),
+        // 처음 열면 크루 칸이 보이므로(2026-12-11) 크루도 가짜 서버를 씁니다.
+        home: FriendsPage(
+          store: friends,
+          together: together,
+          crew: CrewStore(backend: FakeCrewBackend(server), me: () => minji),
+        ),
       ),
     );
     await tester.pumpAndSettle();

@@ -181,6 +181,21 @@ service cloud.firestore {
         allow delete: if isOwner(uid) && name != 'consent';
       }
 
+      // 푸시 알림을 받을 폰 주소(토큰, 2026-12-11). 본인만 읽고 쓰고, 보내는 것은 서버 함수만 합니다.
+      // 폰은 10대까지 적을 수 있고, 로그아웃하면 그 폰의 주소를 지웁니다.
+      match /private/{name} {
+        allow get: if isOwner(uid) && verified();
+        allow list: if false;
+        allow create, update: if isOwner(uid)
+          && verified()
+          && name == 'push'
+          && request.resource.data.keys().hasOnly(['tokens', 'updatedAt'])
+          && request.resource.data.tokens is list
+          && request.resource.data.tokens.size() <= 10
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if isOwner(uid);
+      }
+
       // 내가 차단한 사람. 본인만 읽고 쓰며, 내용은 차단한 시각뿐입니다.
       // 차단한 사람과는 친구 요청을 주고받지 못합니다(friendRequests 규칙).
       match /blocks/{otherUid} {
@@ -254,7 +269,7 @@ service cloud.firestore {
 
       allow create: if signedIn()
         && verified()
-        && request.resource.data.keys().hasOnly(['host', 'members', 'statuses', 'startsAt', 'goalKm', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['host', 'members', 'statuses', 'startsAt', 'goalKm', 'goalMinutes', 'now', 'createdAt'])
         && request.resource.data.keys().hasAll(['host', 'members', 'statuses', 'startsAt', 'goalKm', 'createdAt'])
         && request.resource.data.host == request.auth.uid
         && request.resource.data.members is list
@@ -273,8 +288,15 @@ service cloud.firestore {
         && request.resource.data.statuses.values().hasOnly(['accepted', 'pending'])
         && request.resource.data.statuses[request.auth.uid] == 'accepted'
         && request.resource.data.startsAt is timestamp
-        && request.resource.data.goalKm is int
+        // 거리 목표(km). 혼자 달릴 때처럼 소수도 받습니다(2026-12-11).
+        && request.resource.data.goalKm is number
         && request.resource.data.goalKm >= 0 && request.resource.data.goalKm <= 100
+        // 시간 목표(분, 1분~9시간 59분)와 '친구와 함께 달리기'(지금 바로) 표시는 있을 때만.
+        && (!('goalMinutes' in request.resource.data)
+          || (request.resource.data.goalMinutes is int
+            && request.resource.data.goalMinutes >= 1
+            && request.resource.data.goalMinutes <= 599))
+        && (!('now' in request.resource.data) || request.resource.data.now == true)
         && request.resource.data.createdAt == request.time;
 
       allow update: if signedIn()

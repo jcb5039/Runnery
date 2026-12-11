@@ -295,6 +295,8 @@ class Together {
     required this.statuses,
     required this.startsAt,
     required this.goalKm,
+    this.goalMinutes = 0,
+    this.now = false,
     this.createdAt,
     this.ready = const {},
     this.startedAt,
@@ -309,8 +311,15 @@ class Together {
   /// 약속한 날짜·시간. '지금 바로 같이 뛰기'는 만든 시각입니다.
   final DateTime startsAt;
 
-  /// 목표 거리(km). 0이면 '지금 바로 같이 뛰기'로 만든, 목표 없이 자유롭게 달리는 약속입니다.
-  final int goalKm;
+  /// 목표 거리(km, 소수 둘째 자리까지). 0이면 거리 목표가 없습니다.
+  final double goalKm;
+
+  /// 목표 시간(분). 0이면 시간 목표가 없습니다. 거리 목표와 함께 쓰지 않습니다(2026-12-11).
+  final int goalMinutes;
+
+  /// '친구와 함께 달리기'(지금 바로)로 보낸 약속인지(2026-12-11). 예전 앱이 만든 약속은
+  /// 이 표시가 없고, 목표가 없으면(goalKm 0) 지금 바로 보낸 것입니다.
+  final bool now;
   final DateTime? createdAt;
 
   /// 대기실에 들어와 있는 사람 → 마지막으로 알린 시각.
@@ -331,11 +340,32 @@ class Together {
   /// 나를 포함한 최대 인원. 서버 보안 규칙도 같은 수로 막습니다.
   static const maxMembers = 5;
 
-  /// '지금 바로 같이 뛰기'로 만든 약속인지(목표 없음).
-  bool get isQuick => goalKm == 0;
+  /// 지금 바로 보낸 약속인지(날짜를 정한 약속이 아님).
+  bool get isQuick => now || !hasGoal;
 
-  /// 목표 5 km / 목표 없이 자유롭게
-  String get goalLabel => isQuick ? '목표 없이 자유롭게' : '목표 $goalKm km';
+  /// 거리나 시간 목표가 있는지.
+  bool get hasGoal => goalKm > 0 || goalMinutes > 0;
+
+  /// 목표 5 km / 목표 21.1 km / 목표 30분 / 목표 1시간 30분 / 목표 없이 자유롭게
+  /// (러닝 시작 화면의 RunningGoal.km·minutes와 같은 모양)
+  String get goalLabel => hasGoal ? '목표 $goalText' : '목표 없이 자유롭게';
+
+  /// 목표만: 5 km / 30분. 목표가 없으면 빈 글자.
+  String get goalText {
+    if (goalMinutes > 0) {
+      final h = goalMinutes ~/ 60, m = goalMinutes % 60;
+      return h == 0 ? '$m분' : (m == 0 ? '$h시간' : '$h시간 $m분');
+    }
+    if (goalKm > 0) {
+      return '${goalKm == goalKm.roundToDouble() ? goalKm.toInt() : goalKm} km';
+    }
+    return '';
+  }
+
+  /// 이 결과가 목표를 채웠는지. 목표가 없으면 false.
+  bool reachedGoal(TogetherResult r) => goalMinutes > 0
+      ? r.movingSeconds >= goalMinutes * 60
+      : goalKm > 0 && r.distanceKm >= goalKm;
 
   TogetherStatus statusOf(String uid) =>
       statuses[uid] ?? TogetherStatus.declined;

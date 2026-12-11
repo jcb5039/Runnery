@@ -282,6 +282,8 @@ class FakeFriendBackend implements FriendBackend {
     statuses: statuses ?? t.statuses,
     startsAt: t.startsAt,
     goalKm: t.goalKm,
+    goalMinutes: t.goalMinutes,
+    now: t.now,
     createdAt: t.createdAt,
     ready: ready ?? t.ready,
     startedAt: startedAt ?? t.startedAt,
@@ -319,7 +321,9 @@ class FakeFriendBackend implements FriendBackend {
     required String host,
     required List<String> members,
     required DateTime startsAt,
-    required int goalKm,
+    required double goalKm,
+    int goalMinutes = 0,
+    bool now = false,
   }) async {
     _check();
     final id = 't${++_togetherSeq}';
@@ -334,6 +338,8 @@ class FakeFriendBackend implements FriendBackend {
         },
         startsAt: startsAt,
         goalKm: goalKm,
+        goalMinutes: goalMinutes,
+        now: now,
         createdAt: clock(),
       ),
     );

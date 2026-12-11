@@ -175,7 +175,7 @@ class _TogetherLobbyPageState extends State<TogetherLobbyPage> {
     await (widget.startRun ?? _defaultStartRun)(context, t);
   }
 
-  /// 목표 거리를 정한 러닝 화면을 엽니다('지금 바로 같이 뛰기'는 목표 없는 자유 러닝).
+  /// 약속의 목표(거리·시간, 없으면 자유 러닝)로 러닝 화면을 엽니다.
   /// 달리기가 끝나면 결과 화면을 거쳐 처음 화면으로 돌아갑니다.
   static Future<void> _defaultStartRun(BuildContext context, Together t) async {
     final settings = ProfileSettings.instance;
@@ -187,22 +187,22 @@ class _TogetherLobbyPageState extends State<TogetherLobbyPage> {
         MaterialPageRoute<void>(
           builder: (_) => RunningStartPage(
             togetherId: t.id,
-            options: t.isQuick
-                ? RunningStartOptions(
-                    mode: RunningMode.free,
-                    voiceGuide: settings.voice,
-                    autoPause: settings.autoPause,
-                    calorieQuest: settings.calorieQuest,
-                    calorieQuestPeriod: settings.calorieQuestPeriod,
-                  )
-                : RunningStartOptions(
-                    mode: RunningMode.distanceGoal,
-                    voiceGuide: settings.voice,
-                    autoPause: settings.autoPause,
-                    calorieQuest: settings.calorieQuest,
-                    calorieQuestPeriod: settings.calorieQuestPeriod,
-                    goalKm: t.goalKm.toDouble(),
-                  ),
+            // 약속의 목표(거리·시간·없음)를 혼자 달릴 때와 같은 방식으로 넘깁니다.
+            options: RunningStartOptions(
+              mode: t.goalMinutes > 0
+                  ? RunningMode.timeGoal
+                  : t.goalKm > 0
+                  ? RunningMode.distanceGoal
+                  : RunningMode.free,
+              voiceGuide: settings.voice,
+              autoPause: settings.autoPause,
+              calorieQuest: settings.calorieQuest,
+              calorieQuestPeriod: settings.calorieQuestPeriod,
+              goalKm: t.goalKm > 0 ? t.goalKm : RunningGoal.defaultKm,
+              goalMinutes: t.goalMinutes > 0
+                  ? t.goalMinutes
+                  : RunningGoal.defaultMinutes,
+            ),
           ),
         ),
       );
@@ -358,7 +358,7 @@ class _TogetherLobbyPageState extends State<TogetherLobbyPage> {
               children: [
                 Text(
                   t.isQuick
-                      ? '지금 바로 같이 뛰기'
+                      ? '친구와 함께 달리기'
                       : '${t.startsAt.month}월 ${t.startsAt.day}일 '
                             '(${weekdayLetter(t.startsAt)}) ${clockText(t.startsAt)}',
                   style: const TextStyle(

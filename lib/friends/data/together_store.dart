@@ -187,13 +187,15 @@ class TogetherStore extends ChangeNotifier {
     }
   }
 
-  /// 약속을 보내고 번호를 돌려줍니다. [at]은 약속한 날짜·시간, [goalKm]이 0이면 목표 없는
-  /// '지금 바로 같이 뛰기'입니다.
+  /// 약속을 보내고 번호를 돌려줍니다. [at]은 약속한 날짜·시간, [goalKm]·[goalMinutes]가 모두 0이면
+  /// 목표 없이 자유롭게 달립니다. [now]면 지금 바로 보내는 '친구와 함께 달리기'입니다.
   Future<String> create(
     List<PublicProfile> friends,
     DateTime at,
-    int goalKm,
-  ) async {
+    double goalKm, {
+    int goalMinutes = 0,
+    bool now = false,
+  }) async {
     final me = _require();
     if (friends.isEmpty) throw const FriendException('함께 달릴 친구를 골라주세요');
     final members = [me.uid, for (final f in friends) f.uid];
@@ -202,6 +204,8 @@ class TogetherStore extends ChangeNotifier {
       members: members,
       startsAt: at,
       goalKm: goalKm,
+      goalMinutes: goalMinutes,
+      now: now,
     );
     for (final f in friends) {
       _people[f.uid] = f;
@@ -218,16 +222,22 @@ class TogetherStore extends ChangeNotifier {
         },
         startsAt: at,
         goalKm: goalKm,
-        createdAt: now,
+        goalMinutes: goalMinutes,
+        now: now,
+        createdAt: this.now,
       ),
     ];
     notifyListeners();
     return id;
   }
 
-  /// '지금 바로 같이 뛰기': 지금 시각으로 목표 없는 약속을 보내고 번호를 돌려줍니다.
-  Future<String> startNow(List<PublicProfile> friends) =>
-      create(friends, now, 0);
+  /// '친구와 함께 달리기': 지금 시각으로 약속을 보내고 번호를 돌려줍니다.
+  /// 목표는 혼자 달릴 때처럼 거리([goalKm]) 또는 시간([goalMinutes]) 하나, 둘 다 0이면 자유 러닝.
+  Future<String> startNow(
+    List<PublicProfile> friends, {
+    double goalKm = 0,
+    int goalMinutes = 0,
+  }) => create(friends, now, goalKm, goalMinutes: goalMinutes, now: true);
 
   /// 받은 '지금 바로 같이 뛰기' 초대가 이 시간 안에 온 것만 바로 창을 띄웁니다.
   static const quickInviteFor = Duration(minutes: 10);
@@ -329,6 +339,8 @@ class TogetherStore extends ChangeNotifier {
     statuses: statuses ?? t.statuses,
     startsAt: t.startsAt,
     goalKm: t.goalKm,
+    goalMinutes: t.goalMinutes,
+    now: t.now,
     createdAt: t.createdAt,
     ready: t.ready,
     startedAt: t.startedAt,

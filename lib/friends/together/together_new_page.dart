@@ -6,15 +6,19 @@ import '../../design_system/app_colors.dart';
 import '../../design_system/inline_notice.dart';
 import '../../design_system/app_radius.dart';
 import '../../design_system/app_spacing.dart';
+import '../../home/running/running_home_page.dart'
+    show RunningGoal, RunningGoalInput, RunningMode, RunningModeSegment;
 import '../../home/running/running_start_page.dart' show runningNumberStyle;
 import '../../record/models/running_record.dart' show clockText;
 import '../data/friend_store.dart';
 import '../data/together_store.dart';
 import '../widgets/friend_widgets.dart';
 import 'together_lobby_page.dart';
+import '../../notifications/push_service.dart';
 
 /// 17-5 함께 달리기 약속 만들기: 친구(여러 명), 날짜(오늘부터 7일), 시간, 목표 거리를 골라 보냅니다.
-/// [quick]이면 '지금 바로 같이 뛰기': 친구만 고르면 목표 없이 지금 시각으로 보내고 바로 대기실로 갑니다.
+/// [quick]이면 '친구와 함께 달리기': 친구와 목표(혼자 달릴 때와 같은 자유 러닝·거리 목표·시간 목표)를
+/// 고르면 지금 시각으로 보내고 바로 대기실로 갑니다.
 class TogetherNewPage extends StatefulWidget {
   const TogetherNewPage({
     super.key,
@@ -37,8 +41,31 @@ class TogetherNewPage extends StatefulWidget {
   State<TogetherNewPage> createState() => _TogetherNewPageState();
 }
 
-class _TogetherNewPageState extends State<TogetherNewPage> {
+class _TogetherNewPageState extends State<TogetherNewPage>
+    with RunningGoalInput<TogetherNewPage> {
   TogetherStore get _store => widget.store ?? TogetherStore.instance;
+
+  /// '친구와 함께 달리기'의 목표. 혼자 달릴 때의 시작 시트와 같은 기본값입니다.
+  RunningMode _mode = RunningMode.free;
+  double _goalKm = RunningGoal.defaultKm;
+  int _goalMinutes = RunningGoal.defaultMinutes;
+
+  @override
+  RunningMode get goalMode => _mode;
+  @override
+  double get goalKm => _goalKm;
+  @override
+  int get goalMinutes => _goalMinutes;
+  @override
+  void setGoalKm(double km) => setState(() => _goalKm = km);
+  @override
+  void setGoalMinutes(int minutes) => setState(() => _goalMinutes = minutes);
+
+  @override
+  void dispose() {
+    disposeGoalInput();
+    super.dispose();
+  }
 
   late final Set<String> _selected = {...widget.preselected};
   int _day = 0;
@@ -94,7 +121,15 @@ class _TogetherNewPageState extends State<TogetherNewPage> {
     });
     try {
       if (widget.quick) {
-        final id = await _store.startNow(chosen);
+        final id = await _store.startNow(
+          chosen,
+          goalKm: _mode == RunningMode.distanceGoal ? _goalKm : 0,
+          goalMinutes: _mode == RunningMode.timeGoal ? _goalMinutes : 0,
+        );
+        if (!mounted) return;
+        // 요청을 보냈으니 알림 허용을 아직 묻지 않았으면 안내하고 묻습니다(친구의 답을 알림으로 받는 것은 아니고,
+        // 다음에 내가 요청을 받을 때를 위해서입니다).
+        await PushService.instance.maybeAsk(context);
         if (!mounted) return;
         await Navigator.of(context).pushReplacement(
           MaterialPageRoute<void>(
@@ -107,7 +142,8 @@ class _TogetherNewPageState extends State<TogetherNewPage> {
         );
         return;
       }
-      await _store.create(chosen, _when, _km);
+      await _store.create(chosen, _when, _km.toDouble());
+      if (mounted) await PushService.instance.maybeAsk(context);
       if (mounted) Navigator.pop(context);
     } on FriendException catch (e) {
       if (mounted) setState(() => _error = e.message);
@@ -135,7 +171,7 @@ class _TogetherNewPageState extends State<TogetherNewPage> {
       final day = _days[_day];
       return Scaffold(
         backgroundColor: AppColors.background,
-        appBar: friendAppBar(context, quick ? '지금 바로 같이 뛰기' : '함께 달리기 약속'),
+        appBar: friendAppBar(context, quick ? '친구와 함께 달리기' : '함께 달리기 약속'),
         bottomNavigationBar: SafeArea(
           minimum: const EdgeInsets.fromLTRB(24, 8, 24, 16),
           child: Column(
@@ -151,7 +187,7 @@ class _TogetherNewPageState extends State<TogetherNewPage> {
                 label: _sending
                     ? '보내는 중이에요'
                     : quick
-                    ? '같이 뛰자고 보내기'
+                    ? '요청 보내기'
                     : '약속 보내기',
                 filled: true,
                 onPressed: canSend ? () => _send(chosen) : null,
@@ -159,155 +195,190 @@ class _TogetherNewPageState extends State<TogetherNewPage> {
             ],
           ),
         ),
-        body: ListView(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.screenHorizontal,
-            20,
-            AppSpacing.screenHorizontal,
-            AppSpacing.space6,
-          ),
-          children: [
-            _title('누구와 달릴까요?'),
-            const SizedBox(height: 14),
-            if (friends.isEmpty)
-              Text(
-                widget.friends.loading ? '불러오는 중이에요' : '먼저 친구를 추가해주세요',
-                style: TextStyle(color: AppColors.textSecondary),
-              )
-            else
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final f in friends)
-                    FriendChoice(
-                      person: f,
-                      selected: _selected.contains(f.uid),
-                      onTap: () => _toggle(f.uid),
-                    ),
-                ],
+        body: LayoutBuilder(
+          builder: (context, box) => ListView(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.screenHorizontal,
+              20,
+              AppSpacing.screenHorizontal,
+              AppSpacing.space6,
+            ),
+            children: [
+              // '친구와 함께 달리기'는 목표 칸이 화면 위에서 30% 아래쯤에서 시작하게 친구 칸 높이를 채웁니다
+              // (친구가 많아 더 길면 그 아래에 이어서, 2026-12-11).
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: quick ? box.maxHeight * 0.3 : 0,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _title('누구와 달릴까요?'),
+                    const SizedBox(height: 14),
+                    if (friends.isEmpty)
+                      Text(
+                        widget.friends.loading ? '불러오는 중이에요' : '먼저 친구를 추가해주세요',
+                        style: TextStyle(color: AppColors.textSecondary),
+                      )
+                    else
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final f in friends)
+                            FriendChoice(
+                              person: f,
+                              selected: _selected.contains(f.uid),
+                              onTap: () => _toggle(f.uid),
+                            ),
+                        ],
+                      ),
+                  ],
+                ),
               ),
-            if (!quick) ...[
-              const SizedBox(height: 28),
-              _title('날짜'),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  for (final (i, d) in _days.indexed) ...[
-                    if (i > 0) const SizedBox(width: 4),
-                    Expanded(
-                      child: _DayChoice(
-                        day: d,
-                        selected: i == _day,
-                        busy: busyDays.contains(d),
-                        onTap: () => setState(() => _day = i),
+              if (quick) ...[
+                const SizedBox(height: 28),
+                _title('목표를 정해주세요'),
+                const SizedBox(height: 14),
+                RunningModeSegment(
+                  selected: _mode,
+                  onChanged: (mode) {
+                    closeGoalKeypad();
+                    setState(() => _mode = mode);
+                  },
+                ),
+                if (_mode != RunningMode.free) goalPicker(),
+                if (goalNotice case final notice?) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    notice,
+                    style: TextStyle(fontSize: 12, color: AppColors.error),
+                  ),
+                ],
+                if (goalEditing) goalKeypad(),
+              ],
+              if (!quick) ...[
+                const SizedBox(height: 28),
+                _title('날짜'),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    for (final (i, d) in _days.indexed) ...[
+                      if (i > 0) const SizedBox(width: 4),
+                      Expanded(
+                        child: _DayChoice(
+                          day: d,
+                          selected: i == _day,
+                          busy: busyDays.contains(d),
+                          onTap: () => setState(() => _day = i),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 26),
+                _title('시간'),
+                const SizedBox(height: 10),
+                InkWell(
+                  onTap: _pickTime,
+                  child: Container(
+                    height: 46,
+                    decoration: BoxDecoration(
+                      border: Border(
+                        bottom: BorderSide(color: AppColors.borderControl),
                       ),
                     ),
-                  ],
-                ],
-              ),
-              const SizedBox(height: 26),
-              _title('시간'),
-              const SizedBox(height: 10),
-              InkWell(
-                onTap: _pickTime,
-                child: Container(
-                  height: 46,
-                  decoration: BoxDecoration(
-                    border: Border(
-                      bottom: BorderSide(color: AppColors.borderControl),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            clockText(_when),
+                            style: const TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                        Icon(
+                          Icons.schedule,
+                          size: 20,
+                          color: AppColors.textSecondary,
+                        ),
+                      ],
                     ),
+                  ),
+                ),
+                if (inPast) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    '지난 시간이에요. 다른 시간을 골라주세요',
+                    style: TextStyle(fontSize: 12, color: AppColors.error),
+                  ),
+                ],
+                const SizedBox(height: 26),
+                _title('목표 거리'),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    for (final (i, km) in Together.kmOptions.indexed) ...[
+                      if (i > 0) const SizedBox(width: 8),
+                      Expanded(
+                        child: FriendPillButton(
+                          label: '$km km',
+                          filled: km == _km,
+                          onPressed: () => setState(() => _km = km),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 24),
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: AppColors.surface,
+                    borderRadius: const BorderRadius.all(Radius.circular(20)),
+                    border: Border.all(color: AppColors.divider),
                   ),
                   child: Row(
                     children: [
-                      Expanded(
-                        child: Text(
-                          clockText(_when),
-                          style: const TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ),
                       Icon(
-                        Icons.schedule,
-                        size: 20,
+                        Icons.calendar_today_outlined,
                         color: AppColors.textSecondary,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${day.month}월 ${day.day}일 (${weekdayLetter(day)}) '
+                              '${clockText(_when)} · $_km km',
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              chosen.isEmpty
+                                  ? '함께 달릴 친구를 골라주세요'
+                                  : '${chosen.map((f) => f.name).join(', ')} 님에게 약속을 보내요',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
                 ),
-              ),
-              if (inPast) ...[
-                const SizedBox(height: 8),
-                Text(
-                  '지난 시간이에요. 다른 시간을 골라주세요',
-                  style: TextStyle(fontSize: 12, color: AppColors.error),
-                ),
               ],
-              const SizedBox(height: 26),
-              _title('목표 거리'),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  for (final (i, km) in Together.kmOptions.indexed) ...[
-                    if (i > 0) const SizedBox(width: 8),
-                    Expanded(
-                      child: FriendPillButton(
-                        label: '$km km',
-                        filled: km == _km,
-                        onPressed: () => setState(() => _km = km),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-              const SizedBox(height: 24),
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: const BorderRadius.all(Radius.circular(20)),
-                  border: Border.all(color: AppColors.divider),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.calendar_today_outlined,
-                      color: AppColors.textSecondary,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${day.month}월 ${day.day}일 (${weekdayLetter(day)}) '
-                            '${clockText(_when)} · $_km km',
-                            style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            chosen.isEmpty
-                                ? '함께 달릴 친구를 골라주세요'
-                                : '${chosen.map((f) => f.name).join(', ')} 님에게 약속을 보내요',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
             ],
-          ],
+          ),
         ),
       );
     },

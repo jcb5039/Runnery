@@ -381,6 +381,59 @@ void main() {
       expect(find.text('박하은 님이 들어왔어요'), findsOneWidget);
     });
 
+    // 2026-12-11: 아래 친구 탭 빨간 점이 크루 채팅 때문이면 친구 화면의 '크루' 칸에도 점이 보여요.
+    testWidgets('안 읽은 크루 채팅이 있으면 크루 칸에 빨간 점, 읽으면 사라져요', (tester) async {
+      late String id;
+      await tester.runAsync(() async {
+        id = await crewStore.create('반포 저녁런', [haeun]);
+        final b = storeFor(haeun)..start();
+        await settle();
+        await b.accept(b.invites.single);
+        await b.send(id, '오늘 8시 어때요?');
+        await crewStore.refresh();
+        await settle();
+      });
+      expect(crewStore.hasUnread, isTrue);
+
+      await open(tester);
+      expect(find.byKey(const ValueKey('crew-tab-dot')), findsOneWidget);
+      // 함께 달리기 칸으로 가도 '크루' 칸의 점은 그대로예요.
+      await tester.tap(find.text('함께 달리기'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('crew-tab-dot')), findsOneWidget);
+
+      await tester.runAsync(() async {
+        await crewStore.markRead(id);
+        await crewStore.refresh();
+        await settle();
+      });
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('crew-tab-dot')), findsNothing);
+    });
+
+    // 2026-12-11: 처음엔 최근 50개만 불러오고, 맨 위까지 올리면 버튼 없이 50개씩 더 불러와요.
+    testWidgets('채팅방 맨 위까지 올리면 이전 메시지를 저절로 더 불러와요', (tester) async {
+      await tester.runAsync(() async {
+        final id = await crewStore.create('반포 저녁런', const []);
+        for (var i = 1; i <= 70; i++) {
+          await crewStore.send(id, '메시지 $i');
+        }
+        await settle();
+      });
+
+      await open(tester);
+      await tester.tap(find.bySemanticsLabel(RegExp('^반포 저녁런 크루 채팅방')));
+      await tester.pumpAndSettle();
+      expect(find.text('메시지 70'), findsOneWidget);
+      expect(find.text('이전 메시지 보기'), findsNothing);
+      // 맨 위까지 올립니다(새 메시지가 아래인 목록이라 위로 끌어내림).
+      for (var i = 0; i < 30 && find.text('메시지 1').evaluate().isEmpty; i++) {
+        await tester.drag(find.byType(ListView).last, const Offset(0, 600));
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('메시지 1'), findsOneWidget);
+    });
+
     testWidgets('나가자마자 서버 소식이 먼저 와도 채팅방만 닫혀요(검은 화면 방지)', (tester) async {
       await tester.runAsync(() async {
         final id = await crewStore.create('주말 LSD', [haeun]);

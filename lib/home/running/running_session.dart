@@ -366,7 +366,7 @@ class RunningSession extends ChangeNotifier {
   DateTime? _movingLastAt;
   double? _lastGoodSpeed;
 
-  /// 집중 화면 판정용: 0.5초마다 남기는 (시각, 누적 거리). 최근 [RunningConfig.speedWindow]만 둡니다.
+  /// 화면 '시속'과 집중 화면 판정용: 0.5초마다 남기는 (시각, 누적 거리). 최근 [RunningConfig.speedWindow]만 둡니다.
   final List<(DateTime, double)> _distanceSamples = [];
   bool _runningFast = false;
 
@@ -497,7 +497,7 @@ class RunningSession extends ChangeNotifier {
   @visibleForTesting
   void checkRunningFast() => _checkRunningFast();
 
-  /// 최근 [RunningConfig.speedWindow] 동안 늘어난 거리로 달리기 속도인지 판단합니다.
+  /// 최근 [RunningConfig.focusSpeedWindow] 동안 늘어난 거리로 달리기 속도인지 판단합니다(화면 '시속'은 10초 평균).
   /// 좌표가 안 들어와도(멈춰 서면 거리가 안 늘어남) 시간은 흐르므로 속도가 자연스럽게 떨어집니다.
   void _checkRunningFast() {
     final now = _now();
@@ -515,18 +515,28 @@ class RunningSession extends ChangeNotifier {
         now.difference(_distanceSamples[1].$1) >= RunningConfig.speedWindow) {
       _distanceSamples.removeAt(0);
     }
-    final (since, meters) = _distanceSamples.first;
-    final span = now.difference(since);
-    // 시작하거나 다시 시작한 지 얼마 안 돼 창이 덜 찼으면 판단하지 않습니다.
-    if (span < RunningConfig.speedWindow) {
-      _recentSpeedKmh = null;
-      return;
-    }
-    final metersPerMinute =
+    // 분속(m/min): [since] 이후 늘어난 거리로 계산합니다.
+    double perMinute(DateTime since, double meters) =>
         (_meters - meters) /
-        (span.inMilliseconds / Duration.millisecondsPerMinute);
-    _recentSpeedKmh = metersPerMinute * 60 / 1000;
-    final fast = metersPerMinute >= RunningConfig.focusThresholdMetersPerMinute;
+        (now.difference(since).inMilliseconds / Duration.millisecondsPerMinute);
+    // 화면의 '시속'은 최근 [RunningConfig.speedWindow](10초) 평균. 창이 덜 찼으면 보여 주지 않습니다.
+    final (since, meters) = _distanceSamples.first;
+    _recentSpeedKmh = now.difference(since) < RunningConfig.speedWindow
+        ? null
+        : perMinute(since, meters) * 60 / 1000;
+    // 집중 화면 판단은 더 짧은 [RunningConfig.focusSpeedWindow](4초) 평균으로 합니다(2026-12-11).
+    // 시작하거나 다시 시작한 지 그보다 짧으면 판단하지 않습니다.
+    (DateTime, double)? focusFrom;
+    for (final sample in _distanceSamples.reversed) {
+      if (now.difference(sample.$1) >= RunningConfig.focusSpeedWindow) {
+        focusFrom = sample;
+        break;
+      }
+    }
+    if (focusFrom == null) return;
+    final fast =
+        perMinute(focusFrom.$1, focusFrom.$2) >=
+        RunningConfig.focusThresholdMetersPerMinute;
     if (fast) {
       _slowSince = null;
       if (!_runningFast) {

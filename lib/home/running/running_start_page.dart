@@ -18,6 +18,7 @@ import '../../design_system/app_radius.dart';
 import '../../design_system/app_spacing.dart';
 import '../../design_system/app_text_styles.dart';
 import 'calorie_quest.dart';
+import 'friend_glide.dart';
 import 'running_home_page.dart';
 import 'running_live_activity.dart';
 import 'running_voice.dart';
@@ -84,6 +85,10 @@ class _RunningStartPageState extends State<RunningStartPage>
         RunningConfig.defaultWeightKg,
   );
   final _map = JumpMapController();
+
+  /// 함께 달리는 사람의 점을 받은 위치 사이로 천천히 옮깁니다(2026-12-11). 지도는 0.5초마다 다시
+  /// 만들어지고(러닝 시계), 그때마다 지금 그릴 자리를 계산합니다.
+  final _glide = FriendGlide();
 
   /// 내 위치를 따라가는지. 지도를 옮기거나 확대·축소하면 그 자리에 고정하고(저절로 돌아가지 않음),
   /// '현재 위치' 버튼을 누를 때만 다시 따라갑니다. 확대 정도는 러닝을 끝낼 때까지 사용자가 정한 값을 씁니다.
@@ -651,19 +656,29 @@ class _RunningStartPageState extends State<RunningStartPage>
         : LatLng(position.latitude, position.longitude);
     final firstPoint = _session.segments.firstOrNull?.firstOrNull;
     final pausePoint = _session.currentPausePoint;
-    final friends = [
+    final shown = [
       for (final f in _live?.friends ?? const <LiveFriend>[])
-        if (f.run?.position case (final lat, final lng)?)
-          if (_showFriend(f))
-            MapFriend(
-              LatLng(lat, lng),
-              f.name,
-              route: [for (final (a, b) in f.run!.route) LatLng(a, b)],
-              color: switch (f.color) {
-                final i? => crewRunColor(i),
-                null => null,
-              },
-            ),
+        if (f.run?.position case final position?)
+          if (_showFriend(f)) (f, position),
+    ];
+    _glide.retain({for (final (f, _) in shown) f.uid});
+    final friends = [
+      for (final (f, position) in shown)
+        () {
+          _glide.update(f.uid, position, f.run!.route);
+          final (lat, lng) = _glide.at(f.uid) ?? position;
+          final route = f.run!.route.take(_glide.visibleRoute(f.uid));
+          return MapFriend(
+            LatLng(lat, lng),
+            f.name,
+            route: [for (final (a, b) in route) LatLng(a, b)],
+            color: switch (f.color) {
+              final i? => crewRunColor(i),
+              null => null,
+            },
+            tail: true,
+          );
+        }(),
     ];
 
     return JumpMap(
@@ -677,6 +692,8 @@ class _RunningStartPageState extends State<RunningStartPage>
       showLabels: !_focused,
       // 경로가 1초마다 늘어날 때마다 다시 그리면 지명·도로명이 깜빡여 5초마다 그립니다(기록은 그대로 1초마다).
       routeUpdateInterval: const Duration(seconds: 5),
+      // 친구 점은 받은 위치 사이를 천천히 따라가므로 1초마다 옮깁니다(2026-12-11).
+      friendUpdateInterval: const Duration(seconds: 1),
       route: [
         for (final segment in _session.segments)
           [for (final p in segment) p.latLng],

@@ -455,6 +455,63 @@ class CrewPillTabs extends StatelessWidget {
   );
 }
 
+/// 결과 카드가 맨 아래에 따로 올라간 뒤의 원래 모집 카드: '끝난 러닝이에요 · 제목' 한 줄(2026-12-11).
+/// 누르면 기록 보기로 갑니다.
+class _EndedLine extends StatelessWidget {
+  const _EndedLine({required this.title, required this.mine, this.onTap});
+
+  final String title;
+  final bool mine;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.only(
+      topLeft: Radius.circular(mine ? 16 : 4),
+      topRight: Radius.circular(mine ? 4 : 16),
+      bottomLeft: const Radius.circular(16),
+      bottomRight: const Radius.circular(16),
+    );
+    return Material(
+      color: AppColors.card,
+      shape: RoundedRectangleBorder(
+        borderRadius: radius,
+        side: BorderSide(color: AppColors.divider),
+      ),
+      child: InkWell(
+        borderRadius: radius,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              FriendIcon(
+                FriendIconKind.people,
+                size: 14,
+                color: AppColors.textTertiary,
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  '끝난 러닝이에요 · $title',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// 17-10 채팅방의 모집 카드: 제목, 연 사람·시각, 참여한 사람, 인원, 참여 버튼. 모집 문서를 지켜봅니다.
 /// 출발하면 '러닝 진행 중'(버튼 없음), 팀 달리기가 끝나면 [CrewRunDoneCard]로 바뀝니다.
 class CrewRunCard extends StatelessWidget {
@@ -472,9 +529,14 @@ class CrewRunCard extends StatelessWidget {
     this.joining = false,
     this.ending = false,
     this.mine = false,
+    this.opening = false,
   });
 
   final String crewId, runId, title;
+
+  /// 모집을 열 때 올라간 카드면 true. 팀이 끝나 서버가 맨 아래에 결과 카드를 새로 올렸으면([CrewRun.doneCard])
+  /// 이 카드는 한 줄로 줄입니다(2026-12-11). 맨 아래 결과 카드(공유 카드)는 false.
+  final bool opening;
   final DateTime at;
   final CrewStore store;
 
@@ -506,6 +568,14 @@ class CrewRunCard extends StatelessWidget {
     builder: (context, snapshot) {
       final run = snapshot.data;
       final me = store.me?.uid ?? '';
+      // 결과 카드가 맨 아래에 새로 올라갔으면 원래 모집 카드는 한 줄로 줄입니다(2026-12-11).
+      if (run != null && run.isEnded && run.doneCard && opening) {
+        return _EndedLine(
+          title: run.title,
+          mine: mine,
+          onTap: onRecord == null ? null : () => onRecord!(run),
+        );
+      }
       // 팀 달리기가 끝나면 경로 그림과 기록 요약을 담은 작은 카드로 바뀝니다(2026-12-05, 시안 E).
       if (run != null && run.isEnded) {
         return CrewRunDoneCard(

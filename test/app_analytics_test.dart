@@ -39,7 +39,7 @@ void main() {
 
     expect(sender.screens, ['home', 'records', 'profile']);
     if (FriendsFeature.available) {
-      await tester.tap(find.text('친구').last);
+      await tester.tap(find.text('크루 & 친구').last);
       await tester.pump();
       expect(sender.screens.last, 'friends');
     }

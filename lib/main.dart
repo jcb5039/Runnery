@@ -13,7 +13,9 @@ import 'design_system/app_colors.dart';
 import 'design_system/app_theme.dart';
 import 'firebase_options.dart';
 import 'friends/crew/crew_lead_notice.dart';
+import 'account/account_store.dart';
 import 'friends/data/crew_backend.dart';
+import 'notifications/push_service.dart';
 import 'profile/setting/profile_setting.dart';
 import 'record/list/detail/record_detail_page.dart';
 import 'home/running/running_result_page.dart' show MapReachability;
@@ -54,6 +56,14 @@ Future<void> main() async {
   CrewLeadNotice.enabled = true;
   // 결과 지도 바탕에 닿지 않으면 '지도를 불러오지 못했어요'(시안 26-5)를 보여 줍니다.
   MapReachability.enabled = true;
+  // 푸시 알림(앱을 꺼 둔 동안 폰에 뜨는 알림). 위젯 테스트에서는 연결하지 않아 아무 일도 하지 않습니다.
+  PushService.instance = PushService(
+    messenger: FirebasePushMessenger(),
+    tokens: FirestorePushTokens(),
+    uid: () => AccountStore.instance.uid,
+  );
+  // 로그아웃하면 이 폰으로 그 계정의 알림이 더 오지 않게 합니다.
+  AccountStore.instance.beforeLogout = PushService.instance.forget;
   // 첫 화면부터 저장된 화면 모드로 그리도록 설정을 먼저 읽습니다.
   await ProfileSettings.instance.load();
   // 사용 통계: 설정을 읽은 뒤에 켜야 끈 사람의 기록이 나가지 않습니다. 연습 서버로 돌릴 때는 보내지 않습니다.

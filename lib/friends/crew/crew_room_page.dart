@@ -64,6 +64,9 @@ class _CrewRoomPageState extends State<CrewRoomPage> {
   String? _name;
   List<CrewMessage> _messages = const [];
   int _limit = CrewRoomPage.pageSize;
+
+  /// 이전 메시지를 더 불러오는 중이면 true(맨 위에 닿을 때마다 한 번만 부르도록).
+  bool _loadingOlder = false;
   bool _sending = false;
 
   /// 안 되면 누른 곳 가까이에 빨간 글씨로 알립니다('send' 입력 칸 바로 위, 'run:번호' 그 모집 카드 아래).
@@ -99,14 +102,22 @@ class _CrewRoomPageState extends State<CrewRoomPage> {
     _messageSub = _store.messages(widget.id, limit: _limit).listen((list) {
       if (!mounted) return;
       final fresh = list.length != _messages.length;
-      setState(() => _messages = list);
+      setState(() {
+        _messages = list;
+        _loadingOlder = false;
+      });
       unawaited(_store.loadPeople({for (final m in list) m.uid}));
       if (fresh) unawaited(_store.markRead(widget.id));
     }, onError: (Object _) {});
   }
 
+  /// 맨 위까지 올리면 저절로 50개씩 더 불러옵니다(2026-12-11, 예전에는 '이전 메시지 보기' 버튼).
   void _loadOlder() {
-    setState(() => _limit += CrewRoomPage.pageSize);
+    if (!mounted || _loadingOlder) return;
+    setState(() {
+      _loadingOlder = true;
+      _limit += CrewRoomPage.pageSize;
+    });
     _listen();
   }
 
@@ -412,6 +423,7 @@ class _CrewRoomPageState extends State<CrewRoomPage> {
                     ),
                   ),
                   mine: m.uid == me,
+                  opening: m.kind == CrewMessageKind.run,
                 ),
               ),
               NoticeSlot(notices: _notices, id: 'run:${m.runId}'),
@@ -435,16 +447,9 @@ class _CrewRoomPageState extends State<CrewRoomPage> {
       );
     }
     final children = [
+      // 맨 위 칸: 목록이 이 칸을 그리면(맨 위 근처까지 올리면) 이전 메시지를 더 불러옵니다.
       if (_messages.length >= _limit)
-        Center(
-          child: TextButton(
-            onPressed: _loadOlder,
-            child: Text(
-              '이전 메시지 보기',
-              style: TextStyle(color: AppColors.textSecondary),
-            ),
-          ),
-        ),
+        _OlderLoader(key: ValueKey(_limit), onVisible: _loadOlder),
       ...items,
       if (_messages.isEmpty)
         Padding(
@@ -776,6 +781,36 @@ class _BubbleText extends StatelessWidget {
           letterSpacing: -0.15,
           color: AppColors.textPrimary,
         ),
+      ),
+    ),
+  );
+}
+
+/// 채팅방 맨 위의 작은 로딩 표시. 처음 그려질 때(맨 위 근처까지 올렸을 때) [onVisible]을 한 번 부릅니다.
+class _OlderLoader extends StatefulWidget {
+  const _OlderLoader({super.key, required this.onVisible});
+
+  final VoidCallback onVisible;
+
+  @override
+  State<_OlderLoader> createState() => _OlderLoaderState();
+}
+
+class _OlderLoaderState extends State<_OlderLoader> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => widget.onVisible());
+  }
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: SizedBox(
+      width: 20,
+      height: 20,
+      child: CircularProgressIndicator(
+        strokeWidth: 2,
+        color: AppColors.textTertiary,
       ),
     ),
   );

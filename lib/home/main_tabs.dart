@@ -7,9 +7,11 @@ import '../friends/data/crew_store.dart';
 import '../friends/data/friend_store.dart';
 import '../friends/data/together_store.dart';
 import '../friends/friends_feature.dart';
+import '../friends/crew/crew_room_page.dart';
 import '../friends/friends_page.dart';
 import '../friends/notifications/friend_request_banner.dart';
 import '../friends/together/together_invite.dart';
+import '../notifications/push_service.dart';
 import '../profile/profile_main_page.dart';
 import '../record/list/record_list_page.dart';
 import 'home_page.dart';
@@ -44,7 +46,7 @@ class _MainTabsState extends State<MainTabs> {
   static const _tabs = <(String, IconData, String?)>[
     ('홈', Icons.home_outlined, null),
     ('기록', Icons.format_align_left, null),
-    if (FriendsFeature.available) ('친구', Icons.people_outline, null),
+    if (FriendsFeature.available) ('크루 & 친구', Icons.people_outline, null),
     ('내 정보', Icons.person_outline, null),
   ];
 
@@ -95,6 +97,39 @@ class _MainTabsState extends State<MainTabs> {
     AppAnalytics.instance.screen(_screens[_index]);
     // 위치를 아직 묻지 않았으면 처음 한 번 위치정보 사용 안내(시안 25-1)를 보여 줍니다.
     WidgetsBinding.instance.addPostFrameCallback((_) => _welcome());
+    // 푸시 알림: 허용한 폰이면 알림 주소를 서버에 적고, 알림을 눌러 들어왔으면 그 화면으로 갑니다.
+    PushService.instance.tap.addListener(_onPushTap);
+    PushService.instance.start();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _onPushTap());
+  }
+
+  @override
+  void dispose() {
+    PushService.instance.tap.removeListener(_onPushTap);
+    super.dispose();
+  }
+
+  /// 알림을 눌러 들어왔을 때: 크루 & 친구 탭으로 가고, 크루 알림이면 그 채팅방을 엽니다.
+  /// 러닝처럼 다른 화면이 위에 떠 있으면 탭만 바꿔 두고 그 화면은 건드리지 않습니다.
+  void _onPushTap() {
+    final tap = PushService.instance.tap.value;
+    if (tap == null || !mounted) return;
+    PushService.instance.tap.value = null;
+    if (_friends < 0) return;
+    final onTop = ModalRoute.of(context)?.isCurrent ?? true;
+    _go(_friends);
+    final crewId = tap.crewId;
+    if (onTop &&
+        tap.type == 'crew' &&
+        crewId != null &&
+        CrewRoomPage.openRoute(crewId) == null) {
+      Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) =>
+              CrewRoomPage(id: crewId, friends: FriendStore.instance),
+        ),
+      );
+    }
   }
 
   /// 방금 가입했으면 가입 완료(시안 28-1)를 먼저, 끝나지 않은 러닝이 있으면 그다음, 이어서 위치를 아직 묻지 않았으면 위치정보 사용 안내(25-1)를 한 번.

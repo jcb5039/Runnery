@@ -146,7 +146,7 @@ void main() {
         haeun.uid: TogetherStatus.pending,
       },
       startsAt: startsAt,
-      goalKm: goalKm,
+      goalKm: goalKm.toDouble(),
       createdAt: startsAt,
     );
     server
@@ -280,8 +280,96 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('함께 달리기'));
     await tester.pumpAndSettle();
-    expect(find.text('함께 달리기 약속 잡기'), findsOneWidget);
+    expect(find.text('친구와 함께 달리기'), findsOneWidget);
     expect(find.text('지금 바로 같이 뛰기'), findsNothing);
+  });
+
+  // 2026-12-11: 친구가 없으면 함께 달리기 칸에서 먼저 친구를 추가하라고 알려요.
+  testWidgets('친구가 없으면 함께 달리기 칸에 친구 추가 안내가 보여요', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    Future<void> open() async {
+      final friends = FriendStore(
+        backend: server,
+        me: () => minji,
+        clock: () => now,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: FriendsPage(
+            key: UniqueKey(),
+            store: friends,
+            together: storeFor(minji),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('함께 달리기'));
+      await tester.pumpAndSettle();
+    }
+
+    // 친구가 있으면 안내가 없어요.
+    await open();
+    expect(find.text('친구를 추가해야 함께 달리기를 이용할 수 있어요'), findsNothing);
+
+    server.friends[minji.uid] = {};
+    await open();
+    expect(find.text('친구를 추가해야 함께 달리기를 이용할 수 있어요'), findsOneWidget);
+  });
+
+  // 2026-12-11: '친구와 함께 달리기'에서도 혼자 달릴 때처럼 거리·시간 목표를 정해요.
+  testWidgets('친구와 함께 달리기에서 시간·거리 목표를 정해 보내요', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    noLocation(tester);
+    final friends = FriendStore(
+      backend: server,
+      me: () => minji,
+      clock: () => now,
+    );
+    await friends.refresh();
+    Future<void> send(String mode, String preset) async {
+      // 앞에서 연 대기실을 지우려고 앱을 통째로 새로 만듭니다.
+      await tester.pumpWidget(
+        MaterialApp(
+          key: UniqueKey(),
+          home: TogetherNewPage(
+            friends: friends,
+            store: storeFor(minji),
+            quick: true,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('목표를 정해주세요'), findsOneWidget);
+      await tester.tap(find.text('박하은'));
+      await tester.tap(find.text(mode));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(preset));
+      await tester.pump();
+      await tester.tap(find.text('요청 보내기'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TogetherLobbyPage), findsOneWidget);
+    }
+
+    await send('시간 목표', '1시간');
+    final timed = server.togetherById.values.last;
+    expect(timed.goalMinutes, 60);
+    expect(timed.goalKm, 0);
+    expect(timed.now, isTrue);
+    expect(timed.isQuick, isTrue);
+    expect(timed.goalLabel, '목표 1시간');
+
+    await send('거리 목표', '10 km');
+    final far = server.togetherById.values.last;
+    expect(far.goalKm, 10);
+    expect(far.goalMinutes, 0);
+    expect(far.isQuick, isTrue);
+    expect(far.goalLabel, '목표 10 km');
   });
 
   // 탭에서는 뺐지만, 바로 같이 뛰기 화면 자체는 남아 있어 따로 확인합니다.
@@ -311,12 +399,12 @@ void main() {
     expect(find.text('목표 거리'), findsNothing);
     await tester.tap(find.text('박하은'));
     await tester.pump();
-    await tester.tap(find.text('같이 뛰자고 보내기'));
+    await tester.tap(find.text('요청 보내기'));
     await tester.pumpAndSettle();
 
     expect(server.togetherById['t1']!.goalKm, 0);
     expect(find.byType(TogetherLobbyPage), findsOneWidget);
-    expect(find.text('지금 바로 같이 뛰기'), findsOneWidget);
+    expect(find.text('친구와 함께 달리기'), findsOneWidget);
     expect(
       find.text('목표 없이 자유롭게 · 시작을 누르면 대기실에 있는 모두가 함께 출발해요'),
       findsOneWidget,
@@ -350,7 +438,7 @@ void main() {
       TogetherStatus.accepted,
     );
     expect(find.byType(TogetherLobbyPage), findsOneWidget);
-    expect(find.text('지금 바로 같이 뛰기'), findsOneWidget);
+    expect(find.text('친구와 함께 달리기'), findsOneWidget);
   });
 
   testWidgets('a scheduled invite pops up once and can be accepted', (
@@ -392,6 +480,32 @@ void main() {
     await server.setTogetherReady('t2', minji.uid, ready: true);
     await tester.pumpAndSettle();
     expect(find.text('나중에'), findsNothing);
+  });
+
+  // 2026-12-11: 받은 약속은 화면 위쪽 배너로 내려오고, 답이 없으면 15초 뒤 저절로 올라가요.
+  testWidgets('받은 약속 배너는 답이 없으면 저절로 올라가고 받은 요청에 남아요', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final b = storeFor(haeun);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: TogetherInviteListener(store: b, child: const Scaffold()),
+      ),
+    );
+    await tester.pump();
+    await storeFor(minji).create([haeun], at, 5);
+    await tester.pumpAndSettle();
+    final title = find.text('김민지 님이 함께 달리자고 해요');
+    expect(title, findsOneWidget);
+    // 화면 위쪽에 있어요.
+    expect(tester.getTopLeft(title).dy, lessThan(200));
+
+    await tester.pump(bannerFor + const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(title, findsNothing);
+    expect(b.requests.single.id, 't1');
   });
 
   testWidgets('together tab accepts a request and shows records', (

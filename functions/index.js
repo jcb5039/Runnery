@@ -542,6 +542,7 @@ async function applyRunLevel(uid, crewId, action, data) {
     // 크루 문서에 함께 쓸 것: 채팅방 마지막 메시지, 큰 모집의 조 이름(다음 큰 모집에 미리 채움).
     // 한 트랜잭션에서 같은 문서를 두 번 쓰지 않게 한 번에 씁니다.
     const crewUpdate = {};
+    if (endedRun) crewUpdate.lastMessage = postDoneCard(t, crewRef, runRef.id, endedRun);
     if (result.message) {
       t.set(crewRef.collection('messages').doc(), {
         uid,
@@ -778,6 +779,24 @@ async function readLiveSeen(runId, run) {
  * 판단 결과를 씁니다: 모집 문서, 풀어 줄 사람(clears, 미리 확인한 사람만), 서버가 지켜볼 출발한 모집 목록
  * (crewActiveRuns: 5분마다 팀 끝내기 넘기기·자동 종료를 살피는 데 씁니다).
  */
+/**
+ * 팀 러닝이 끝난 순간 채팅방 맨 아래에 결과 카드를 새로 올립니다(2026-12-11 사용자 결정). 모집을 연 사람의
+ * 말풍선으로, '크루 채팅방에 공유'와 같은 카드(kind: 'share')라 예전 앱에서는 글로 보입니다. 예전에는 모집을 열 때
+ * 올라간 카드가 그 자리에서 결과 카드로 바뀌기만 해서, 그 뒤 채팅이 쌓이면 위로 밀려 안 보였습니다.
+ * 크루 문서에 적을 마지막 메시지(채팅 목록 미리보기)를 돌려줍니다(한 트랜잭션에서 크루 문서를 한 번만 쓰도록).
+ */
+function postDoneCard(t, crewRef, runId, run) {
+  const text = `러닝이 끝났어요: ${run.title || ''}`.slice(0, 100);
+  t.set(crewRef.collection('messages').doc(), {
+    uid: run.host,
+    kind: 'share',
+    runId,
+    text,
+    createdAt: FieldValue.serverTimestamp(),
+  });
+  return { uid: run.host, text, at: FieldValue.serverTimestamp() };
+}
+
 function writeRun(t, db, crewId, runRef, result, clears) {
   // 닫힌 모집(팀장이 대기실을 나감)은 남기지 않고 지웁니다. 채팅방의 카드는 트랜잭션 뒤에 지웁니다.
   if (result.run && result.run.status === 'closed') t.delete(runRef);
@@ -819,7 +838,13 @@ exports.crewRunTick = onSchedule({ region: REGION, schedule: 'every 5 minutes', 
           const snap = await t.get(db.collection('crewRunners').doc(who));
           if (snap.exists && snap.get('runId') === runId) clears.push(who);
         }
+        // 크루가 지워졌으면 결과 카드는 올리지 않고 모집만 끝냅니다(읽기는 쓰기보다 먼저).
+        const crewRef = db.collection('crews').doc(crewId);
+        const crewAlive = endedRun ? (await t.get(crewRef)).exists : false;
         writeRun(t, db, crewId, runRef, result, clears);
+        if (endedRun && crewAlive) {
+          t.update(crewRef, { lastMessage: postDoneCard(t, crewRef, runId, endedRun) });
+        }
       });
     } catch (e) {
       logger.error('크루 모집 살피기 실패', crewId, runId, e);
@@ -877,3 +902,114 @@ async function cleanupLive(db) {
     }
   }
 }
+
+// ───────── 푸시 알림(2026-12-11) ─────────
+// 앱을 꺼 둔 동안에도 폰에 뜨는 알림입니다. 문구와 받는 사람은 push.js가 정하고 여기서는 읽고 보내기만 합니다.
+// 폰 주소(토큰)는 users/{uid}/private/push 에 본인만 적습니다. 주제(topic) 구독은 누구나 할 수 있어서 쓰지 않습니다.
+
+const { onDocumentCreated, onDocumentUpdated } = require('firebase-functions/v2/firestore');
+const { getMessaging } = require('firebase-admin/messaging');
+const push = require('./push');
+
+/** 다른 사람에게 보이는 닉네임. 없으면 [fallback]. */
+async function nicknameOf(uid, fallback) {
+  if (!uid) return fallback;
+  try {
+    const d = (await getFirestore().doc(`profiles/${uid}`).get()).data();
+    const name = d && (d.name || d.id);
+    return typeof name === 'string' && name ? name : fallback;
+  } catch (e) {
+    return fallback;
+  }
+}
+
+/** [p](push.js가 만든 알림)를 받는 사람들의 폰으로 보냅니다. 실패해도 던지지 않습니다(알림은 다시 보내지 않음). */
+async function sendPush(p) {
+  if (!p || !p.to.length) return;
+  try {
+    const db = getFirestore();
+    const docs = [];
+    for (const part of push.chunk(p.to, 300)) {
+      const snaps = await db.getAll(...part.map((uid) => db.doc(`users/${uid}/private/push`)));
+      snaps.forEach((s, i) => {
+        if (s.exists) docs.push({ uid: part[i], tokens: s.data().tokens });
+      });
+    }
+    const sent = push.collectTokens(docs);
+    if (!sent.length) return;
+    // 연습 서버에서는 진짜 폰으로 보내지 않습니다.
+    if (process.env.FUNCTIONS_EMULATOR === 'true') {
+      logger.info('푸시(연습 서버라 보내지 않음)', p.data && p.data.type, sent.length);
+      return;
+    }
+    for (const part of push.chunk(sent, push.SEND_CHUNK)) {
+      const result = await getMessaging().sendEachForMulticast(
+        push.fcmMessage(p, part.map((s) => s.token)),
+      );
+      // 앱을 지웠거나 바뀐 폰 주소는 지워 다음부터 보내지 않습니다.
+      const dead = push.deadTokens(part, result.responses);
+      await Promise.all(
+        Object.entries(dead).map(([uid, tokens]) =>
+          db
+            .doc(`users/${uid}/private/push`)
+            .update({ tokens: FieldValue.arrayRemove(...tokens) })
+            .catch(() => {}),
+        ),
+      );
+    }
+  } catch (e) {
+    logger.error('푸시 보내기 실패', p.data && p.data.type, e);
+  }
+}
+
+/** 함께 달리기 요청을 받은 친구에게. */
+exports.pushTogether = onDocumentCreated(
+  { document: 'together/{id}', region: REGION, maxInstances: 10 },
+  async (event) => {
+    const t = event.data && event.data.data();
+    if (!t) return;
+    await sendPush(push.togetherPush(event.params.id, t, await nicknameOf(t.host, '친구')));
+  },
+);
+
+/** 크루 채팅방의 새 글(알림을 끈 사람 제외)과 함께 달리기 모집 열림. */
+exports.pushCrewMessage = onDocumentCreated(
+  { document: 'crews/{crewId}/messages/{id}', region: REGION, maxInstances: 20 },
+  async (event) => {
+    const msg = event.data && event.data.data();
+    if (!msg || (msg.kind !== 'text' && msg.kind !== 'run')) return;
+    const db = getFirestore();
+    const crewRef = db.doc(`crews/${event.params.crewId}`);
+    const crew = (await crewRef.get()).data();
+    if (!crew) return;
+    let muted = [];
+    if (msg.kind === 'text') {
+      const off = await crewRef.collection('members').where('muted', '==', true).get();
+      muted = off.docs.map((d) => d.id);
+    }
+    await sendPush(
+      push.messagePush(event.params.crewId, crew, msg, await nicknameOf(msg.uid, '크루원'), muted),
+    );
+  },
+);
+
+/** 크루 초대를 받은 사람에게. */
+exports.pushCrewInvite = onDocumentCreated(
+  { document: 'crewInvites/{id}', region: REGION, maxInstances: 10 },
+  async (event) => {
+    const invite = event.data && event.data.data();
+    if (!invite) return;
+    await sendPush(push.invitePush(invite, await nicknameOf(invite.from, '친구')));
+  },
+);
+
+/** 크루 공지가 바뀌면 크루원에게. 크루 문서는 채팅 한 줄마다 바뀌어서 대부분 아무것도 읽지 않고 끝납니다. */
+exports.pushCrewNotice = onDocumentUpdated(
+  { document: 'crews/{crewId}', region: REGION, maxInstances: 20 },
+  async (event) => {
+    if (!event.data) return;
+    await sendPush(
+      push.noticePush(event.params.crewId, event.data.before.data(), event.data.after.data()),
+    );
+  },
+);
