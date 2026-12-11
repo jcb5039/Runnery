@@ -75,7 +75,7 @@
 		<true/>
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>테스트용 서버에 연결하기 위해 같은 와이파이의 기기에 접속해요.</string>
+	<string>같은 와이파이에 있는 기기와 연결하기 위해 로컬 네트워크를 사용해요.</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>러닝 중 애플워치에서 심박을 보여 주려고 건강 데이터를 읽어요.</string>
 	<key>NSHealthUpdateUsageDescription</key>
@@ -121,13 +121,6 @@
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
-		<string>UIInterfaceOrientationLandscapeLeft</string>
-		<string>UIInterfaceOrientationLandscapeRight</string>
-	</array>
-	<key>UISupportedInterfaceOrientations~ipad</key>
-	<array>
-		<string>UIInterfaceOrientationPortrait</string>
-		<string>UIInterfaceOrientationPortraitUpsideDown</string>
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
