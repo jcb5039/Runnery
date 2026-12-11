@@ -22,6 +22,7 @@ import 'running_home_page.dart';
 import 'running_live_activity.dart';
 import 'running_voice.dart';
 import 'running_watch_link.dart';
+import 'run_draft.dart';
 import 'running_result_page.dart';
 import '../../friends/data/record_share.dart';
 import '../../friends/crew/crew_run_pages.dart'
@@ -144,6 +145,7 @@ class _RunningStartPageState extends State<RunningStartPage>
       ..addListener(_announceKm)
       ..addListener(_announceAutoPause)
       ..addListener(_checkFocus)
+      ..addListener(_saveDraft)
       ..start();
     if (widget.togetherId case final id?) {
       _live = TogetherLive(id)..start();
@@ -178,8 +180,11 @@ class _RunningStartPageState extends State<RunningStartPage>
       );
     _loadQuestBase();
     _lifecycle = AppLifecycleListener(
-      onStateChange: (state) =>
-          _session.diagnostics.event('app', {'state': state.name}),
+      onStateChange: (state) {
+        _session.diagnostics.event('app', {'state': state.name});
+        // 앱이 뒤로 가면 바로 적어 둡니다. 뒤에 있는 동안 iOS가 앱을 끌 수 있습니다.
+        if (state != AppLifecycleState.resumed) _saveDraft(force: true);
+      },
     );
   }
 
@@ -196,6 +201,13 @@ class _RunningStartPageState extends State<RunningStartPage>
     _focus.dispose();
     super.dispose();
   }
+
+  /// 앱이 꺼져도 다음에 되살릴 수 있게 지금까지의 기록을 적어 둡니다(10초마다, 상태가 바뀔 때).
+  void _saveDraft({bool force = false}) => RunDraft.instance.update(
+    _session,
+    force: force,
+    crewName: widget.crewRun?.crewName,
+  );
 
   /// 지도에 그릴 함께 달리는 사람.
   /// 크루: 거리와 상관없이 모두, 먼저 끝낸 팀원도 끝난 자리까지 그립니다(멀면 화면 밖이라 지도를 움직여 봐요).
@@ -516,6 +528,7 @@ class _RunningStartPageState extends State<RunningStartPage>
         while (mounted) {
           try {
             await RunningRecordStore.instance.save(saved);
+            unawaited(RunDraft.instance.clear());
             RecordPlaces.instance.fill(RunningRecordStore.instance, [saved]);
             // 결과 화면을 보는 동안 목록용 지도 사진을 미리 만들어, 목록에 들어가면 바로 보이게 합니다.
             RouteThumbnails.instance.get(saved);
@@ -588,6 +601,7 @@ class _RunningStartPageState extends State<RunningStartPage>
         );
       case _EndAction.discard:
         _session.finish();
+        unawaited(RunDraft.instance.clear());
         Navigator.of(context).pop();
       case _EndAction.keepRunning || null:
         _ending = false;

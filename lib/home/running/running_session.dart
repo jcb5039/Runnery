@@ -619,6 +619,11 @@ class RunningSession extends ChangeNotifier {
   RunningRecord finish() {
     _stop();
     _status = RunningStatus.finished;
+    return snapshot();
+  }
+
+  /// 지금까지의 기록. GPS는 그대로 두고 러닝도 계속합니다(앱이 꺼질 때를 대비한 임시 기록, run_draft.dart).
+  RunningRecord snapshot() {
     return RunningRecord(
       startedAt: _startedAt ?? DateTime.now(),
       endedAt: DateTime.now(),

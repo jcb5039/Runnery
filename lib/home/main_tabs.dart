@@ -13,6 +13,7 @@ import '../friends/together/together_invite.dart';
 import '../profile/profile_main_page.dart';
 import '../record/list/record_list_page.dart';
 import 'home_page.dart';
+import 'running/run_recovery.dart';
 import 'running/location_permission.dart';
 import '../account/account_store.dart';
 import '../login/sign_up/sign_up_done.dart';
@@ -96,7 +97,7 @@ class _MainTabsState extends State<MainTabs> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _welcome());
   }
 
-  /// 방금 가입했으면 가입 완료(시안 28-1)를 먼저, 이어서 위치를 아직 묻지 않았으면 위치정보 사용 안내(25-1)를 한 번.
+  /// 방금 가입했으면 가입 완료(시안 28-1)를 먼저, 끝나지 않은 러닝이 있으면 그다음, 이어서 위치를 아직 묻지 않았으면 위치정보 사용 안내(25-1)를 한 번.
   Future<void> _welcome() async {
     final account = AccountStore.instance;
     if (account.justSignedUp) {
@@ -108,6 +109,8 @@ class _MainTabsState extends State<MainTabs> {
         ),
       );
     }
+    // 지난번 러닝 중에 앱이 꺼졌으면 그 기록을 어떻게 할지 묻습니다.
+    if (mounted) await maybeRecoverRun(context);
     if (mounted && MainTabs.showLocationIntro) {
       await maybeShowLocationIntro(context);
     }
