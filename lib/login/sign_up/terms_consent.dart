@@ -105,7 +105,7 @@ class _TermsConsentPageState extends State<TermsConsentPage> {
                     Semantics(
                       header: true,
                       child: Text(
-                        '점프 이용에\n동의해 주세요',
+                        '점프 이용에\n동의해주세요',
                         style: pretendard.copyWith(
                           fontWeight: FontWeight.w700,
                           fontSize: 28,

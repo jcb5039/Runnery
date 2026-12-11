@@ -165,7 +165,7 @@ void main() {
           isA<FriendException>().having(
             (e) => e.message,
             'message',
-            '코드를 다시 확인해 주세요',
+            '코드를 다시 확인해주세요',
           ),
         ),
       );
@@ -175,7 +175,7 @@ void main() {
           isA<FriendException>().having(
             (e) => e.message,
             'message',
-            '코드 6자리를 확인해 주세요',
+            '코드 6자리를 확인해주세요',
           ),
         ),
       );
@@ -336,14 +336,14 @@ void main() {
       await tester.pump();
       expect(tester.widget<FilledButton>(button).onPressed, isNotNull);
 
-      expect(find.text('골라 주세요'), findsOneWidget);
+      expect(find.text('골라주세요'), findsOneWidget);
       await tester.tap(find.text('박하은'));
       await tester.pump();
       expect(find.text('1명 골랐어요'), findsOneWidget);
       await tester.tap(find.widgetWithText(FilledButton, '1명 초대하고 크루 만들기'));
       await tester.pumpAndSettle();
 
-      expect(find.text('첫 메시지를 보내 보세요'), findsOneWidget);
+      expect(find.text('첫 메시지를 보내보세요'), findsOneWidget);
       expect(crews.invitesById.values.single.to, haeun.uid);
       final info = crews.crewById.values.single.info;
       expect(info.intro, isEmpty);
@@ -646,14 +646,14 @@ void main() {
       await tester.pumpAndSettle();
       // 창 제목과 버튼 두 곳에 같은 이름이 보여요.
       expect(find.text('코드로 참가'), findsNWidgets(2));
-      expect(find.text('코드 6자리를 입력해 주세요'), findsOneWidget);
+      expect(find.text('코드 6자리를 입력해주세요'), findsOneWidget);
 
       // 틀린 코드면 안내가 떠요.
       await tester.enterText(find.byType(TextField), 'zzzzzz');
       await tester.pump();
       await tester.tap(find.widgetWithText(FilledButton, '들어가기'));
       await tester.pumpAndSettle();
-      expect(find.text('코드를 다시 확인해 주세요'), findsOneWidget);
+      expect(find.text('코드를 다시 확인해주세요'), findsOneWidget);
 
       // 소문자로 쳐도 대문자로 바뀌어 들어가요.
       await tester.enterText(find.byType(TextField), code.toLowerCase());

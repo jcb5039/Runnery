@@ -181,7 +181,7 @@ class AccountManagePage extends StatelessWidget {
                   Divider(color: AppColors.divider, height: 1),
                   const SizedBox(height: 26),
                   _sectionLabel('회원탈퇴'),
-                  _note('계정을 삭제해요. 삭제한 뒤에는 되돌릴 수 없으니 다음 화면에서 내용을 확인해 주세요.'),
+                  _note('계정을 삭제해요. 삭제한 뒤에는 되돌릴 수 없으니 다음 화면에서 내용을 확인해주세요.'),
                   const SizedBox(height: 4),
                   Semantics(
                     button: true,
@@ -340,7 +340,7 @@ class _AccountDeletePageState extends State<AccountDeletePage> {
                   Semantics(
                     header: true,
                     child: Text(
-                      '탈퇴하기 전에\n확인해 주세요',
+                      '탈퇴하기 전에\n확인해주세요',
                       style: _t(
                         26,
                         weight: FontWeight.w700,
@@ -501,7 +501,7 @@ class _AccountDeleteInfoPageState extends State<AccountDeleteInfoPage> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
               children: [
-                _note('계정을 삭제하기 전에 아래 내용을 확인해 주세요.'),
+                _note('계정을 삭제하기 전에 아래 내용을 확인해주세요.'),
                 const SizedBox(height: 18),
                 for (final (icon, title, body) in AccountDeleteInfoPage.items)
                   Container(

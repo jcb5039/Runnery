@@ -190,7 +190,7 @@ class MapFailView extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                '기록과 경로는 그대로예요.\n인터넷 연결을 확인하고 다시 시도해 주세요.',
+                '기록과 경로는 그대로예요.\n인터넷 연결을 확인하고 다시 시도해주세요.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 13,

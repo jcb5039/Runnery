@@ -392,7 +392,7 @@ class _TogetherLobbyPageState extends State<TogetherLobbyPage> {
                 if (_locationOk == false) ...[
                   const SizedBox(height: 16),
                   Text(
-                    '위치 권한을 허용해야 함께 달릴 수 있어요. 설정에서 위치 권한을 켜 주세요.',
+                    '위치 권한을 허용해야 함께 달릴 수 있어요. 설정에서 위치 권한을 켜주세요.',
                     style: TextStyle(fontSize: 13, color: AppColors.error),
                   ),
                 ],

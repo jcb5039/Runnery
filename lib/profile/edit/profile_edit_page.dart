@@ -84,7 +84,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
 
   // ── 검사 ──────────────────────────────────────────
 
-  String? get _nameError => _name.text.trim().isEmpty ? '이름을 입력해 주세요' : null;
+  String? get _nameError => _name.text.trim().isEmpty ? '이름을 입력해주세요' : null;
 
   bool get _idChanged => _id.text.trim() != _original.id;
 
@@ -95,7 +95,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
   String? get _idError {
     if (!_idChanged) return null;
     final value = _id.text.trim();
-    if (!Nickname.isValid(value)) return '한글, 영문, 숫자, _ 로 2~12자를 입력해 주세요';
+    if (!Nickname.isValid(value)) return '한글, 영문, 숫자, _ 로 2~12자를 입력해주세요';
     if (Nickname.key(value) == _takenId) return '이미 사용 중인 닉네임이에요';
     return null;
   }
@@ -104,7 +104,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
 
   String? get _ageError {
     final age = _ageValue;
-    return age != null && age >= 1 && age <= 120 ? null : '나이를 숫자로 입력해 주세요';
+    return age != null && age >= 1 && age <= 120 ? null : '나이를 숫자로 입력해주세요';
   }
 
   bool get _valid =>
@@ -178,8 +178,8 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
       _notices.show(
         'photo',
         action == _PhotoAction.camera
-            ? '카메라를 열 수 없어요. 설정에서 카메라 접근을 허용해 주세요.'
-            : '사진을 불러올 수 없어요. 설정에서 사진 접근을 허용해 주세요.',
+            ? '카메라를 열 수 없어요. 설정에서 카메라 접근을 허용해주세요.'
+            : '사진을 불러올 수 없어요. 설정에서 사진 접근을 허용해주세요.',
       );
     }
   }
@@ -212,7 +212,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
       }
       return false;
     } catch (_) {
-      if (mounted) _notices.show('save', '저장하지 못했어요. 다시 시도해 주세요');
+      if (mounted) _notices.show('save', '저장하지 못했어요. 다시 시도해주세요');
       return false;
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -286,7 +286,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
             decoration: InputDecoration(
               suffixText: 'kg',
               helperText:
-                  '${_minWeight.round()}~${_maxWeight.round()} kg 사이로 입력해 주세요',
+                  '${_minWeight.round()}~${_maxWeight.round()} kg 사이로 입력해주세요',
             ),
             onSubmitted: (_) => submit(),
           ),

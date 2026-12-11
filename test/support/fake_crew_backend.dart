@@ -374,11 +374,11 @@ class FakeCrewBackend implements CrewBackend {
   @override
   Future<String> joinByCode(String code) async {
     final normal = Crew.normalizeCode(code);
-    if (normal == null) throw const FriendException('코드 6자리를 확인해 주세요');
+    if (normal == null) throw const FriendException('코드 6자리를 확인해주세요');
     final id = crewByCode[normal];
     final c = id == null ? null : crewById[id];
     if (c == null || c.code != normal) {
-      throw const FriendException('코드를 다시 확인해 주세요');
+      throw const FriendException('코드를 다시 확인해주세요');
     }
     // 서버 함수처럼 부른 사람([actor])을 넣습니다.
     final uid = actor;
@@ -634,7 +634,7 @@ class FakeCrewBackend implements CrewBackend {
         if (!run.isBig) throw const FriendException('조가 없는 모집이에요');
         final g = group!;
         if (g < 0 || g >= run.groups.length) {
-          throw const FriendException('조를 다시 골라 주세요');
+          throw const FriendException('조를 다시 골라주세요');
         }
         if (run.groupOf[uid] == g) return run.id;
         final there = run.membersOf(g);

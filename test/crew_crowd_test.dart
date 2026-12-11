@@ -77,7 +77,7 @@ void main() {
       }
     });
 
-    test('계속 바쁘면 몇 번 보낸 뒤 "사람이 몰렸어요. 다시 눌러 주세요"를 보여 줘요', () async {
+    test('계속 바쁘면 몇 번 보낸 뒤 "사람이 몰렸어요. 다시 눌러주세요"를 보여 줘요', () async {
       final id = await openRun();
       crews.busyTimes = 100;
       await expectLater(
@@ -86,7 +86,7 @@ void main() {
           isA<FriendException>().having(
             (e) => e.message,
             'message',
-            '사람이 몰렸어요. 다시 눌러 주세요',
+            '사람이 몰렸어요. 다시 눌러주세요',
           ),
         ),
       );

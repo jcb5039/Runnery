@@ -42,8 +42,8 @@ class ProfileSettings extends ChangeNotifier {
   CalorieQuestPeriod calorieQuestPeriod = CalorieQuestPeriod.daily;
   String countdown = '3초';
 
-  /// 화면 모드. 처음에는 라이트이고, '시스템 설정'이면 아이폰 설정을 따릅니다.
-  String themeMode = '라이트';
+  /// 화면 모드. 처음에는 '시스템 설정'(아이폰 다크 모드를 따름)이라 앱을 켤 때 iOS 시작 화면과 색이 같습니다.
+  String themeMode = '시스템 설정';
 
   /// 위치정보 사용 안내(시안 25-1)를 처음 홈에 들어올 때 이미 보여 줬는지. 한 번만 보여 줍니다.
   bool locationIntroShown = false;

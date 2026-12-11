@@ -21,7 +21,7 @@ void main() {
         }
       }
     }
-    expect(found, isEmpty, reason: '하단 알림 대신 InlineNotice·NoticeSlot을 써 주세요');
+    expect(found, isEmpty, reason: '하단 알림 대신 InlineNotice·NoticeSlot을 써주세요');
   });
 
   testWidgets('그 자리에 안내 글씨가 보였다가 5초 뒤 사라지고, 다시 보이면 바뀌어요', (tester) async {

@@ -450,7 +450,7 @@ class _CrewRoomPageState extends State<CrewRoomPage> {
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 40),
           child: Text(
-            '첫 메시지를 보내 보세요',
+            '첫 메시지를 보내보세요',
             textAlign: TextAlign.center,
             style: TextStyle(color: AppColors.textTertiary),
           ),

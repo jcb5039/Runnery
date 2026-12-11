@@ -73,7 +73,7 @@ class _CrewTeamBannerState extends State<CrewTeamBanner> {
             textColor: const Color(0xFF0B0B0B),
             onPressed: () => _end(context, run, running.length),
           );
-          // 버튼이 처음 보일 때 '크루원이 모두 끝내면 팀 끝내기를 눌러 주세요' 필독 안내를 한 번 띄웁니다.
+          // 버튼이 처음 보일 때 '크루원이 모두 끝내면 팀 끝내기를 눌러주세요' 필독 안내를 한 번 띄웁니다.
           if (!_leadNoticeAsked) {
             _leadNoticeAsked = true;
             WidgetsBinding.instance.addPostFrameCallback((_) {

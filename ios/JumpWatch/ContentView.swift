@@ -98,7 +98,7 @@ struct IdleView: View {
     .alert("위치 권한이 필요해요", isPresented: $locationDenied) {
       Button("확인", role: .cancel) {}
     } message: {
-      Text("워치의 설정 > 개인정보 보호 > 위치 서비스에서 JUMP를 허용해 주세요.")
+      Text("워치의 설정 > 개인정보 보호 > 위치 서비스에서 JUMP를 허용해주세요.")
     }
   }
 }

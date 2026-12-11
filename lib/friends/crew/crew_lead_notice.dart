@@ -117,8 +117,8 @@ class _CrewLeadNoticeDialogState extends State<_CrewLeadNoticeDialog> {
             ),
             Text(
               lobby
-                  ? "러닝이 끝나면 꼭\n'팀 끝내기'를 눌러 주세요"
-                  : "크루원이 모두 러닝을 끝내면\n'팀 끝내기'를 눌러 주세요",
+                  ? "러닝이 끝나면 꼭\n'팀 끝내기'를 눌러주세요"
+                  : "크루원이 모두 러닝을 끝내면\n'팀 끝내기'를 눌러주세요",
               style: TextStyle(
                 fontSize: 21,
                 fontWeight: FontWeight.w800,
@@ -144,7 +144,7 @@ class _CrewLeadNoticeDialogState extends State<_CrewLeadNoticeDialog> {
                         const TextSpan(text: '팀장이 팀 끝내기를 눌러야 오늘 함께 달린 '),
                         TextSpan(text: '크루 기록이 저장돼요.', style: strong),
                         const TextSpan(
-                          text: ' 아직 달리는 크루원이 있으면 모두 끝낸 뒤에 눌러 주세요.',
+                          text: ' 아직 달리는 크루원이 있으면 모두 끝낸 뒤에 눌러주세요.',
                         ),
                       ],
               ),

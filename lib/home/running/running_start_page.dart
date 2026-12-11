@@ -558,7 +558,7 @@ class _RunningStartPageState extends State<RunningStartPage>
                 child: AlertDialog(
                   title: const Text('기록 저장 실패'),
                   content: const Text(
-                    '러닝 기록을 저장하지 못했습니다. 저장 공간을 확인한 후 다시 시도해 주세요.',
+                    '러닝 기록을 저장하지 못했어요. 저장 공간을 확인하고 다시 시도해주세요.',
                   ),
                   actions: [
                     TextButton(

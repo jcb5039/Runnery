@@ -1141,5 +1141,5 @@ class CrewRetryException extends FriendException {
   const CrewRetryException(super.message);
 
   /// 몇 번 다시 보내도 안 될 때 누른 곳 아래에 보여 주는 문구.
-  static const crowded = '사람이 몰렸어요. 다시 눌러 주세요';
+  static const crowded = '사람이 몰렸어요. 다시 눌러주세요';
 }

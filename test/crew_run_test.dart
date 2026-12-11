@@ -321,7 +321,7 @@ void main() {
       await tester.tap(find.byTooltip('함께 시작'));
       await tester.pumpAndSettle();
       expect(find.text('최대 20명까지 함께 달릴 수 있어요'), findsOneWidget);
-      expect(find.text('제목을 입력해 주세요'), findsOneWidget);
+      expect(find.text('제목을 입력해주세요'), findsOneWidget);
       // 제목 창은 채팅방 위로 올라와요(뒤의 채팅 입력 칸 말고 창의 입력 칸).
       await tester.enterText(find.byType(TextField).last, '물빛광장 5 km 같이 뛰어요');
       await tester.pump();
@@ -689,7 +689,7 @@ void main() {
       expect(find.text('최대 60명 · 한 조에 20명까지 함께 달려요'), findsOneWidget);
       await tester.enterText(find.widgetWithText(TextField, '1조'), '상위팀');
       await tester.enterText(
-        find.widgetWithText(TextField, '제목을 입력해 주세요'),
+        find.widgetWithText(TextField, '제목을 입력해주세요'),
         '토요일 한강',
       );
       await tester.pump();
@@ -738,7 +738,7 @@ void main() {
       expect(find.text('참여하면 대기실에서 들어갈 조를 골라요.'), findsOneWidget);
       await tester.tap(find.widgetWithText(FilledButton, '참여'));
       await tester.pumpAndSettle();
-      expect(find.text('들어갈 조를 골라 주세요'), findsOneWidget);
+      expect(find.text('들어갈 조를 골라주세요'), findsOneWidget);
       await tester.tap(find.text('들어가기').last);
       await tester.pumpAndSettle();
       expect(find.text('팀장이 시작하면 함께 출발해요'), findsOneWidget);

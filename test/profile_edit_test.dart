@@ -228,7 +228,7 @@ void main() {
     for (final bad in ['A', 'ㅋㅋ', 'run!']) {
       await tester.enterText(find.byType(TextField).first, bad);
       await tester.pump();
-      expect(find.text('한글, 영문, 숫자, _ 로 2~12자를 입력해 주세요'), findsOneWidget);
+      expect(find.text('한글, 영문, 숫자, _ 로 2~12자를 입력해주세요'), findsOneWidget);
       expect(saveButton(tester).onPressed, isNull);
     }
 

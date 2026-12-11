@@ -190,7 +190,7 @@ void main() {
     expect(find.text('@minji_run · minji@example.com'), findsOneWidget);
     await tester.tap(find.bySemanticsLabel('회원탈퇴 화면 열기'));
     await tester.pumpAndSettle();
-    expect(find.text('탈퇴하기 전에\n확인해 주세요'), findsOneWidget);
+    expect(find.text('탈퇴하기 전에\n확인해주세요'), findsOneWidget);
     // 29-3 계정 삭제 안내: 확인 체크 전에는 누를 수 없어요.
     await tester.tap(find.text('다음'));
     await tester.pumpAndSettle();
