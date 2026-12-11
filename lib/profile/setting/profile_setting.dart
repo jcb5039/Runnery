@@ -149,7 +149,7 @@ class ProfileSettingPage extends StatelessWidget {
     this.onEditProfile,
     this.onChangePassword,
     this.onDeleteAccount,
-    this.passwordNote,
+    this.showPassword = true,
     this.recordShare,
   });
   final ProfileSettings settings;
@@ -157,8 +157,8 @@ class ProfileSettingPage extends StatelessWidget {
   /// 테스트에서만 넣습니다. '친구에게 기록 공유' 스위치가 쓸 공유 담당.
   final RecordShare? recordShare;
 
-  /// 비밀번호를 바꿀 수 없는 이유(예: 소셜 계정). 있으면 '비밀번호 변경'을 눌렀을 때 그 줄 바로 아래에 보여 줍니다.
-  final String? passwordNote;
+  /// '비밀번호 변경' 줄을 보일지. 비밀번호가 없는 소셜 계정(카카오·애플·구글)은 숨깁니다.
+  final bool showPassword;
   final VoidCallback? onLogout;
 
   /// '개인 정보 수정'. 없으면 준비 중 안내를 띄웁니다.
@@ -325,20 +325,21 @@ class ProfileSettingPage extends StatelessWidget {
                 _section('계정'),
                 _row(
                   '개인 정보 수정',
+                  // 비밀번호 줄을 숨기면 이 줄이 계정 칸의 마지막 줄이라 구분선을 뺍니다.
+                  divider: showPassword,
                   onTap: onEditProfile ?? () => _pending(notices, '개인 정보 수정'),
                 ),
                 NoticeSlot(notices: notices, id: '개인 정보 수정'),
                 // 시안의 '알림'은 켜고 끌 알림 설정이 생기면 넣습니다.
-                _row(
-                  '비밀번호 변경',
-                  divider: false,
-                  onTap: switch ((passwordNote, onChangePassword)) {
-                    (final note?, _) => () => notices.show('비밀번호 변경', note),
-                    (null, final change?) => change,
-                    (null, null) => () => _pending(notices, '비밀번호 변경'),
-                  },
-                ),
-                NoticeSlot(notices: notices, id: '비밀번호 변경'),
+                if (showPassword) ...[
+                  _row(
+                    '비밀번호 변경',
+                    divider: false,
+                    onTap:
+                        onChangePassword ?? () => _pending(notices, '비밀번호 변경'),
+                  ),
+                  NoticeSlot(notices: notices, id: '비밀번호 변경'),
+                ],
                 const SizedBox(height: 26),
                 _section('앱 정보'),
                 _row(

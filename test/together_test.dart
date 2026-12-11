@@ -211,7 +211,7 @@ void main() {
       await tester.pump();
       expect(find.text('준비됐어요'), findsNWidgets(2));
 
-      await tester.tap(find.text('함께 시작'));
+      await tester.tap(find.text('달리기 시작'));
       await tester.pump();
       await tester.pump();
       // 혼자 달릴 때와 같은 3·2·1 화면이고, 눌러도 먼저 출발하지 않습니다.

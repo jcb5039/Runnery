@@ -574,23 +574,26 @@ class _CrewRoomPageState extends State<CrewRoomPage> {
           ),
         ),
         const SizedBox(width: 8),
-        Tooltip(
-          message: '보내기',
-          child: Material(
-            color: AppColors.card,
-            shape: const CircleBorder(),
-            child: InkWell(
-              customBorder: const CircleBorder(),
-              onTap: _text.text.trim().isEmpty || _sending ? null : _send,
-              child: SizedBox.square(
-                dimension: 44,
-                child: Center(
-                  child: FriendIcon(
-                    FriendIconKind.send,
-                    size: 20,
-                    color: _text.text.trim().isEmpty
-                        ? AppColors.textTertiary
-                        : AppColors.textPrimary,
+        // 보낸 뒤 이어서 칠 수 있게, 보내기 버튼은 입력칸의 일부로 봐서 키보드를 내리지 않습니다.
+        TextFieldTapRegion(
+          child: Tooltip(
+            message: '보내기',
+            child: Material(
+              color: AppColors.card,
+              shape: const CircleBorder(),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: _text.text.trim().isEmpty || _sending ? null : _send,
+                child: SizedBox.square(
+                  dimension: 44,
+                  child: Center(
+                    child: FriendIcon(
+                      FriendIconKind.send,
+                      size: 20,
+                      color: _text.text.trim().isEmpty
+                          ? AppColors.textTertiary
+                          : AppColors.textPrimary,
+                    ),
                   ),
                 ),
               ),

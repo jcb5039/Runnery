@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jump/design_system/app_theme.dart';
@@ -51,4 +53,29 @@ void main() {
     tester.view.resetPhysicalSize();
     tester.view.resetDevicePixelRatio();
   });
+
+  // 소셜 계정(카카오·애플·구글)은 비밀번호가 없어 '비밀번호 변경' 줄을 숨깁니다.
+  for (final show in [true, false]) {
+    testWidgets(show ? '이메일 계정은 비밀번호 변경 줄이 보인다' : '소셜 계정은 비밀번호 변경 줄이 없다', (
+      tester,
+    ) async {
+      final dir = Directory.systemTemp.createTempSync('jump_setting_');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.dark,
+          home: ProfileSettingPage(
+            settings: ProfileSettings(directory: () async => dir),
+            showPassword: show,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      // 계정 칸 바로 다음 칸까지 내려가 계정 칸의 줄이 모두 그려지게 합니다.
+      await tester.scrollUntilVisible(find.text('서비스 이용약관'), 250);
+      expect(find.text('개인 정보 수정'), findsOneWidget);
+      expect(find.text('비밀번호 변경'), show ? findsOneWidget : findsNothing);
+      expect(tester.takeException(), null);
+    });
+  }
 }

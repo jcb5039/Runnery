@@ -249,10 +249,8 @@ class _ProfileMailPageState extends State<ProfileMailPage> {
                           settings: settings,
                           onEditProfile: _editProfile,
                           onChangePassword: _changePassword,
-                          // 소셜 계정은 비밀번호가 없어 '비밀번호 변경' 줄 아래에 안내만 보여 줍니다.
-                          passwordNote: _account.isSocial
-                              ? '소셜 계정으로 가입해서 비밀번호가 없어요'
-                              : null,
+                          // 소셜 계정(카카오·애플·구글)은 비밀번호가 없어 '비밀번호 변경' 줄을 숨깁니다.
+                          showPassword: !_account.isSocial,
                           onLogout: widget.onLogout ?? _logout,
                           onDeleteAccount: _deleteAccount,
                         ),
