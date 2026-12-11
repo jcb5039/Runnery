@@ -642,6 +642,7 @@ class FirebaseCrewBackend implements CrewBackend {
       createdAt: _time(d['createdAt']),
       startedAt: _time(d['startedAt']),
       endedAt: _time(d['endedAt']),
+      doneCard: d['doneCard'] == true,
       results: {
         if (results is Map)
           for (final MapEntry(:key, :value) in results.entries)

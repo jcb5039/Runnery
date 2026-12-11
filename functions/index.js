@@ -542,6 +542,7 @@ async function applyRunLevel(uid, crewId, action, data) {
     // 크루 문서에 함께 쓸 것: 채팅방 마지막 메시지, 큰 모집의 조 이름(다음 큰 모집에 미리 채움).
     // 한 트랜잭션에서 같은 문서를 두 번 쓰지 않게 한 번에 씁니다.
     const crewUpdate = {};
+    if (endedRun) crewUpdate.lastMessage = postDoneCard(t, crewRef, runRef.id, endedRun);
     if (result.message) {
       t.set(crewRef.collection('messages').doc(), {
         uid,
@@ -778,6 +779,24 @@ async function readLiveSeen(runId, run) {
  * 판단 결과를 씁니다: 모집 문서, 풀어 줄 사람(clears, 미리 확인한 사람만), 서버가 지켜볼 출발한 모집 목록
  * (crewActiveRuns: 5분마다 팀 끝내기 넘기기·자동 종료를 살피는 데 씁니다).
  */
+/**
+ * 팀 러닝이 끝난 순간 채팅방 맨 아래에 결과 카드를 새로 올립니다(2026-12-11 사용자 결정). 모집을 연 사람의
+ * 말풍선으로, '크루 채팅방에 공유'와 같은 카드(kind: 'share')라 예전 앱에서는 글로 보입니다. 예전에는 모집을 열 때
+ * 올라간 카드가 그 자리에서 결과 카드로 바뀌기만 해서, 그 뒤 채팅이 쌓이면 위로 밀려 안 보였습니다.
+ * 크루 문서에 적을 마지막 메시지(채팅 목록 미리보기)를 돌려줍니다(한 트랜잭션에서 크루 문서를 한 번만 쓰도록).
+ */
+function postDoneCard(t, crewRef, runId, run) {
+  const text = `러닝이 끝났어요: ${run.title || ''}`.slice(0, 100);
+  t.set(crewRef.collection('messages').doc(), {
+    uid: run.host,
+    kind: 'share',
+    runId,
+    text,
+    createdAt: FieldValue.serverTimestamp(),
+  });
+  return { uid: run.host, text, at: FieldValue.serverTimestamp() };
+}
+
 function writeRun(t, db, crewId, runRef, result, clears) {
   // 닫힌 모집(팀장이 대기실을 나감)은 남기지 않고 지웁니다. 채팅방의 카드는 트랜잭션 뒤에 지웁니다.
   if (result.run && result.run.status === 'closed') t.delete(runRef);
@@ -819,7 +838,13 @@ exports.crewRunTick = onSchedule({ region: REGION, schedule: 'every 5 minutes', 
           const snap = await t.get(db.collection('crewRunners').doc(who));
           if (snap.exists && snap.get('runId') === runId) clears.push(who);
         }
+        // 크루가 지워졌으면 결과 카드는 올리지 않고 모집만 끝냅니다(읽기는 쓰기보다 먼저).
+        const crewRef = db.collection('crews').doc(crewId);
+        const crewAlive = endedRun ? (await t.get(crewRef)).exists : false;
         writeRun(t, db, crewId, runRef, result, clears);
+        if (endedRun && crewAlive) {
+          t.update(crewRef, { lastMessage: postDoneCard(t, crewRef, runId, endedRun) });
+        }
       });
     } catch (e) {
       logger.error('크루 모집 살피기 실패', crewId, runId, e);

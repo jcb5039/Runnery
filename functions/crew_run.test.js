@@ -137,6 +137,8 @@ test('각자 끝내면 내 기록이 남고, 모두 끝내면 팀 기록도 저�
   assert.deepStrictEqual(r1.lockClear, ['b']);
   const r2 = decide({ ...base, action: 'finish', uid: 'a', run: r1.run, data: { result: { distanceKm: 6, movingSeconds: 2000 } } });
   assert.strictEqual(r2.run.status, 'ended');
+  // 팀이 끝나면 서버가 채팅방 맨 아래에 결과 카드를 새로 올렸다는 표시(앱은 위쪽 원래 카드를 한 줄로 줄임).
+  assert.strictEqual(r2.run.doneCard, true);
   assert.deepStrictEqual(r2.run.team.a, { distanceKm: 6, movingSeconds: 2000, finished: true });
   assert.deepStrictEqual(r2.lockClear, ['a', 'b']);
 });

@@ -157,7 +157,9 @@ function ended(run, live, now) {
   // vote: 2026-12-08에 없앤 종료 투표가 예전 모집 문서에 남아 있으면 지웁니다.
   const { vote: _vote, ...rest } = run;
   return {
-    run: { ...rest, status: 'ended', endedAt: now, team: teamRecord(run, live) },
+    // doneCard: 서버가 채팅방 맨 아래에 결과 카드를 새로 올린 모집(2026-12-11). 앱은 이 표시가 있으면
+    // 위쪽의 원래 모집 카드를 한 줄로 줄입니다(표시가 없는 예전 모집은 원래 카드가 결과 카드로 바뀜).
+    run: { ...rest, status: 'ended', endedAt: now, team: teamRecord(run, live), doneCard: true },
     lockClear: [...(run.members || [])],
     activeClear: true,
   };

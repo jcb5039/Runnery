@@ -298,8 +298,13 @@ class CrewRun {
     this.lead,
     this.groups = const [],
     this.groupOf = const {},
+    this.doneCard = false,
   });
   final String id, crewId;
+
+  /// 팀이 끝날 때 서버가 채팅방 맨 아래에 결과 카드를 새로 올린 모집(2026-12-11). 이 표시가 있으면 위쪽의
+  /// 원래 모집 카드는 한 줄로 줄입니다. 표시가 없는 예전 모집은 원래 카드가 결과 카드로 바뀝니다.
+  final bool doneCard;
 
   /// 큰 모집(20명 넘게)의 조 이름. 비어 있으면 보통 모집(20명까지)입니다. 출발하면 아무도 없는 조는 빠집니다.
   final List<String> groups;

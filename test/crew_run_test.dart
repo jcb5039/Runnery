@@ -622,6 +622,49 @@ void main() {
       expect(shared.runId, runId);
     });
 
+    // 2026-12-11: 팀이 끝나면 서버가 맨 아래에 결과 카드를 새로 올려요(doneCard). 그러면 위쪽 원래 모집
+    // 카드는 '끝난 러닝이에요' 한 줄로 줄고, 결과 카드는 맨 아래 하나만 보여요. 한 줄을 눌러도 기록을 봐요.
+    testWidgets('팀이 끝나 결과 카드가 맨 아래에 올라오면 원래 모집 카드는 한 줄로 줄어요', (tester) async {
+      late String runId;
+      await tester.runAsync(() async {
+        await setUpCrew();
+        runId = await as(
+          minji,
+          () => storeFor(minji).openRun(crewId, '반포대교 한 바퀴'),
+        );
+        crews.runs['$crewId/$runId'] = CrewRun(
+          id: runId,
+          crewId: crewId,
+          host: minji.uid,
+          title: '반포대교 한 바퀴',
+          members: [minji.uid, haeun.uid],
+          status: CrewRunStatus.ended,
+          startedAt: DateTime(2026, 12, 4, 19, 30),
+          endedAt: DateTime(2026, 12, 4, 20, 2),
+          doneCard: true,
+        );
+        // 서버가 올리는 결과 카드와 같은 모양(모집을 연 사람의 공유 카드).
+        await as(
+          minji,
+          () => storeFor(minji).shareRun(crewId, runId, '러닝이 끝났어요: 반포대교 한 바퀴'),
+        );
+      });
+      friends = FriendStore(backend: server, me: () => seojun);
+      store = storeFor(seojun);
+      await open(
+        tester,
+        CrewRoomPage(id: crewId, friends: friends, store: store),
+      );
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pumpAndSettle();
+      expect(find.text('끝난 러닝이에요 · 반포대교 한 바퀴'), findsOneWidget);
+      expect(find.byType(CrewRunDoneCard), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text('끝난 러닝이에요 · 반포대교 한 바퀴'));
+      await tester.pumpAndSettle();
+      expect(find.text('함께 달린 기록'), findsOneWidget);
+    });
+
     // BUG-01(QA.md): 얼굴이 3개 이상이면 카드의 간격 폭이 음수가 되어 화면이 깨졌어요. 최대 20명(2026-12-03).
     for (final n in [3, 5, 10, 16, 20]) {
       for (final status in CrewRunStatus.values) {
