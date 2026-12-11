@@ -598,7 +598,7 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
         setState(() => memo = result);
         widget.onMemoChanged?.call(result);
       } catch (_) {
-        if (mounted) _notices.show(at, '메모를 저장하지 못했어요. 다시 시도해 주세요');
+        if (mounted) _notices.show(at, '메모를 저장하지 못했어요. 다시 시도해주세요');
       }
     }
   }
@@ -638,7 +638,7 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
       await widget.onDelete!();
       if (mounted) Navigator.of(context).pop();
     } catch (_) {
-      if (mounted) _notices.show('top', '기록을 삭제하지 못했어요. 다시 시도해 주세요');
+      if (mounted) _notices.show('top', '기록을 삭제하지 못했어요. 다시 시도해주세요');
     }
   }
 
@@ -748,7 +748,7 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
     if (widget.record == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('기록 상세')),
-        body: const Center(child: Text('선택된 러닝 기록이 없습니다.')),
+        body: const Center(child: Text('선택한 러닝 기록이 없어요')),
       );
     }
     final r = record;
@@ -1094,15 +1094,6 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
                       ),
                       NoticeSlot(notices: _notices, id: 'memo'),
                       const SizedBox(height: 42),
-                      Divider(color: recordLine),
-                      const SizedBox(height: 10),
-                      Text(
-                        '예시 GPS 경로 · 통계 데이터\n실제 GPS 수집 및 계정 저장은 추후 연결됩니다.',
-                        style: recordText(
-                          11,
-                          color: recordMuted,
-                        ).copyWith(height: 1.6),
-                      ),
                     ],
                   ),
                 ),

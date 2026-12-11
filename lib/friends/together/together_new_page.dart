@@ -171,7 +171,7 @@ class _TogetherNewPageState extends State<TogetherNewPage> {
             const SizedBox(height: 14),
             if (friends.isEmpty)
               Text(
-                widget.friends.loading ? '불러오는 중이에요' : '먼저 친구를 추가해 주세요',
+                widget.friends.loading ? '불러오는 중이에요' : '먼저 친구를 추가해주세요',
                 style: TextStyle(color: AppColors.textSecondary),
               )
             else
@@ -241,7 +241,7 @@ class _TogetherNewPageState extends State<TogetherNewPage> {
               if (inPast) ...[
                 const SizedBox(height: 8),
                 Text(
-                  '지난 시간이에요. 다른 시간을 골라 주세요',
+                  '지난 시간이에요. 다른 시간을 골라주세요',
                   style: TextStyle(fontSize: 12, color: AppColors.error),
                 ),
               ],
@@ -292,7 +292,7 @@ class _TogetherNewPageState extends State<TogetherNewPage> {
                           const SizedBox(height: 8),
                           Text(
                             chosen.isEmpty
-                                ? '함께 달릴 친구를 골라 주세요'
+                                ? '함께 달릴 친구를 골라주세요'
                                 : '${chosen.map((f) => f.name).join(', ')} 님에게 약속을 보내요',
                             style: TextStyle(
                               fontSize: 12,

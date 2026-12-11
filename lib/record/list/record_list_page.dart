@@ -100,7 +100,7 @@ class _RecordListPageV2State extends State<RecordListPageV2> {
     }
     setState(() {
       _selected.removeWhere(_deleted.contains);
-      _deleteError = '기록 $failed개를 삭제하지 못했어요. 다시 시도해 주세요';
+      _deleteError = '기록 $failed개를 삭제하지 못했어요. 다시 시도해주세요';
     });
   }
 
@@ -575,7 +575,7 @@ class _RecordListPageV2State extends State<RecordListPageV2> {
               return true;
             } catch (_) {
               if (mounted) {
-                _notices.show(r.id, '기록을 삭제하지 못했어요. 다시 시도해 주세요');
+                _notices.show(r.id, '기록을 삭제하지 못했어요. 다시 시도해주세요');
               }
               return false;
             }

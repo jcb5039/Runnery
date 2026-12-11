@@ -440,7 +440,7 @@ class _CodeSheetState extends State<_CodeSheet> {
             ),
             const SizedBox(height: 8),
             Text(
-              '크루원에게 받은 초대 코드 6자리를 넣어 주세요',
+              '크루원에게 받은 초대 코드 6자리를 넣어주세요',
               style: TextStyle(fontSize: 14, color: AppColors.textSecondary),
             ),
             const SizedBox(height: 16),
@@ -467,7 +467,7 @@ class _CodeSheetState extends State<_CodeSheet> {
                 letterSpacing: 6,
               ),
               decoration: InputDecoration(
-                hintText: '코드 6자리를 입력해 주세요',
+                hintText: '코드 6자리를 입력해주세요',
                 counterText: '',
                 errorText: _error,
                 // 코드 글자(크고 굵고 넓게)와 달리 안내는 보통 글자로 보여 줍니다.

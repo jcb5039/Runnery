@@ -224,7 +224,7 @@ class _FriendListPageState extends State<FriendListPage> {
                   ],
                   const SizedBox(height: 8),
                   Text(
-                    '차단을 풀어도 친구로 돌아오지 않아요. 다시 친구가 되려면 친구 요청을 보내 주세요.',
+                    '차단을 풀어도 친구로 돌아오지 않아요. 다시 친구가 되려면 친구 요청을 보내주세요.',
                     style: TextStyle(
                       fontSize: 12,
                       height: 1.5,
@@ -444,7 +444,7 @@ class _MenuSheet extends StatelessWidget {
       FriendMenuItem(
         icon: FriendIconKind.report,
         title: '신고하기',
-        subtitle: '부적절한 기록이나 행동을 알려 주세요',
+        subtitle: '부적절한 기록이나 행동을 알려주세요',
         onTap: () => Navigator.pop(context, _MenuAction.report),
       ),
       FriendMenuItem(

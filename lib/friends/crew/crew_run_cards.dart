@@ -207,7 +207,7 @@ class _CrewRunTitleSheetState extends State<_CrewRunTitleSheet> {
               ),
               cursorColor: AppColors.textPrimary,
               decoration: InputDecoration(
-                hintText: '제목을 입력해 주세요',
+                hintText: '제목을 입력해주세요',
                 hintStyle: TextStyle(color: AppColors.textTertiary),
                 isDense: true,
                 contentPadding: const EdgeInsets.symmetric(vertical: 12),

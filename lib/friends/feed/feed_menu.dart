@@ -100,7 +100,7 @@ class FeedMenuSheet extends StatelessWidget {
       FriendMenuItem(
         icon: FriendIconKind.report,
         title: '신고하기',
-        subtitle: '부적절한 기록이나 행동을 알려 주세요',
+        subtitle: '부적절한 기록이나 행동을 알려주세요',
         onTap: () => Navigator.pop(context, FeedMenuAction.report),
       ),
       FriendMenuItem(
@@ -393,7 +393,7 @@ class _ReportPageState extends State<ReportPage> {
               ],
             ),
             const SizedBox(height: 32),
-            const FriendSectionHeader(title: '신고 사유', meta: '하나를 골라 주세요'),
+            const FriendSectionHeader(title: '신고 사유', meta: '하나를 골라주세요'),
             const SizedBox(height: 6),
             for (final reason in ReportReason.values) _reasonRow(reason),
             const SizedBox(height: 30),
@@ -413,7 +413,7 @@ class _ReportPageState extends State<ReportPage> {
                   letterSpacing: -0.15,
                 ),
                 decoration: InputDecoration(
-                  hintText: '어떤 일이 있었는지 적어 주세요. 날짜나 상황을 함께 적으면 더 빨리 확인할 수 있어요.',
+                  hintText: '어떤 일이 있었는지 적어주세요. 날짜나 상황을 함께 적으면 더 빨리 확인할 수 있어요.',
                   hintMaxLines: 3,
                   hintStyle: TextStyle(color: AppColors.textTertiary),
                   // 글자 수는 섹션 제목의 '300자까지'로 알려서 칸 아래 숫자는 숨깁니다.

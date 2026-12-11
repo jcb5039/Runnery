@@ -195,7 +195,7 @@ class TogetherStore extends ChangeNotifier {
     int goalKm,
   ) async {
     final me = _require();
-    if (friends.isEmpty) throw const FriendException('함께 달릴 친구를 골라 주세요');
+    if (friends.isEmpty) throw const FriendException('함께 달릴 친구를 골라주세요');
     final members = [me.uid, for (final f in friends) f.uid];
     final id = await backend.createTogether(
       host: me.uid,

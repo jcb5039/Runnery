@@ -93,7 +93,7 @@ class _StartSheetState extends State<_StartSheet> {
     if (_distance) {
       final km = double.tryParse(input);
       if (km == null || km < RunningGoal.minKm || km > RunningGoal.maxKm) {
-        return _showNotice('0.1 ~ 99.99 km 사이로 입력해 주세요');
+        return _showNotice('0.1 ~ 99.99 km 사이로 입력해주세요');
       }
       widget.onGoalKmChanged(RunningGoal.roundKm(km));
     } else {
@@ -102,7 +102,7 @@ class _StartSheetState extends State<_StartSheet> {
       final minutes = h * 60 + m;
       if (minutes < RunningGoal.minMinutes ||
           minutes > RunningGoal.maxMinutes) {
-        return _showNotice('1분 ~ 9시간 59분 사이로 입력해 주세요');
+        return _showNotice('1분 ~ 9시간 59분 사이로 입력해주세요');
       }
       widget.onGoalMinutesChanged(minutes);
     }

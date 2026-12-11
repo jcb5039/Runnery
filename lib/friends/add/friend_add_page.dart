@@ -275,7 +275,7 @@ class _FriendAddPageState extends State<FriendAddPage> {
           ),
         )
       else if (results.isEmpty)
-        _note('찾는 친구가 없어요. 닉네임을 다시 확인해 주세요')
+        _note('찾는 친구가 없어요. 닉네임을 다시 확인해주세요')
       else
         for (final (i, person) in results.indexed) ...[
           FriendRow(

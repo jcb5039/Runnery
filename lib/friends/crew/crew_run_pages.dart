@@ -691,7 +691,7 @@ class _CrewLobbyPageState extends State<CrewLobbyPage> {
               if (_locationOk == false) ...[
                 const SizedBox(height: 16),
                 Text(
-                  '위치 권한을 켜야 함께 출발할 수 있어요. 설정에서 위치를 허용해 주세요.',
+                  '위치 권한을 켜야 함께 출발할 수 있어요. 설정에서 위치를 허용해주세요.',
                   textAlign: TextAlign.center,
                   style: note.copyWith(color: AppColors.error),
                 ),
@@ -744,7 +744,7 @@ class _CrewLobbyPageState extends State<CrewLobbyPage> {
                   ),
                   child: Text(
                     run.isBig && myGroup == null
-                        ? '들어갈 조를 골라 주세요'
+                        ? '들어갈 조를 골라주세요'
                         : '팀장이 시작하면 함께 출발해요',
                     style: TextStyle(
                       fontSize: 16,

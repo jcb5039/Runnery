@@ -982,7 +982,7 @@ Future<String> _checkGps() async {
         final accuracy = (await Geolocator.getLastKnownPosition())?.accuracy;
         if (accuracy == null) return 'GPS 신호를 찾고 있어요';
         if (accuracy <= 25) return 'GPS 신호 양호 · 바로 시작할 수 있어요';
-        return 'GPS 신호 약함 · 넓은 곳에서 시작해 보세요';
+        return 'GPS 신호 약함 · 넓은 곳에서 시작해보세요';
     }
   } catch (_) {
     return 'GPS 신호를 찾고 있어요';
@@ -1073,7 +1073,7 @@ class _StretchDonePageState extends State<StretchDonePage>
                       ),
                       const SizedBox(height: AppSpacing.space3),
                       Text(
-                        '첫 1 km는 천천히 시작해 보세요',
+                        '첫 1 km는 천천히 시작해보세요',
                         style: _body,
                         textAlign: TextAlign.center,
                       ),

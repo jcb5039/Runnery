@@ -252,7 +252,7 @@ class CrewStore extends ChangeNotifier {
   }) async {
     final me = _require();
     final text = name.trim();
-    if (text.isEmpty) throw const FriendException('크루 이름을 정해 주세요');
+    if (text.isEmpty) throw const FriendException('크루 이름을 정해주세요');
     if (text.length > Crew.maxName) {
       throw const FriendException('크루 이름은 20자까지예요');
     }
@@ -442,7 +442,7 @@ class CrewStore extends ChangeNotifier {
   Future<String> joinByCode(String text) async {
     _require();
     final code = Crew.normalizeCode(text);
-    if (code == null) throw const FriendException('코드 6자리를 확인해 주세요');
+    if (code == null) throw const FriendException('코드 6자리를 확인해주세요');
     final id = await backend.joinByCode(code);
     _left.remove(id);
     _joined.remove(id);
@@ -482,7 +482,7 @@ class CrewStore extends ChangeNotifier {
   Future<String> openRun(String crewId, String title, {List<String>? groups}) {
     _require();
     final text = title.trim();
-    if (text.isEmpty) throw const FriendException('제목을 정해 주세요');
+    if (text.isEmpty) throw const FriendException('제목을 정해주세요');
     if (text.characters.length > CrewRun.maxTitle) {
       throw const FriendException('제목은 20자까지예요');
     }
@@ -490,10 +490,10 @@ class CrewStore extends ChangeNotifier {
     if (names != null) {
       if (names.length < CrewRun.minGroups ||
           names.length > CrewRun.maxGroups) {
-        throw const FriendException('조는 2~5개로 정해 주세요');
+        throw const FriendException('조는 2~5개로 정해주세요');
       }
       if (names.any((n) => n.isEmpty)) {
-        throw const FriendException('조 이름을 정해 주세요');
+        throw const FriendException('조 이름을 정해주세요');
       }
       if (names.any((n) => n.characters.length > CrewRun.maxGroupName)) {
         throw const FriendException('조 이름은 10자까지예요');
@@ -514,7 +514,7 @@ class CrewStore extends ChangeNotifier {
   Duration _jitter(Duration d) => d * (0.7 + _random.nextDouble() * 0.6);
 
   /// [send]를 보내고, 서버가 바쁘거나 연결이 잠깐 끊겨 실패하면([CrewRetryException]) [retryDelays]만큼
-  /// 기다렸다가 다시 보냅니다. 끝내 안 되면 '사람이 몰렸어요. 다시 눌러 주세요'(또는 인터넷 문구)를 던집니다.
+  /// 기다렸다가 다시 보냅니다. 끝내 안 되면 '사람이 몰렸어요. 다시 눌러주세요'(또는 인터넷 문구)를 던집니다.
   /// 여러 번 받아도 같은 결과인 요청(참여·조·색·나가기·팀 끝내기·투표)에만 씁니다.
   Future<T> _retrying<T>(Future<T> Function() send) async {
     for (var attempt = 0; ; attempt++) {

@@ -125,7 +125,7 @@ class _CrewNewPageState extends State<CrewNewPage> {
                     const SizedBox(height: 26),
                     FriendSectionHeader(
                       title: '내 친구',
-                      meta: n > 0 ? '$n명 골랐어요' : '골라 주세요',
+                      meta: n > 0 ? '$n명 골랐어요' : '골라주세요',
                     ),
                     const SizedBox(height: 6),
                     if (widget.friends.friends.isEmpty)
@@ -384,7 +384,7 @@ class CrewFriendPicker extends StatelessWidget {
         friends.loading
             ? '불러오는 중이에요'
             : friends.friends.isEmpty
-            ? '먼저 친구를 추가해 주세요'
+            ? '먼저 친구를 추가해주세요'
             : '초대할 수 있는 친구가 모두 크루에 있어요',
         style: TextStyle(color: AppColors.textSecondary),
       );
@@ -501,7 +501,7 @@ class _CrewInvitePageState extends State<CrewInvitePage> {
           padding: const EdgeInsets.fromLTRB(24, 12, 24, 24),
           children: [
             Text(
-              '${widget.crew.name}에 초대할 친구를 골라 주세요',
+              '${widget.crew.name}에 초대할 친구를 골라주세요',
               style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 16),

@@ -58,13 +58,13 @@ void main() {
     expect(old.voice, isFalse);
   });
 
-  test('화면 모드: 처음은 라이트, 고른 모드가 저장되고 시스템 설정은 아이폰을 따라요', () async {
+  test('화면 모드: 처음은 시스템 설정, 고른 모드가 저장되고 시스템 설정은 아이폰을 따라요', () async {
     final dir = await Directory.systemTemp.createTemp('jump_theme_');
     addTearDown(() => dir.delete(recursive: true));
     final first = ProfileSettings(directory: () async => dir);
     await first.load();
-    expect(first.themeMode, '라이트');
-    expect(first.paletteFor(Brightness.dark), same(AppColors.light));
+    expect(first.themeMode, '시스템 설정');
+    expect(first.paletteFor(Brightness.dark), same(AppColors.dark));
 
     first.update(() => first.themeMode = '다크');
     expect(first.paletteFor(Brightness.light), same(AppColors.dark));
