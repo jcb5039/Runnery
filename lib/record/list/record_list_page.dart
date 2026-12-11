@@ -17,7 +17,7 @@ import '../data/running_record_store.dart';
 import '../../design_system/empty_state.dart';
 import '../../home/running/stretch/stretch_pages.dart' show openRunStart;
 
-/// 로컬 러닝 기록을 표시하는 테스트용 Record 탭.
+/// 기록 탭. 이 폰에 저장된 러닝 기록을 보여 줍니다.
 class RecordListPageV2 extends StatefulWidget {
   const RecordListPageV2({
     super.key,
@@ -315,7 +315,7 @@ class _RecordListPageV2State extends State<RecordListPageV2> {
                       padding: const EdgeInsets.all(24),
                       child: Column(
                         children: [
-                          const Text('러닝 기록을 불러오지 못했습니다.'),
+                          const Text('러닝 기록을 불러오지 못했어요'),
                           TextButton(
                             onPressed: _reload,
                             child: const Text('다시 시도'),
