@@ -40,6 +40,7 @@ class MapFriend {
     this.hollow = false,
     this.showName = true,
     this.showDot = true,
+    this.tail = false,
   });
   final LatLng point;
   final String name;
@@ -59,6 +60,10 @@ class MapFriend {
 
   /// 지금(끝난) 자리 점을 그릴지. 팀 기록 '전체'에서는 점이 겹쳐 길이 가려져서 끕니다(2026-12-07).
   final bool showDot;
+
+  /// 지나간 길 끝에서 점까지 짧은 선을 이을지. 러닝 중 친구 점이 받은 위치 사이를 천천히 따라갈 때
+  /// ([FriendGlide]) 길이 점을 따라 늘어나 보이게 합니다(2026-12-11).
+  final bool tail;
 }
 
 /// 지도 스타일에 넣는 색 글자(#RRGGBB).
@@ -147,6 +152,7 @@ class JumpMap extends StatefulWidget {
     this.fitPadding = EdgeInsets.zero,
     this.onUserGesture,
     this.routeUpdateInterval = Duration.zero,
+    this.friendUpdateInterval = Duration.zero,
     this.claimGestures = false,
   });
 
@@ -156,6 +162,11 @@ class JumpMap extends StatefulWidget {
   /// 경로를 지도에 다시 보내는 최소 간격. 지도 데이터를 바꿀 때마다 지도 엔진이 글자 배치를 다시 해서
   /// 지명·도로명이 깜빡이므로, 러닝 중처럼 경로가 계속 늘어날 때는 간격을 둡니다.
   final Duration routeUpdateInterval;
+
+  /// 친구 점(과 길 끝에서 점까지의 짧은 선)을 지도에 다시 보내는 최소 간격. 친구 점은 받은 위치 사이를
+  /// 천천히 따라가므로 [routeUpdateInterval]보다 자주 보냅니다. 친구의 지나간 길 전체는 무거워서
+  /// [routeUpdateInterval]마다 보냅니다(2026-12-11).
+  final Duration friendUpdateInterval;
 
   final JumpMapController controller;
   final LatLng initialCenter;
@@ -175,7 +186,8 @@ class JumpMap extends StatefulWidget {
   final List<MapLabel> labels;
   final MapUserLocation? userLocation;
 
-  /// 함께 달리는 친구들. 내 경로와 같은 간격([routeUpdateInterval])으로 다시 그립니다.
+  /// 함께 달리는 친구들. 지나간 길은 내 경로와 같은 간격([routeUpdateInterval]), 점은
+  /// [friendUpdateInterval]마다 다시 그립니다.
   final List<MapFriend> friends;
 
   /// 처음 한 번 이 좌표들이 모두 보이게 맞춥니다.
@@ -195,6 +207,7 @@ class _JumpMapState extends State<JumpMap> {
   static const _labelSource = 'jump-labels';
   static const _friendRouteSource = 'jump-friend-route';
   static const _friendSource = 'jump-friends';
+  static const _friendTailSource = 'jump-friend-tail';
 
   // 화면 모드마다 스타일이 달라 모드별로 한 번씩 만듭니다.
   final _styles = <Brightness, String>{};
@@ -209,6 +222,7 @@ class _JumpMapState extends State<JumpMap> {
   final _images = <String>{};
   String? _routeSignature;
   String? _friendSignature;
+  String? _friendDotSignature;
   String? _markerSignature;
   String? _labelSignature;
   List<MapLabel> _sentLabels = const [];
@@ -228,6 +242,11 @@ class _JumpMapState extends State<JumpMap> {
 
   bool? _labelsVisible;
   DateTime? _routeSentAt;
+  DateTime? _friendDotSentAt;
+
+  /// 지도에 마지막으로 보낸 친구별 지나간 길의 끝(이름 → 끝점). 짧은 선은 여기서 점까지 잇습니다.
+  /// 길은 5초마다 보내므로, 지금 받은 길이 아니라 지도에 그려진 길의 끝에서 이어야 틈이 생기지 않습니다.
+  Map<String, LatLng> _friendRouteEnds = const {};
   double _gestureDistance = 0;
 
   @override
@@ -268,7 +287,11 @@ class _JumpMapState extends State<JumpMap> {
     ].join('/');
     final friendSignature = [
       for (final f in widget.friends)
-        '${f.name}${f.point}${f.route.length}${f.color?.toARGB32()}${f.dim}${f.hollow}${f.showName}${f.showDot}',
+        '${f.name}${f.route.length}${f.route.lastOrNull}${f.color?.toARGB32()}${f.dim}',
+    ].join('/');
+    final friendDotSignature = [
+      for (final f in widget.friends)
+        '${f.name}${f.point}${f.color?.toARGB32()}${f.dim}${f.hollow}${f.showName}${f.showDot}${f.tail}',
     ].join('/');
     final sentAt = _routeSentAt;
     final waiting =
@@ -301,8 +324,20 @@ class _JumpMapState extends State<JumpMap> {
       }
       if (friendSignature != _friendSignature) {
         _friendSignature = friendSignature;
-        await _sendFriends(map, dpr);
+        await _sendFriendRoutes(map);
+        // 길 끝이 바뀌었으니 짧은 선도 새 끝에서 다시 잇습니다.
+        _friendDotSignature = null;
       }
+    }
+
+    final dotSentAt = _friendDotSentAt;
+    final dotWaiting =
+        dotSentAt != null &&
+        DateTime.now().difference(dotSentAt) < widget.friendUpdateInterval;
+    if (!dotWaiting && friendDotSignature != _friendDotSignature) {
+      _friendDotSentAt = DateTime.now();
+      _friendDotSignature = friendDotSignature;
+      await _sendFriendDots(map, dpr);
     }
 
     final markerSignature = widget.markers
@@ -363,8 +398,8 @@ class _JumpMapState extends State<JumpMap> {
     }
   }
 
-  /// 친구 지나간 길(흰 선)과 점·이름 칩.
-  Future<void> _sendFriends(MapLibreMapController map, double dpr) async {
+  /// 친구 점·이름 칩과, 지나간 길 끝에서 점까지의 짧은 선.
+  Future<void> _sendFriendDots(MapLibreMapController map, double dpr) async {
     final features = <Map<String, Object?>>[];
     for (final f in widget.friends) {
       final label = MapLabel(f.point, MapLabelKind.friend, f.name);
@@ -411,23 +446,42 @@ class _JumpMapState extends State<JumpMap> {
     }
     await map.setGeoJsonSource(_friendSource, _features(features));
     await map.setGeoJsonSource(
+      _friendTailSource,
+      _features([
+        for (final f in widget.friends)
+          if (f.tail)
+            if (_friendRouteEnds[f.name] case final end?)
+              _feature({
+                'type': 'LineString',
+                'coordinates': [_coord(end), _coord(f.point)],
+              }, _friendLineProps(f)),
+      ]),
+    );
+  }
+
+  Map<String, Object?> _friendLineProps(MapFriend f) => {
+    'color': ?switch (f.color) {
+      final c? => _hexColor(c),
+      null => null,
+    },
+    'dim': ?(f.dim ? true : null),
+  };
+
+  /// 친구 지나간 길(흰 선 또는 고른 색).
+  Future<void> _sendFriendRoutes(MapLibreMapController map) async {
+    _friendRouteEnds = {
+      for (final f in widget.friends)
+        f.name: ?f.route.lastOrNull,
+    };
+    await map.setGeoJsonSource(
       _friendRouteSource,
       _features([
         for (final f in widget.friends)
           if (f.route.length >= 2)
-            _feature(
-              {
-                'type': 'LineString',
-                'coordinates': [for (final p in f.route) _coord(p)],
-              },
-              {
-                'color': ?switch (f.color) {
-                  final c? => _hexColor(c),
-                  null => null,
-                },
-                'dim': ?(f.dim ? true : null),
-              },
-            ),
+            _feature({
+              'type': 'LineString',
+              'coordinates': [for (final p in f.route) _coord(p)],
+            }, _friendLineProps(f)),
       ]),
     );
   }
@@ -512,6 +566,8 @@ class _JumpMapState extends State<JumpMap> {
       _images.clear();
       _routeSignature = null;
       _friendSignature = null;
+      _friendDotSignature = null;
+      _friendRouteEnds = const {};
       _markerSignature = null;
       _labelSignature = null;
       _sentLabels = const [];
@@ -823,6 +879,7 @@ String _jumpMapStyle(double routeWidth, [double routeOpacity = 1]) {
       _JumpMapState._labelSource: geojson(),
       _JumpMapState._friendRouteSource: geojson(),
       _JumpMapState._friendSource: geojson(),
+      _JumpMapState._friendTailSource: geojson(),
     },
     'layers': [
       {
@@ -998,45 +1055,51 @@ String _jumpMapStyle(double routeWidth, [double routeOpacity = 1]) {
         ],
       ),
       // ── 러닝 데이터: 친구 경로 > 경로 > 친구 점·이름 > 내 위치 > 마커 > 지명 칩 ──
-      {
-        'id': 'friend-route-casing',
-        'type': 'line',
-        'source': _JumpMapState._friendRouteSource,
-        'layout': {'line-cap': 'round', 'line-join': 'round'},
-        'paint': {
-          'line-color': '#000000',
-          'line-opacity': [
-            'case',
-            ['has', 'dim'],
-            0.1,
-            0.6,
-          ],
-          'line-width': routeWidth + 2,
+      // 친구 지나간 길과, 그 끝에서 움직이는 점까지의 짧은 선(2026-12-11)을 같은 모양으로 그립니다.
+      for (final (id, source) in [
+        ('friend-route', _JumpMapState._friendRouteSource),
+        ('friend-tail', _JumpMapState._friendTailSource),
+      ]) ...[
+        {
+          'id': '$id-casing',
+          'type': 'line',
+          'source': source,
+          'layout': {'line-cap': 'round', 'line-join': 'round'},
+          'paint': {
+            'line-color': '#000000',
+            'line-opacity': [
+              'case',
+              ['has', 'dim'],
+              0.1,
+              0.6,
+            ],
+            'line-width': routeWidth + 2,
+          },
         },
-      },
-      {
-        'id': 'friend-route',
-        'type': 'line',
-        'source': _JumpMapState._friendRouteSource,
-        'layout': {'line-cap': 'round', 'line-join': 'round'},
-        'paint': {
-          // 팀원이 고른 색이 있으면 그 색, 없으면 흰색(친구 약속).
-          'line-color': [
-            'coalesce',
-            ['get', 'color'],
-            '#FFFFFF',
-          ],
-          'line-opacity': [
-            'case',
-            ['has', 'dim'],
-            0.16,
-            ['has', 'color'],
-            0.9,
-            0.6,
-          ],
-          'line-width': routeWidth - 1,
+        {
+          'id': id,
+          'type': 'line',
+          'source': source,
+          'layout': {'line-cap': 'round', 'line-join': 'round'},
+          'paint': {
+            // 팀원이 고른 색이 있으면 그 색, 없으면 흰색(친구 약속).
+            'line-color': [
+              'coalesce',
+              ['get', 'color'],
+              '#FFFFFF',
+            ],
+            'line-opacity': [
+              'case',
+              ['has', 'dim'],
+              0.16,
+              ['has', 'color'],
+              0.9,
+              0.6,
+            ],
+            'line-width': routeWidth - 1,
+          },
         },
-      },
+      ],
       {
         'id': 'route-casing',
         'type': 'line',
