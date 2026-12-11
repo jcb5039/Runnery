@@ -52,6 +52,8 @@ dependencies:
   firebase_database: 13.0.0
   # 오류 보고(lib/analytics/crash_report.dart). 다른 Firebase 패키지와 같은 묶음으로 고정(아이폰 SDK 버전이 달라지면 빌드가 안 됨).
   firebase_crashlytics: 6.0.0
+  # 푸시 알림(lib/notifications/push_service.dart). 다른 Firebase 패키지와 같은 묶음으로 고정(17.1.0은 아이폰 SDK 13.2.0이라 빌드가 안 됨).
+  firebase_messaging: 17.0.0
 
 dev_dependencies:
   flutter_test:

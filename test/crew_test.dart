@@ -381,6 +381,36 @@ void main() {
       expect(find.text('박하은 님이 들어왔어요'), findsOneWidget);
     });
 
+    // 2026-12-11: 아래 친구 탭 빨간 점이 크루 채팅 때문이면 친구 화면의 '크루' 칸에도 점이 보여요.
+    testWidgets('안 읽은 크루 채팅이 있으면 크루 칸에 빨간 점, 읽으면 사라져요', (tester) async {
+      late String id;
+      await tester.runAsync(() async {
+        id = await crewStore.create('반포 저녁런', [haeun]);
+        final b = storeFor(haeun)..start();
+        await settle();
+        await b.accept(b.invites.single);
+        await b.send(id, '오늘 8시 어때요?');
+        await crewStore.refresh();
+        await settle();
+      });
+      expect(crewStore.hasUnread, isTrue);
+
+      await open(tester);
+      expect(find.byKey(const ValueKey('crew-tab-dot')), findsOneWidget);
+      // 함께 달리기 칸으로 가도 '크루' 칸의 점은 그대로예요.
+      await tester.tap(find.text('함께 달리기'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('crew-tab-dot')), findsOneWidget);
+
+      await tester.runAsync(() async {
+        await crewStore.markRead(id);
+        await crewStore.refresh();
+        await settle();
+      });
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('crew-tab-dot')), findsNothing);
+    });
+
     // 2026-12-11: 처음엔 최근 50개만 불러오고, 맨 위까지 올리면 버튼 없이 50개씩 더 불러와요.
     testWidgets('채팅방 맨 위까지 올리면 이전 메시지를 저절로 더 불러와요', (tester) async {
       await tester.runAsync(() async {

@@ -71,8 +71,13 @@ abstract final class RunningConfig {
   static const walkRunThresholdMetersPerMinute = 7000 / 60;
 
   /// 집중 화면 기준 속도(분속 약 133m = 시속 8km, 2026-12-05 사용자 결정). 칼로리의 걷기·달리기 기준(시속 7km)과
-  /// 따로 둡니다. 최근 [speedWindow] 동안의 평균 속도로 판단합니다.
+  /// 따로 둡니다. 최근 [focusSpeedWindow] 동안의 평균 속도로 판단합니다.
   static const focusThresholdMetersPerMinute = 8000 / 60;
+
+  /// 집중 화면 판단에 쓰는 평균 속도 구간(2026-12-11 사용자 결정). 예전에는 그래프·칼로리용 [speedWindow](10초)를
+  /// 같이 써서, 3초 이어지기([focusEnterAfter])까지 더해 바뀌는 데 8~13초 걸렸습니다. GPS가 1초에 한 번 오므로
+  /// 4번은 모아 흔들림 하나에 휘둘리지 않게 하고, 시속 8km 근처의 왔다 갔다는 3초 이어지기가 막습니다.
+  static const focusSpeedWindow = Duration(seconds: 4);
 
   /// 기준 속도 이상이 이만큼 이어지면 집중 화면(숫자 크게)으로 바꿉니다.
   static const focusEnterAfter = Duration(seconds: 3);

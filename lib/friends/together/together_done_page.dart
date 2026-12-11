@@ -112,10 +112,10 @@ class _TogetherDonePageState extends State<TogetherDonePage> {
       for (final m in accepted)
         if (!t.results.containsKey(m)) m,
     ];
-    final finished = results.where((e) => e.value.distanceKm >= t.goalKm);
+    final finished = results.where((e) => t.reachedGoal(e.value));
     final mine = t.results[me.uid];
     final hetbahn = t.totalKcal / 315;
-    final badge = finished.isEmpty || t.isQuick
+    final badge = finished.isEmpty || !t.hasGoal
         ? null
         : finished.length == accepted.length
         ? (accepted.length == 2 ? '둘 다 목표 달성' : '모두 목표 달성')
@@ -143,9 +143,9 @@ class _TogetherDonePageState extends State<TogetherDonePage> {
           Text(
             results.isEmpty
                 ? '함께 달린 기록이 없어요'
-                : t.isQuick
+                : !t.hasGoal
                 ? '${_store.names(t)} 님과 함께\n자유롭게 달렸어요'
-                : '${_store.names(t)} 님과 함께\n${t.goalKm} km를 달렸어요',
+                : '${_store.names(t)} 님과 함께\n${t.goalText}${t.goalMinutes > 0 ? ' 동안' : '를'} 달렸어요',
             style: const TextStyle(
               fontSize: 26,
               fontWeight: FontWeight.w800,
@@ -201,7 +201,7 @@ class _TogetherDonePageState extends State<TogetherDonePage> {
                   _store.person(uid) ??
                   PublicProfile(uid: uid, name: '친구', id: ''),
               result: r,
-              goalKm: t.goalKm,
+              reached: t.reachedGoal(r),
               me: uid == me.uid,
               divider: i > 0,
             ),
@@ -274,14 +274,16 @@ class _PersonResult extends StatelessWidget {
   const _PersonResult({
     required this.person,
     required this.result,
-    required this.goalKm,
+    required this.reached,
     required this.me,
     required this.divider,
   });
 
   final PublicProfile person;
   final TogetherResult result;
-  final int goalKm;
+
+  /// 목표(거리·시간)를 채웠는지.
+  final bool reached;
   final bool me, divider;
 
   @override
@@ -342,7 +344,7 @@ class _PersonResult extends StatelessWidget {
                   ],
                 ),
               ),
-              if (goalKm > 0 && result.distanceKm >= goalKm)
+              if (reached)
                 const FriendChip(label: '완주', filled: true, icon: Icons.check),
             ],
           ),

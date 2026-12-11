@@ -39,16 +39,20 @@ class _StartSheet extends StatefulWidget {
   State<_StartSheet> createState() => _StartSheetState();
 }
 
-class _StartSheetState extends State<_StartSheet> {
-  /// 숫자와 키패드를 한 영역으로 묶어, 그 바깥을 누르면 입력을 확정합니다.
-  static const _keypadRegion = Object();
-
-  /// 키패드로 입력 중인 글자. null이면 키패드가 닫혀 있습니다.
-  String? _input;
-  String? _notice;
-  Timer? _noticeTimer;
-
-  bool get _distance => widget.mode == RunningMode.distanceGoal;
+class _StartSheetState extends State<_StartSheet>
+    with RunningGoalInput<_StartSheet> {
+  @override
+  RunningMode get goalMode => widget.mode;
+  @override
+  double get goalKm => widget.goalKm;
+  @override
+  int get goalMinutes => widget.goalMinutes;
+  @override
+  void setGoalKm(double km) => widget.onGoalKmChanged(km);
+  @override
+  void setGoalMinutes(int minutes) => widget.onGoalMinutesChanged(minutes);
+  @override
+  void goalEditingChanged(bool editing) => widget.onEditingChanged(editing);
 
   String get _description => switch (widget.mode) {
     RunningMode.free =>
@@ -63,164 +67,14 @@ class _StartSheetState extends State<_StartSheet> {
 
   @override
   void dispose() {
-    _noticeTimer?.cancel();
+    disposeGoalInput();
     super.dispose();
-  }
-
-  void _showNotice(String text) {
-    HapticFeedback.heavyImpact();
-    _noticeTimer?.cancel();
-    setState(() => _notice = text);
-    _noticeTimer = Timer(const Duration(milliseconds: 2500), () {
-      if (mounted) setState(() => _notice = null);
-    });
-  }
-
-  void _openKeypad() {
-    if (_input != null) return;
-    HapticFeedback.selectionClick();
-    setState(() => _input = '');
-    widget.onEditingChanged(true);
-  }
-
-  /// 키패드를 닫고 값을 확정합니다. 빈 값이면 이전 값을 그대로 둡니다.
-  void _closeKeypad() {
-    final input = _input;
-    if (input == null) return;
-    setState(() => _input = null);
-    widget.onEditingChanged(false);
-    if (input.isEmpty) return;
-    if (_distance) {
-      final km = double.tryParse(input);
-      if (km == null || km < RunningGoal.minKm || km > RunningGoal.maxKm) {
-        return _showNotice('0.1 ~ 99.99 km 사이로 입력해주세요');
-      }
-      widget.onGoalKmChanged(RunningGoal.roundKm(km));
-    } else {
-      final (h, m) = _timeDigits(input);
-      if (m > 59) return _showNotice('분은 59분까지 입력할 수 있어요');
-      final minutes = h * 60 + m;
-      if (minutes < RunningGoal.minMinutes ||
-          minutes > RunningGoal.maxMinutes) {
-        return _showNotice('1분 ~ 9시간 59분 사이로 입력해주세요');
-      }
-      widget.onGoalMinutesChanged(minutes);
-    }
-  }
-
-  /// 시간은 오른쪽부터 채웁니다: 4 → 00:04, 45 → 00:45, 130 → 01:30.
-  static (int, int) _timeDigits(String input) {
-    final digits = input.padLeft(4, '0');
-    return (int.parse(digits.substring(0, 2)), int.parse(digits.substring(2)));
-  }
-
-  void _onKey(String key) {
-    final input = _input;
-    if (input == null) return;
-    HapticFeedback.selectionClick();
-    final String next;
-    if (key == '⌫') {
-      next = input.isEmpty ? input : input.substring(0, input.length - 1);
-    } else if (_distance) {
-      final dot = input.indexOf('.');
-      if (key == '.') {
-        next = dot >= 0 ? input : (input.isEmpty ? '0.' : '$input.');
-      } else if (dot >= 0) {
-        // 소수점 아래는 둘째 자리까지.
-        next = input.length - dot > 2 ? input : input + key;
-      } else {
-        // 정수는 두 자리(99)까지, 앞자리 0은 하나만.
-        next = input == '0'
-            ? key
-            : input.length >= 2
-            ? input
-            : input + key;
-      }
-    } else {
-      // 4자리(9:59)까지. 맨 앞의 0은 의미가 없어 받지 않습니다.
-      next = input.length >= 4 || (input.isEmpty && key == '0')
-          ? input
-          : input + key;
-    }
-    setState(() => _input = next);
-  }
-
-  String get _valueText {
-    final input = _input;
-    if (_distance) {
-      if (input == null) return widget.goalKm.toStringAsFixed(2);
-      return input.isEmpty ? '0.00' : input;
-    }
-    final (h, m) = input == null
-        ? (widget.goalMinutes ~/ 60, widget.goalMinutes % 60)
-        : _timeDigits(input);
-    return '${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}';
-  }
-
-  Widget _goal() {
-    final km = widget.goalKm, minutes = widget.goalMinutes;
-    final editing = _input != null;
-    final double? snappedDown = _distance
-        ? RunningGoal.roundKm(
-            ((km / RunningGoal.kmStep - 1e-9).ceil() - 1) * RunningGoal.kmStep,
-          )
-        : null;
-    final double? snappedUp = _distance
-        ? RunningGoal.roundKm(
-            ((km / RunningGoal.kmStep + 1e-9).floor() + 1) * RunningGoal.kmStep,
-          )
-        : null;
-    return _GoalPicker(
-      value: _valueText,
-      showPresets: !editing,
-      unit: _distance ? '킬로미터' : '시간 : 분',
-      unitShort: _distance ? 'km' : null,
-      editing: editing,
-      dimmed: editing && _input!.isEmpty,
-      tapRegion: _keypadRegion,
-      onValueTap: _openKeypad,
-      presets: _distance
-          ? [
-              for (final p in RunningGoal.kmPresets)
-                (
-                  RunningGoal.km(p),
-                  (p - km).abs() < 0.001,
-                  () => widget.onGoalKmChanged(p),
-                ),
-            ]
-          : [
-              for (final p in RunningGoal.minutePresets)
-                (
-                  RunningGoal.minutes(p),
-                  p == minutes,
-                  () => widget.onGoalMinutesChanged(p),
-                ),
-            ],
-      onMinus: _distance
-          ? (snappedDown! >= RunningGoal.minKm
-                ? () => widget.onGoalKmChanged(snappedDown)
-                : null)
-          : (minutes - RunningGoal.minuteStep >= RunningGoal.minMinutes
-                ? () => widget.onGoalMinutesChanged(
-                    minutes - RunningGoal.minuteStep,
-                  )
-                : null),
-      onPlus: _distance
-          ? (snappedUp! <= RunningGoal.maxKm
-                ? () => widget.onGoalKmChanged(snappedUp)
-                : null)
-          : (minutes + RunningGoal.minuteStep <= RunningGoal.maxMinutes
-                ? () => widget.onGoalMinutesChanged(
-                    minutes + RunningGoal.minuteStep,
-                  )
-                : null),
-    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final editing = _input != null;
-    final notice = _notice;
+    final editing = goalEditing;
+    final notice = goalNotice;
     return Container(
       padding: const EdgeInsets.all(AppSpacing.space5),
       decoration: BoxDecoration(
@@ -234,7 +88,7 @@ class _StartSheetState extends State<_StartSheet> {
           // 키패드를 여는 동안에는 숫자·시작하기·키패드만 남겨 작은 화면에서도 가려지지 않게 합니다.
           if (!editing) ...[
             Text(
-              '어떻게 달릴까요?',
+              '목표를 정해주세요',
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w700,
@@ -242,12 +96,12 @@ class _StartSheetState extends State<_StartSheet> {
               ),
             ),
             const SizedBox(height: AppSpacing.space4),
-            _ModeSegment(
+            RunningModeSegment(
               selected: widget.mode,
               onChanged: widget.onModeChanged,
             ),
           ],
-          if (widget.mode != RunningMode.free) _goal(),
+          if (widget.mode != RunningMode.free) goalPicker(),
           const SizedBox(height: AppSpacing.space3),
           if (notice != null)
             Text(notice, style: TextStyle(fontSize: 12, color: AppColors.error))
@@ -291,23 +145,195 @@ class _StartSheetState extends State<_StartSheet> {
             duration: AppMotion.startSheet,
             curve: AppMotion.pushSlideCurve,
             alignment: Alignment.topCenter,
+            // 숫자·키패드 바깥(지도, 칩, 시작하기 등)을 누르면 입력을 확정합니다.
             child: editing
-                ? TapRegion(
-                    groupId: _keypadRegion,
-                    // 숫자·키패드 바깥(지도, 칩, 시작하기 등)을 누르면 입력을 확정합니다.
-                    onTapOutside: (_) => _closeKeypad(),
-                    child: _GoalKeypad(
-                      decimal: _distance,
-                      onKey: _onKey,
-                      onDone: _closeKeypad,
-                    ),
-                  )
+                ? goalKeypad()
                 : const SizedBox(width: double.infinity),
           ),
         ],
       ),
     );
   }
+}
+
+/// 목표 고르기(거리·시간)의 숫자 입력·키패드·−/+·자주 쓰는 값. 혼자 달릴 때의 시작 시트와
+/// '친구와 함께 달리기'(together_new_page.dart)가 같이 씁니다(2026-12-11).
+mixin RunningGoalInput<T extends StatefulWidget> on State<T> {
+  RunningMode get goalMode;
+  double get goalKm;
+  int get goalMinutes;
+  void setGoalKm(double km);
+  void setGoalMinutes(int minutes);
+
+  /// 키패드가 열리고 닫힐 때.
+  void goalEditingChanged(bool editing) {}
+
+  /// 숫자와 키패드를 한 영역으로 묶어, 그 바깥을 누르면 입력을 확정합니다.
+  final Object _keypadRegion = Object();
+
+  /// 키패드로 입력 중인 글자. null이면 키패드가 닫혀 있습니다.
+  String? _input;
+  String? _notice;
+  Timer? _noticeTimer;
+
+  bool get goalEditing => _input != null;
+
+  /// 잘못 넣은 값 안내(2.5초 뒤 사라짐).
+  String? get goalNotice => _notice;
+
+  bool get _distance => goalMode == RunningMode.distanceGoal;
+
+  void disposeGoalInput() => _noticeTimer?.cancel();
+
+  void _showNotice(String text) {
+    HapticFeedback.heavyImpact();
+    _noticeTimer?.cancel();
+    setState(() => _notice = text);
+    _noticeTimer = Timer(const Duration(milliseconds: 2500), () {
+      if (mounted) setState(() => _notice = null);
+    });
+  }
+
+  void _openKeypad() {
+    if (_input != null) return;
+    HapticFeedback.selectionClick();
+    setState(() => _input = '');
+    goalEditingChanged(true);
+  }
+
+  /// 키패드를 닫고 값을 확정합니다. 빈 값이면 이전 값을 그대로 둡니다.
+  void closeGoalKeypad() {
+    final input = _input;
+    if (input == null) return;
+    setState(() => _input = null);
+    goalEditingChanged(false);
+    if (input.isEmpty) return;
+    if (_distance) {
+      final km = double.tryParse(input);
+      if (km == null || km < RunningGoal.minKm || km > RunningGoal.maxKm) {
+        return _showNotice('0.1 ~ 99.99 km 사이로 입력해주세요');
+      }
+      setGoalKm(RunningGoal.roundKm(km));
+    } else {
+      final (h, m) = _timeDigits(input);
+      if (m > 59) return _showNotice('분은 59분까지 입력할 수 있어요');
+      final minutes = h * 60 + m;
+      if (minutes < RunningGoal.minMinutes ||
+          minutes > RunningGoal.maxMinutes) {
+        return _showNotice('1분 ~ 9시간 59분 사이로 입력해주세요');
+      }
+      setGoalMinutes(minutes);
+    }
+  }
+
+  /// 시간은 오른쪽부터 채웁니다: 4 → 00:04, 45 → 00:45, 130 → 01:30.
+  static (int, int) _timeDigits(String input) {
+    final digits = input.padLeft(4, '0');
+    return (int.parse(digits.substring(0, 2)), int.parse(digits.substring(2)));
+  }
+
+  void _onKey(String key) {
+    final input = _input;
+    if (input == null) return;
+    HapticFeedback.selectionClick();
+    final String next;
+    if (key == '⌫') {
+      next = input.isEmpty ? input : input.substring(0, input.length - 1);
+    } else if (_distance) {
+      final dot = input.indexOf('.');
+      if (key == '.') {
+        next = dot >= 0 ? input : (input.isEmpty ? '0.' : '$input.');
+      } else if (dot >= 0) {
+        // 소수점 아래는 둘째 자리까지.
+        next = input.length - dot > 2 ? input : input + key;
+      } else {
+        // 정수는 두 자리(99)까지, 앞자리 0은 하나만.
+        next = input == '0'
+            ? key
+            : input.length >= 2
+            ? input
+            : input + key;
+      }
+    } else {
+      // 4자리(9:59)까지. 맨 앞의 0은 의미가 없어 받지 않습니다.
+      next = input.length >= 4 || (input.isEmpty && key == '0')
+          ? input
+          : input + key;
+    }
+    setState(() => _input = next);
+  }
+
+  String get _valueText {
+    final input = _input;
+    if (_distance) {
+      if (input == null) return goalKm.toStringAsFixed(2);
+      return input.isEmpty ? '0.00' : input;
+    }
+    final (h, m) = input == null
+        ? (goalMinutes ~/ 60, goalMinutes % 60)
+        : _timeDigits(input);
+    return '${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}';
+  }
+
+  /// 큰 목표 숫자, 양옆 −/+, 자주 쓰는 값.
+  Widget goalPicker() {
+    final km = goalKm, minutes = goalMinutes;
+    final editing = _input != null;
+    final double? snappedDown = _distance
+        ? RunningGoal.roundKm(
+            ((km / RunningGoal.kmStep - 1e-9).ceil() - 1) * RunningGoal.kmStep,
+          )
+        : null;
+    final double? snappedUp = _distance
+        ? RunningGoal.roundKm(
+            ((km / RunningGoal.kmStep + 1e-9).floor() + 1) * RunningGoal.kmStep,
+          )
+        : null;
+    return _GoalPicker(
+      value: _valueText,
+      showPresets: !editing,
+      unit: _distance ? '킬로미터' : '시간 : 분',
+      unitShort: _distance ? 'km' : null,
+      editing: editing,
+      dimmed: editing && _input!.isEmpty,
+      tapRegion: _keypadRegion,
+      onValueTap: _openKeypad,
+      presets: _distance
+          ? [
+              for (final p in RunningGoal.kmPresets)
+                (RunningGoal.km(p), (p - km).abs() < 0.001, () => setGoalKm(p)),
+            ]
+          : [
+              for (final p in RunningGoal.minutePresets)
+                (RunningGoal.minutes(p), p == minutes, () => setGoalMinutes(p)),
+            ],
+      onMinus: _distance
+          ? (snappedDown! >= RunningGoal.minKm
+                ? () => setGoalKm(snappedDown)
+                : null)
+          : (minutes - RunningGoal.minuteStep >= RunningGoal.minMinutes
+                ? () => setGoalMinutes(minutes - RunningGoal.minuteStep)
+                : null),
+      onPlus: _distance
+          ? (snappedUp! <= RunningGoal.maxKm
+                ? () => setGoalKm(snappedUp)
+                : null)
+          : (minutes + RunningGoal.minuteStep <= RunningGoal.maxMinutes
+                ? () => setGoalMinutes(minutes + RunningGoal.minuteStep)
+                : null),
+    );
+  }
+
+  /// 목표 직접 입력 키패드. 숫자·키패드 바깥을 누르면 입력을 확정합니다.
+  Widget goalKeypad() => TapRegion(
+    groupId: _keypadRegion,
+    onTapOutside: (_) => closeGoalKeypad(),
+    child: _GoalKeypad(
+      decimal: _distance,
+      onKey: _onKey,
+      onDone: closeGoalKeypad,
+    ),
+  );
 }
 
 /// 거리·시간 목표: 크게 보이는 목표 숫자와 양옆 −/+, 자주 쓰는 값 버튼.
@@ -571,8 +597,13 @@ class _GoalKeypad extends StatelessWidget {
 }
 
 /// 세그먼트: 높이 44, 선택은 흰 배경 + 검정 글자. (가이드: 선택 탭에 주황 금지)
-class _ModeSegment extends StatelessWidget {
-  const _ModeSegment({required this.selected, required this.onChanged});
+/// 혼자 달릴 때의 시작 시트와 '친구와 함께 달리기'가 같이 씁니다.
+class RunningModeSegment extends StatelessWidget {
+  const RunningModeSegment({
+    super.key,
+    required this.selected,
+    required this.onChanged,
+  });
 
   final RunningMode selected;
   final ValueChanged<RunningMode> onChanged;

@@ -902,3 +902,114 @@ async function cleanupLive(db) {
     }
   }
 }
+
+// ───────── 푸시 알림(2026-12-11) ─────────
+// 앱을 꺼 둔 동안에도 폰에 뜨는 알림입니다. 문구와 받는 사람은 push.js가 정하고 여기서는 읽고 보내기만 합니다.
+// 폰 주소(토큰)는 users/{uid}/private/push 에 본인만 적습니다. 주제(topic) 구독은 누구나 할 수 있어서 쓰지 않습니다.
+
+const { onDocumentCreated, onDocumentUpdated } = require('firebase-functions/v2/firestore');
+const { getMessaging } = require('firebase-admin/messaging');
+const push = require('./push');
+
+/** 다른 사람에게 보이는 닉네임. 없으면 [fallback]. */
+async function nicknameOf(uid, fallback) {
+  if (!uid) return fallback;
+  try {
+    const d = (await getFirestore().doc(`profiles/${uid}`).get()).data();
+    const name = d && (d.name || d.id);
+    return typeof name === 'string' && name ? name : fallback;
+  } catch (e) {
+    return fallback;
+  }
+}
+
+/** [p](push.js가 만든 알림)를 받는 사람들의 폰으로 보냅니다. 실패해도 던지지 않습니다(알림은 다시 보내지 않음). */
+async function sendPush(p) {
+  if (!p || !p.to.length) return;
+  try {
+    const db = getFirestore();
+    const docs = [];
+    for (const part of push.chunk(p.to, 300)) {
+      const snaps = await db.getAll(...part.map((uid) => db.doc(`users/${uid}/private/push`)));
+      snaps.forEach((s, i) => {
+        if (s.exists) docs.push({ uid: part[i], tokens: s.data().tokens });
+      });
+    }
+    const sent = push.collectTokens(docs);
+    if (!sent.length) return;
+    // 연습 서버에서는 진짜 폰으로 보내지 않습니다.
+    if (process.env.FUNCTIONS_EMULATOR === 'true') {
+      logger.info('푸시(연습 서버라 보내지 않음)', p.data && p.data.type, sent.length);
+      return;
+    }
+    for (const part of push.chunk(sent, push.SEND_CHUNK)) {
+      const result = await getMessaging().sendEachForMulticast(
+        push.fcmMessage(p, part.map((s) => s.token)),
+      );
+      // 앱을 지웠거나 바뀐 폰 주소는 지워 다음부터 보내지 않습니다.
+      const dead = push.deadTokens(part, result.responses);
+      await Promise.all(
+        Object.entries(dead).map(([uid, tokens]) =>
+          db
+            .doc(`users/${uid}/private/push`)
+            .update({ tokens: FieldValue.arrayRemove(...tokens) })
+            .catch(() => {}),
+        ),
+      );
+    }
+  } catch (e) {
+    logger.error('푸시 보내기 실패', p.data && p.data.type, e);
+  }
+}
+
+/** 함께 달리기 요청을 받은 친구에게. */
+exports.pushTogether = onDocumentCreated(
+  { document: 'together/{id}', region: REGION, maxInstances: 10 },
+  async (event) => {
+    const t = event.data && event.data.data();
+    if (!t) return;
+    await sendPush(push.togetherPush(event.params.id, t, await nicknameOf(t.host, '친구')));
+  },
+);
+
+/** 크루 채팅방의 새 글(알림을 끈 사람 제외)과 함께 달리기 모집 열림. */
+exports.pushCrewMessage = onDocumentCreated(
+  { document: 'crews/{crewId}/messages/{id}', region: REGION, maxInstances: 20 },
+  async (event) => {
+    const msg = event.data && event.data.data();
+    if (!msg || (msg.kind !== 'text' && msg.kind !== 'run')) return;
+    const db = getFirestore();
+    const crewRef = db.doc(`crews/${event.params.crewId}`);
+    const crew = (await crewRef.get()).data();
+    if (!crew) return;
+    let muted = [];
+    if (msg.kind === 'text') {
+      const off = await crewRef.collection('members').where('muted', '==', true).get();
+      muted = off.docs.map((d) => d.id);
+    }
+    await sendPush(
+      push.messagePush(event.params.crewId, crew, msg, await nicknameOf(msg.uid, '크루원'), muted),
+    );
+  },
+);
+
+/** 크루 초대를 받은 사람에게. */
+exports.pushCrewInvite = onDocumentCreated(
+  { document: 'crewInvites/{id}', region: REGION, maxInstances: 10 },
+  async (event) => {
+    const invite = event.data && event.data.data();
+    if (!invite) return;
+    await sendPush(push.invitePush(invite, await nicknameOf(invite.from, '친구')));
+  },
+);
+
+/** 크루 공지가 바뀌면 크루원에게. 크루 문서는 채팅 한 줄마다 바뀌어서 대부분 아무것도 읽지 않고 끝납니다. */
+exports.pushCrewNotice = onDocumentUpdated(
+  { document: 'crews/{crewId}', region: REGION, maxInstances: 20 },
+  async (event) => {
+    if (!event.data) return;
+    await sendPush(
+      push.noticePush(event.params.crewId, event.data.before.data(), event.data.after.data()),
+    );
+  },
+);

@@ -17,6 +17,7 @@ import '../data/together_store.dart';
 import '../together/together_tab.dart'
     show TogetherAnsweredCard, TogetherRequestCard;
 import '../widgets/friend_widgets.dart';
+import '../../notifications/push_service.dart';
 
 /// 알림 한 개: 언제 생겼는지와 그리는 방법.
 class _Notice {
@@ -183,6 +184,8 @@ class _FriendNotificationsPageState extends State<FriendNotificationsPage> {
       _act(invite.id, () async {
         accept ? await _crew.accept(invite) : await _crew.decline(invite);
         _answeredCrews[invite.id] = (invite, accept);
+        // 크루에 들어왔으니 알림 허용을 아직 묻지 않았으면 안내하고 묻습니다.
+        if (accept && mounted) await PushService.instance.maybeAsk(context);
       });
 
   Future<void> _answerInvite(Together t, TogetherStatus status) =>

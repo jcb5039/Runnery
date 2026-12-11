@@ -33,10 +33,11 @@ class FriendsPage extends StatefulWidget {
   State<FriendsPage> createState() => _FriendsPageState();
 }
 
-/// 친구 탭 위 메뉴(시안 17-4 수정본): 함께 달리기 | 크루. 친구 피드 칸은 시안에서 빠졌습니다.
+/// 친구 탭 위 메뉴(시안 17-4 수정본): 크루 | 함께 달리기. 친구 피드 칸은 시안에서 빠졌습니다.
+/// 2026-12-11: 크루를 왼쪽에 두고 처음 열면 크루 칸이 보이게 바꿨습니다.
 enum _Tab {
-  together('함께 달리기'),
-  crew('크루');
+  crew('크루'),
+  together('함께 달리기');
 
   const _Tab(this.label);
   final String label;
@@ -50,7 +51,7 @@ class _FriendsPageState extends State<FriendsPage> {
   TogetherStore get _together => widget.together ?? TogetherStore.instance;
   CrewStore get _crew => widget.crew ?? CrewStore.instance;
 
-  _Tab _tab = _Tab.together;
+  _Tab _tab = _Tab.crew;
 
   @override
   void initState() {
@@ -182,24 +183,28 @@ class _FriendsPageState extends State<FriendsPage> {
                   key: const ValueKey('friend-add-dot'),
                   top: 8,
                   right: 7,
-                  child: IgnorePointer(
-                    child: Container(
-                      width: 9,
-                      height: 9,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: AppColors.error,
-                        border: Border.all(
-                          color: AppColors.background,
-                          width: 2,
-                        ),
-                      ),
-                    ),
-                  ),
+                  child: _redDot(),
                 ),
             ],
           ),
         ],
+      ),
+    ),
+  );
+
+  /// 새 소식 빨간 점(친구 추가 버튼과 '크루' 칸이 같이 씁니다).
+  /// '크루' 칸은 검은 바탕 위에 놓여서 흰 테두리 없이 그립니다([outline] false).
+  /// 그때는 아래 친구 탭 점(9 - 테두리 1.5×2)의 빨간 부분과 같은 6으로 그립니다.
+  Widget _redDot({bool outline = true}) => IgnorePointer(
+    child: Container(
+      width: outline ? 9 : 6,
+      height: outline ? 9 : 6,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: AppColors.error,
+        border: outline
+            ? Border.all(color: AppColors.background, width: 2)
+            : null,
       ),
     ),
   );
@@ -231,17 +236,31 @@ class _FriendsPageState extends State<FriendsPage> {
                         : Colors.transparent,
                     borderRadius: AppRadius.pillBorder,
                   ),
-                  child: Text(
-                    tab.label,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: tab == _tab
-                          ? FontWeight.w700
-                          : FontWeight.w500,
-                      color: tab == _tab
-                          ? AppColors.background
-                          : AppColors.textSecondary,
-                    ),
+                  // 안 읽은 크루 채팅이 있으면 '크루' 글자 오른쪽 위에 빨간 점을 붙입니다
+                  // (아래 친구 탭 빨간 점이 무엇 때문인지 보이게, 2026-12-11).
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Text(
+                        tab.label,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: tab == _tab
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          color: tab == _tab
+                              ? AppColors.background
+                              : AppColors.textSecondary,
+                        ),
+                      ),
+                      if (tab == _Tab.crew && _crew.hasUnread)
+                        Positioned(
+                          key: const ValueKey('crew-tab-dot'),
+                          top: -1.5,
+                          right: -8.5,
+                          child: _redDot(outline: false),
+                        ),
+                    ],
                   ),
                 ),
               ),

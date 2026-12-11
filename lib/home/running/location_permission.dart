@@ -168,8 +168,12 @@ class _LocationIntroPageState extends State<LocationIntroPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final items = [
+  Widget build(BuildContext context) => PermissionIntro(
+    art: _RouteArtPainter(),
+    artLabel: '지도 위에 달린 경로와 현재 위치',
+    title: '러닝을 기록하려면\n위치가 필요해요',
+    body: '러닝 거리와 이동 경로를 기록하기 위해 위치정보 접근이 필요해요.',
+    items: const [
       (Icons.route_outlined, '거리 · 페이스 계산', '움직인 거리로 페이스와 칼로리를 계산해요'),
       (Icons.map_outlined, '지도에 달린 길 그리기', '러닝이 끝나면 달린 경로를 지도에 남겨요'),
       (
@@ -177,7 +181,45 @@ class _LocationIntroPageState extends State<LocationIntroPage> {
         '위치를 쓰는 때와 보관',
         '러닝 중에만 위치를 받고, 화면이 꺼져도 기록해요. 경로는 기록과 함께 보관하고 탈퇴하면 지워요',
       ),
-    ];
+    ],
+    footnote: '다음 화면에서 iPhone이 위치 접근을 물어봐요',
+    onContinue: _asking ? null : _continue,
+  );
+}
+
+/// 권한을 묻기 전에 보여 주는 안내 화면의 배치(시안 25-1): 위쪽 그림, 제목, 설명, 항목 줄, '계속' 버튼.
+/// 위치 안내([LocationIntroPage])와 알림 안내(`PushIntroPage`)가 함께 씁니다.
+class PermissionIntro extends StatelessWidget {
+  const PermissionIntro({
+    super.key,
+    required this.art,
+    required this.artLabel,
+    required this.title,
+    required this.body,
+    required this.items,
+    required this.footnote,
+    required this.onContinue,
+  });
+
+  /// 위쪽 그림(342×120 비율로 그림).
+  final CustomPainter art;
+
+  /// 화면 읽기 기능이 읽는 그림 설명.
+  final String artLabel;
+  final String title;
+  final String body;
+
+  /// (아이콘, 제목, 설명) 줄.
+  final List<(IconData, String, String)> items;
+
+  /// 버튼 아래 작은 안내 글.
+  final String footnote;
+
+  /// '계속'을 눌렀을 때. null이면 버튼이 눌리지 않습니다.
+  final VoidCallback? onContinue;
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
@@ -192,12 +234,12 @@ class _LocationIntroPageState extends State<LocationIntroPage> {
                   children: [
                     Semantics(
                       image: true,
-                      label: '지도 위에 달린 경로와 현재 위치',
+                      label: artLabel,
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(24),
                         child: AspectRatio(
                           aspectRatio: 342 / 120,
-                          child: CustomPaint(painter: _RouteArtPainter()),
+                          child: CustomPaint(painter: art),
                         ),
                       ),
                     ),
@@ -205,7 +247,7 @@ class _LocationIntroPageState extends State<LocationIntroPage> {
                     Semantics(
                       header: true,
                       child: Text(
-                        '러닝을 기록하려면\n위치가 필요해요',
+                        title,
                         style: _text(
                           26,
                           weight: FontWeight.w700,
@@ -214,7 +256,7 @@ class _LocationIntroPageState extends State<LocationIntroPage> {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      '러닝 거리와 이동 경로를 기록하기 위해 위치정보 접근이 필요해요.',
+                      body,
                       style: _text(16)
                           .copyWith(height: 1.55, letterSpacing: -0.16),
                     ),
@@ -289,13 +331,10 @@ class _LocationIntroPageState extends State<LocationIntroPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  LegalPrimaryButton(
-                    label: '계속',
-                    onPressed: _asking ? null : _continue,
-                  ),
+                  LegalPrimaryButton(label: '계속', onPressed: onContinue),
                   const SizedBox(height: 8),
                   Text(
-                    '다음 화면에서 iPhone이 위치 접근을 물어봐요',
+                    footnote,
                     textAlign: TextAlign.center,
                     style: _text(12)
                         .copyWith(height: 1.4, color: AppColors.textTertiary),
