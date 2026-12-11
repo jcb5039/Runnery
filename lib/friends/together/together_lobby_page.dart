@@ -273,7 +273,7 @@ class _TogetherLobbyPageState extends State<TogetherLobbyPage> {
               ),
               const SizedBox(height: 26),
               FriendSheetButton(
-                label: host ? '약속 취소' : '빠지기',
+                label: host ? '달리기 취소' : '빠지기',
                 filled: true,
                 onPressed: () => Navigator.pop(context, true),
               ),
@@ -459,7 +459,7 @@ class _TogetherLobbyPageState extends State<TogetherLobbyPage> {
                   ),
                   const SizedBox(height: 10),
                   _StartButton(
-                    label: _starting ? '시작하는 중이에요' : '함께 시작',
+                    label: _starting ? '시작하는 중이에요' : '달리기 시작',
                     onPressed: someoneReady && _locationOk == true && !_starting
                         ? _start
                         : null,
@@ -471,7 +471,7 @@ class _TogetherLobbyPageState extends State<TogetherLobbyPage> {
                   style: TextButton.styleFrom(
                     foregroundColor: AppColors.textTertiary,
                   ),
-                  child: Text(host ? '약속 취소' : '약속에서 빠지기'),
+                  child: Text(host ? '달리기 취소' : '약속에서 빠지기'),
                 ),
                 NoticeSlot(
                   notices: _notices,

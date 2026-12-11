@@ -11,6 +11,7 @@ import 'analytics/crash_report.dart';
 import 'app_start.dart';
 import 'design_system/app_colors.dart';
 import 'design_system/app_theme.dart';
+import 'design_system/keyboard_dismiss.dart';
 import 'firebase_options.dart';
 import 'friends/crew/crew_lead_notice.dart';
 import 'account/account_store.dart';
@@ -134,6 +135,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     title: 'JUMP',
     debugShowCheckedModeBanner: false,
     theme: AppTheme.current,
+    // 입력칸 바깥(빈 곳·버튼)을 누르면 키보드를 내립니다.
+    actions: keyboardDismissActions(),
     home: const AppStartPage(),
   );
 }
