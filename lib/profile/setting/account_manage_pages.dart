@@ -815,7 +815,7 @@ class AccountDeletedPage extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 24),
               child: Text(
-                '그동안 점프와 함께 달려 주셔서 고마워요.',
+                '그동안 JUMP와 함께 달려 주셔서 고마워요.',
                 textAlign: TextAlign.center,
                 style: _t(15, color: AppColors.textSecondary),
               ),

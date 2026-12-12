@@ -211,7 +211,7 @@ void main() {
     await tester.tap(find.text('통계'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('이전 달'), findsNothing);
-    expect(find.text('성장 중'), findsOneWidget);
+    expect(find.text('늘고 있어요'), findsOneWidget);
     expect(find.text('지난주엔 달리지 않았어요'), findsOneWidget);
     expect(find.text('3.00'), findsOneWidget);
     expect(find.text('▲ 3.00 km'), findsOneWidget);

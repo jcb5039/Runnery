@@ -520,7 +520,7 @@ class _RouteCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        error ? '눌러서 다시 시도해요' : '첫 러닝을 시작해보세요',
+                        error ? '눌러서 다시 시도해주세요' : '첫 러닝을 시작해보세요',
                         style: TextStyle(
                           fontSize: 12,
                           color: AppColors.textTertiary,

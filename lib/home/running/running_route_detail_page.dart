@@ -568,8 +568,8 @@ class _SplitSection extends StatelessWidget {
                           ],
                         )
                       : Text(
-                          '남은 ${RunningFormat.km(split.meters)} km · '
-                          '${RunningFormat.clock(split.duration)} 걸림',
+                          '마지막 ${RunningFormat.km(split.meters)} km · '
+                          '${RunningFormat.clock(split.duration)}',
                           style: TextStyle(
                             fontSize: 12,
                             color: AppColors.textTertiary,

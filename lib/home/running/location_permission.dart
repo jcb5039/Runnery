@@ -465,12 +465,12 @@ class _LocationBlockedPageState extends State<LocationBlockedPage>
         ? const [
             'iPhone **설정**을 열어요',
             '**개인정보 보호 및 보안 › 위치 서비스**로 가요',
-            '**위치 서비스**를 켜고 점프로 돌아와요',
+            '**위치 서비스**를 켜고 JUMP로 돌아와요',
           ]
         : const [
             '아래 **설정 열기**를 눌러요',
             '**위치**를 눌러요',
-            '**앱을 사용하는 동안**을 고르고 점프로 돌아와요',
+            '**앱을 사용하는 동안**을 고르고 JUMP로 돌아와요',
           ];
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -516,7 +516,7 @@ class _LocationBlockedPageState extends State<LocationBlockedPage>
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      off ? 'iPhone 전체의 위치 서비스가 꺼져 있으면 점프도 위치를 받을 수 없어요.' : '위치 접근을 허용하지 않으면 러닝 거리와 경로를 기록할 수 없어요. 지금까지의 기록은 그대로 있어요.',
+                      off ? 'iPhone 전체의 위치 서비스가 꺼져 있으면 JUMP도 위치를 받을 수 없어요.' : '위치 접근을 허용하지 않으면 러닝 거리와 경로를 기록할 수 없어요. 지금까지의 기록은 그대로 있어요.',
                       style: _text(15).copyWith(
                         height: 1.55,
                         letterSpacing: -0.15,
