@@ -165,8 +165,8 @@ class _RunningStartPageState extends State<RunningStartPage>
     final goal = _goalText;
     _say(
       goal == null
-          ? '러닝을 시작합니다.'
-          : '러닝을 시작합니다. 목표는 $goal${widget.options.mode == RunningMode.distanceGoal ? '예요' : '이에요'}.',
+          ? '러닝을 시작할게요.'
+          : '러닝을 시작할게요. 목표는 $goal${widget.options.mode == RunningMode.distanceGoal ? '예요' : '이에요'}.',
     );
     _liveActivity.start(_liveActivityState());
     _watch
@@ -348,7 +348,7 @@ class _RunningStartPageState extends State<RunningStartPage>
     final autoPaused = _session.autoPaused;
     if (autoPaused == _wasAutoPaused) return;
     _wasAutoPaused = autoPaused;
-    _say(autoPaused ? '자동 일시정지.' : '다시 측정합니다.');
+    _say(autoPaused ? '자동 일시정지.' : '다시 측정할게요.');
   }
 
   /// 1km마다 거리·시간·평균 페이스를 읽어 줍니다. 거리 목표면 남은 거리도 알려 줍니다.
@@ -490,9 +490,9 @@ class _RunningStartPageState extends State<RunningStartPage>
 
   void _resume() {
     HapticFeedback.mediumImpact();
-    // 자동 일시정지에서 다시 잴 때는 '다시 측정합니다' 안내가 따로 나옵니다.
+    // 자동 일시정지에서 다시 잴 때는 '다시 측정할게요' 안내가 따로 나옵니다.
     if (_session.autoPaused) return _session.resumeAutoPause();
-    _say('다시 시작합니다.');
+    _say('다시 시작할게요.');
     _session.resume();
   }
 

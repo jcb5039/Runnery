@@ -1195,7 +1195,7 @@ class _RecordDetailPageState extends State<RecordDetailPage> {
         ),
       if (r.distanceKm % 1 > .001)
         _timeRow(
-          '${(r.distanceKm % 1).toStringAsFixed(2)} km  ·  남은 구간',
+          '마지막 ${(r.distanceKm % 1).toStringAsFixed(2)} km',
           r.paceLabel,
         ),
     ];

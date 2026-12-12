@@ -131,7 +131,7 @@ class _ProfileMailPageState extends State<ProfileMailPage> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('로그아웃할까요?'),
-        content: const Text('로그아웃하면 다시 이메일로 로그인해야 해요.'),
+        content: const Text('로그아웃하면 다시 로그인해야 해요.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -494,7 +494,7 @@ class _ProfileMailPageState extends State<ProfileMailPage> {
                       child: Padding(
                         padding: const EdgeInsets.only(left: 18),
                         child: _stat(
-                          '소모 즉석밥',
+                          '즉석밥으로',
                           _value(_totalHetbahn.toStringAsFixed(1), ' 개'),
                         ),
                       ),
